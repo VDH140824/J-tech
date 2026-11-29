@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { submitStudentGameResult } from "../../api/gameApi";
+import { GameLeaderboard } from "./GameLeaderboard";
 import { getCourses } from "../../api/courseApi";
 import { getStudentChapters } from "../../api/studentChapterApi";
 import { getStudentChapterVocabularyCards, getVocabularies } from "../../api/vocabularyApi";
@@ -130,6 +131,7 @@ export function VocabularyRainPage() {
           Bắt đầu
         </button>
       </section>
+      <GameLeaderboard gameType="VOCABULARY_RAIN" title="Mưa Từ Vựng" />
     </div>
   );
 }

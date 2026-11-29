@@ -15,7 +15,7 @@ interface VocabularyRainGameProps {
   title: string;
   words: RainWord[];
   onExit: () => void;
-  onComplete: (result: { sessionId: string; correctCount: number; totalCount: number }) => Promise<StudentGameResult>;
+  onComplete: (result: { sessionId: string; correctCount: number; totalCount: number; score: number }) => Promise<StudentGameResult>;
 }
 
 const RainCardContent = memo(function RainCardContent({ word, typedCount }: { word: RainWord; typedCount: number }) {
@@ -59,7 +59,7 @@ export function VocabularyRainGame({ title, words, onExit, onComplete }: Vocabul
     if (phase !== "finished" || !round || submittedSession.current === sessionId.current) return;
     submittedSession.current = sessionId.current;
     setRewardMessage("Đang lưu thành tích…");
-    void onComplete({ sessionId: sessionId.current, correctCount: round.correct, totalCount: words.length })
+    void onComplete({ sessionId: sessionId.current, correctCount: round.correct, totalCount: words.length, score: roundScore(round) })
       .then((result) => setRewardMessage(`Thành tích đã lưu · +${result.coinAwarded} coin`))
       .catch(() => setRewardMessage("Chưa lưu được thành tích. Vui lòng thử lại sau."));
   }, [onComplete, phase, round, words.length]);

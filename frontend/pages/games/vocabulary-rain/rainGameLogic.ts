@@ -125,7 +125,7 @@ export function advanceRainRound(round: RainRound, delta: number): RainRound {
       const lane = lanes.find((candidate) => active.every((card) => card.lane !== candidate))!;
       return {
         ...next,
-        active: [...active, { word, lane, startedAt: elapsed, duration: 16000 - stage * 3000 }],
+        active: [...active, { word, lane, startedAt: elapsed, duration: [16000, 15000, 13000][stage] }],
         nextWord: next.nextWord + 1,
         nextDrop: elapsed + 4200 - stage * 1100,
       };

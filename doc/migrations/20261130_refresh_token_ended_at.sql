@@ -1,0 +1,2 @@
+ALTER TABLE refresh_token
+    ADD COLUMN ended_at DATETIME NULL DEFAULT NULL AFTER revoked;

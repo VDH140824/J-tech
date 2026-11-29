@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { submitStudentGameResult } from "../../api/gameApi";
+import { GameLeaderboard } from "./GameLeaderboard";
 import { getCourses } from "../../api/courseApi";
 import { getStudentChapters } from "../../api/studentChapterApi";
 import { getChapterKanjiCards } from "../../api/studentKanjiApi";
@@ -61,6 +62,7 @@ export function KanjiFruitPage() {
         <button className="jtech-games-action" type="button" disabled={loading || failed || !chapterId || (cards?.length ?? 0) < 2}
           onClick={() => cards && setRound({ title: `Chương ${availableChapters.find((item) => item.id === chapterId)?.chapterNo}`, cards })}>Bắt đầu</button>
       </section>
+      <GameLeaderboard gameType="KANJI_FRUIT" title="Chém Kanji" />
     </div>
   );
 }

@@ -12,6 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class StreakService {
     public static final ZoneId LEARNING_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     public record State(int currentStreak, int longestStreak, LocalDate streakStart) {}
+    public record LeaderboardEntry(int rank, long userId, String fullName, String avatarUrl, int currentStreak,
+                                   int totalLearningDays, long activeSeconds) {}
     public record Summary(int currentStreak, int longestStreak, Milestone nextMilestone,
                           List<String> learningDays, String today, String streakStart, List<Milestone> milestones) {}
     private final UserStreakRepository days;
@@ -34,6 +36,18 @@ public class StreakService {
         return new Summary(state.currentStreak(), Math.max(state.longestStreak(), days.findLongest(studentId)), next,
             history.stream().map(LocalDate::toString).toList(), today.toString(),
             Objects.toString(state.streakStart(), null), configured);
+    }
+
+    @Transactional(readOnly = true)
+    public List<LeaderboardEntry> getStreakLeaderboard() {
+        var rows = days.findStreakLeaderboard(LocalDate.now(LEARNING_ZONE));
+        var result = new ArrayList<LeaderboardEntry>(rows.size());
+        for (int i = 0; i < rows.size(); i++) {
+            var entry = rows.get(i);
+            result.add(new LeaderboardEntry(i + 1, entry.userId(), entry.fullName(), entry.avatarUrl(),
+                entry.currentStreak(), entry.totalLearningDays(), entry.activeSeconds()));
+        }
+        return List.copyOf(result);
     }
 
     public static State calculate(List<LocalDate> learningDays, LocalDate today) {
