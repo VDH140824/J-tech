@@ -42,7 +42,7 @@ public class CourseController {
                         .getChapters()
                         .stream()
                         .filter(ch -> ch.getStatus() == Course.Status.PUBLISHED)
-                        .count()
+                        .count(), c.getJlptLevel()
                 )
             )
             .toList();
@@ -72,7 +72,7 @@ public class CourseController {
                                     ch.getDescription()
                                 )
                             )
-                            .toList()
+                            .toList(), c.getJlptLevel()
                     )
                 )
             )

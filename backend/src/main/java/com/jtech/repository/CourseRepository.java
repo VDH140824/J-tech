@@ -12,11 +12,11 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
     @org.springframework.data.jpa.repository.Query(value = """
             select new com.jtech.dto.response.ModeratorCourseSummary(
                 c.id, c.code, c.name, c.description, c.thumbnailUrl, c.status,
-                count(distinct ch.id), count(distinct l.id))
+                count(distinct ch.id), count(distinct l.id), c.jlptLevel)
             from Course c left join c.chapters ch left join ch.lessons l
             where (:status is null or c.status = :status)
               and (lower(c.name) like :query escape '!' or lower(c.code) like :query escape '!')
-            group by c.id, c.code, c.name, c.description, c.thumbnailUrl, c.status, c.displayOrder
+            group by c.id, c.code, c.name, c.description, c.thumbnailUrl, c.status, c.displayOrder, c.jlptLevel
             order by c.displayOrder asc, c.id asc
             """, countQuery = """
             select count(c) from Course c

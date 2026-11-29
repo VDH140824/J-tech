@@ -7,4 +7,4 @@ public record CourseRequest(
         @Size(max = 10000) String description,
         @Size(max = 500) String thumbnailUrl,
         @NotNull @Min(0) Integer displayOrder,
-        @NotNull Course.Status status) {}
+        @NotNull Course.Status status, Course.JlptLevel jlptLevel) {}
