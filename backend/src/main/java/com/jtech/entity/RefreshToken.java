@@ -31,6 +31,9 @@ public class RefreshToken {
     @Column(name = "revoked")
     private Boolean revoked;
 
+    @Column(name = "ended_at")
+    private LocalDateTime endedAt;
+
     @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;
 }

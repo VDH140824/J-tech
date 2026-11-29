@@ -33,6 +33,9 @@ public class RewardSchemaInitializer implements ApplicationRunner {
             ScriptUtils.executeSqlScript(connection, migration("20261105_correct_reward_frames.sql"));
             ScriptUtils.executeSqlScript(connection, migration("20261105_correct_reward_avatars.sql"));
             ScriptUtils.executeSqlScript(connection, migration("20261116_game_results.sql"));
+            if (!hasColumn(connection, "game_result", "score")) {
+                ScriptUtils.executeSqlScript(connection, migration("20261129_game_result_score.sql"));
+            }
             ScriptUtils.executeSqlScript(connection, migration("20261117_learning_reminder.sql"));
         }
     }

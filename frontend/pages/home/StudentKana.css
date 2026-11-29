@@ -1,0 +1,455 @@
+/* Màn Bảng chữ cái (Hiragana / Katakana) — tiền tố kn- để không đụng CSS khác */
+.kn-page {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 28px 32px 40px;
+  color: var(--text-main, #0f172a);
+}
+.kn-page *,
+.kn-page *::before,
+.kn-page *::after {
+  box-sizing: border-box;
+}
+.kn-page button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.kn-page button:focus-visible {
+  outline: 3px solid #0f766e;
+  outline-offset: 2px;
+}
+.kn-page [lang="ja"] {
+  font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
+}
+
+.kn-main {
+  flex: 999 1 560px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.kn-aside {
+  flex: 1 1 340px;
+  min-width: 0;
+  max-width: 440px;
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: sticky;
+  /* Topbar của MainLayout dính ở trên, cao 64px: chừa 64px + 24px khoảng cách */
+  top: 88px;
+}
+
+.kn-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+.kn-back {
+  color: #0f766e;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+.kn-back:hover {
+  text-decoration: underline;
+}
+.kn-head h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.kn-seg {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid var(--border-subtle, #e6e8ec);
+}
+.kn-seg button {
+  border: 0;
+  background: none;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-weight: 600;
+  color: var(--text-body, #475569);
+  white-space: nowrap;
+}
+.kn-seg button.on {
+  background: #0f3d3a;
+  color: #fff;
+}
+
+.kn-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.kn-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kn-tab {
+  border: 1px solid var(--border-subtle, #e6e8ec);
+  background: #fff;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text-body, #475569);
+}
+.kn-tab.on {
+  border-color: #0f766e;
+  background: #e6f4f1;
+  color: #0f766e;
+}
+.kn-tab small {
+  margin-left: 4px;
+  font-weight: 500;
+  color: var(--text-muted, #64748b);
+}
+
+.kn-card {
+  border: 1px solid var(--border-subtle, #e6e8ec);
+  border-radius: 16px;
+  background: var(--bg-surface, #fff);
+}
+.kn-board {
+  padding: 18px;
+}
+.kn-board-top {
+  margin-bottom: 12px;
+}
+.kn-hint {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-body, #475569);
+}
+
+.kn-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: none;
+  padding: 6px 0;
+  font-size: 14px;
+  color: var(--text-body, #475569);
+}
+.kn-switch i {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  transition: background 0.2s;
+}
+.kn-switch i::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: left 0.2s;
+}
+.kn-switch[aria-pressed="true"] i {
+  background: #0f766e;
+}
+.kn-switch[aria-pressed="true"] i::after {
+  left: 18px;
+}
+
+.kn-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--kn-cols), minmax(0, 1fr));
+  gap: 8px;
+}
+.kn-col-head {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted, #64748b);
+}
+.kn-cell {
+  position: relative;
+  aspect-ratio: 1 / 0.74;
+  padding: 0;
+  border: 1px solid var(--border-subtle, #e6e8ec);
+  border-radius: 12px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition:
+    border-color 0.15s,
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+.kn-cell:hover {
+  border-color: #99f6e4;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(15, 118, 110, 0.1);
+}
+.kn-cell.sel {
+  border: 2px solid #c2410c;
+  box-shadow: 0 0 0 3px rgba(194, 65, 12, 0.15);
+}
+.kn-cell.gap {
+  visibility: hidden;
+}
+.kn-char {
+  font-size: clamp(20px, 2.6vw, 30px);
+  line-height: 1.15;
+  font-weight: 500;
+}
+.kn-cell.yoon .kn-char {
+  font-size: clamp(17px, 2.1vw, 24px);
+}
+.kn-romaji {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted, #64748b);
+}
+.kn-hide-romaji .kn-romaji {
+  visibility: hidden;
+}
+
+.kn-panel {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.kn-panel h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.kn-sheet {
+  display: flex;
+  gap: 14px;
+}
+.kn-square {
+  position: relative;
+  flex: none;
+  width: 184px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border: 2px solid #f4c7b3;
+  background: #fff;
+}
+.kn-square::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed #f4c7b3;
+}
+.kn-square::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed #f4c7b3;
+}
+.kn-square span {
+  position: relative;
+  z-index: 1;
+  font-size: 128px;
+  line-height: 1;
+}
+.kn-square.yoon span {
+  font-size: 88px;
+}
+.kn-meta {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  font-size: 15px;
+  color: var(--text-muted, #64748b);
+}
+.kn-meta span {
+  white-space: nowrap;
+}
+.kn-meta b {
+  color: var(--text-main, #0f172a);
+  font-weight: 600;
+}
+.kn-big-romaji {
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--text-main, #0f172a);
+}
+
+.kn-example {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle, #e6e8ec);
+  background: #f8fafc;
+}
+.kn-word {
+  font-size: 26px;
+  font-weight: 500;
+}
+.kn-word mark {
+  background: none;
+  color: #c2410c;
+  font-weight: 700;
+}
+.kn-example small {
+  display: block;
+  font-size: 15px;
+  color: var(--text-muted, #64748b);
+}
+
+.kn-confuse {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.kn-confuse button {
+  padding: 6px 10px;
+  border: 1px solid var(--border-subtle, #e6e8ec);
+  border-radius: 10px;
+  background: #f8fafc;
+  font-size: 18px;
+  font-family: "Noto Sans JP", sans-serif;
+}
+.kn-confuse small {
+  margin-left: 4px;
+  font-size: 12px;
+  color: var(--text-muted, #64748b);
+  font-family: inherit;
+}
+
+.kn-quiz {
+  padding: 28px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  text-align: center;
+}
+.kn-quiz-top {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--text-muted, #64748b);
+}
+.kn-quiz-top b {
+  color: var(--text-main, #0f172a);
+}
+.kn-quiz-char {
+  width: 180px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 24px;
+  background: #0f3d3a;
+  color: #fff;
+  font-size: 110px;
+  line-height: 1;
+}
+.kn-quiz-char.yoon {
+  font-size: 70px;
+}
+.kn-options {
+  width: 100%;
+  max-width: 420px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.kn-options button {
+  height: 56px;
+  border: 1px solid var(--border-subtle, #e6e8ec);
+  border-radius: 14px;
+  background: #fff;
+  font-size: 20px;
+  font-weight: 700;
+}
+.kn-options button:hover {
+  border-color: #99f6e4;
+}
+.kn-options .right {
+  border-color: #0f766e;
+  background: #e6f4f1;
+  color: #0f766e;
+}
+.kn-options .wrong {
+  border-color: #c2410c;
+  background: #fff4e6;
+  color: #c2410c;
+}
+.kn-options .kn-full {
+  grid-column: 1 / -1;
+}
+.kn-quiz-msg {
+  min-height: 22px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-body, #475569);
+}
+
+@media (max-width: 900px) {
+  .kn-aside {
+    position: static;
+    max-width: none;
+  }
+}
+@media (max-width: 600px) {
+  .kn-page {
+    padding: 20px 16px 32px;
+  }
+  .kn-board {
+    padding: 12px;
+  }
+  .kn-grid {
+    grid-template-columns: repeat(var(--kn-cols), minmax(0, 1fr));
+    gap: 5px;
+  }
+  .kn-cell {
+    border-radius: 9px;
+  }
+  .kn-romaji {
+    font-size: 11px;
+  }
+  .kn-square {
+    width: 120px;
+  }
+  .kn-square span {
+    font-size: 84px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kn-page * {
+    transition: none !important;
+  }
+}

@@ -30,7 +30,7 @@ class StudentGameResultServiceTest {
         new StudentGameResultService(db, balances, coins, activities);
 
     private ResultRequest request(String gameType, String title, int correct, int total) {
-        return new ResultRequest(SESSION_ID, gameType, title, correct, total);
+        return new ResultRequest(SESSION_ID, gameType, title, correct, total, correct * 10);
     }
 
     private void generatedId(long id) {
@@ -49,7 +49,7 @@ class StudentGameResultServiceTest {
             request("VOCABULARY_RAIN", "  Vocabulary Rain  ", 3, 5));
 
         assertEquals(new StudentGameResultService.GameResult(
-            42L, SESSION_ID, "VOCABULARY_RAIN", "Vocabulary Rain", 3, 5, 30L), result);
+            42L, SESSION_ID, "VOCABULARY_RAIN", "Vocabulary Rain", 3, 5, 30L, 30L), result);
         verify(balances).lockAccount(STUDENT_ID);
         verify(db).update(any(PreparedStatementCreator.class), any(KeyHolder.class));
         verify(activities).recordGameCompletion(eq(STUDENT_ID), eq(SESSION_ID), any(LocalDateTime.class));
@@ -67,7 +67,7 @@ class StudentGameResultServiceTest {
             request(" kanji_fruit ", "Kanji Fruit", 2, 4));
 
         assertEquals(new StudentGameResultService.GameResult(
-            43L, SESSION_ID, "KANJI_FRUIT", "Kanji Fruit", 2, 4, 20L), result);
+            43L, SESSION_ID, "KANJI_FRUIT", "Kanji Fruit", 2, 4, 20L, 20L), result);
         verify(activities).recordGameCompletion(eq(STUDENT_ID), eq(SESSION_ID), any(LocalDateTime.class));
         verify(coins).awardCoins(eq(STUDENT_ID),
             eq(new CoinRewardService.ActivityRef(CoinRewardService.SourceType.GAME, 43L)),
@@ -77,7 +77,7 @@ class StudentGameResultServiceTest {
     @Test
     void saveResultDuplicate() {
         var previous = new StudentGameResultService.GameResult(
-            50L, SESSION_ID, "VOCABULARY_RAIN", "Previous", 1, 5, 10L);
+            50L, SESSION_ID, "VOCABULARY_RAIN", "Previous", 1, 5, 10L, 10L);
         when(db.query(anyString(), any(RowMapper.class), eq(STUDENT_ID), eq(SESSION_ID)))
             .thenReturn(List.of(previous));
 
@@ -104,7 +104,7 @@ class StudentGameResultServiceTest {
 
     @Test
     void saveResultInvalidUuid() {
-        var invalid = new ResultRequest("invalid", "VOCABULARY_RAIN", "Rain", 1, 5);
+        var invalid = new ResultRequest("invalid", "VOCABULARY_RAIN", "Rain", 1, 5, 10);
 
         var error = assertThrows(ResponseStatusException.class,
             () -> service.saveResult(STUDENT_ID, invalid));

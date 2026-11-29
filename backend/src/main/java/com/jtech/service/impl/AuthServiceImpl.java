@@ -61,12 +61,14 @@ public class AuthServiceImpl implements AuthService {
                 storedToken.getExpiresAt().isBefore(LocalDateTime.now()))
         ) {
             storedToken.setRevoked(true);
+            if (storedToken.getEndedAt() == null) storedToken.setEndedAt(LocalDateTime.now());
             refreshTokenRepository.save(storedToken);
             throw new IllegalArgumentException("Invalid or expired refresh token");
         }
         User user = storedToken.getUser();
         if (user == null || user.getStatus() != UserStatus.ACTIVE) {
             storedToken.setRevoked(true);
+            if (storedToken.getEndedAt() == null) storedToken.setEndedAt(LocalDateTime.now());
             refreshTokenRepository.save(storedToken);
             throw new IllegalArgumentException("Account is not active");
         }
@@ -89,6 +91,7 @@ public class AuthServiceImpl implements AuthService {
             .findByToken(refreshToken)
             .ifPresent(token -> {
                 token.setRevoked(true);
+                if (token.getEndedAt() == null) token.setEndedAt(LocalDateTime.now());
                 refreshTokenRepository.save(token);
             });
     }

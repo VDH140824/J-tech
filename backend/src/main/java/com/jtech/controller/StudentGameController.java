@@ -11,6 +11,8 @@ import jakarta.validation.constraints.Size;
 import java.security.Principal;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -24,7 +26,8 @@ public class StudentGameController {
         @NotBlank @Size(max = 32) String gameType,
         @NotBlank @Size(max = 255) String title,
         @NotNull @Min(0) @Max(1_000_000) Integer correctCount,
-        @NotNull @Min(1) @Max(1_000_000) Integer totalCount
+        @NotNull @Min(1) @Max(1_000_000) Integer totalCount,
+        @NotNull @Min(0) @Max(1_000_000_000) Integer score
     ) {}
 
     private final StudentGameResultService results;
@@ -42,5 +45,15 @@ public class StudentGameController {
     ) {
         long studentId = access.actor(principal, "STUDENT").getUserId();
         return results.saveResult(studentId, request);
+    }
+
+    @GetMapping("/leaderboard")
+    public StudentGameResultService.Leaderboard leaderboard(
+        Principal principal,
+        @RequestParam String gameType,
+        @RequestParam(defaultValue = "10") int limit
+    ) {
+        long studentId = access.actor(principal, "STUDENT").getUserId();
+        return results.getLeaderboard(studentId, gameType, limit);
     }
 }

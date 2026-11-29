@@ -9,6 +9,9 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class UserStreakRepository {
+    public record LeaderboardEntry(long userId, String fullName, String avatarUrl, int currentStreak,
+            int totalLearningDays, long activeSeconds) {}
+
     private final JdbcTemplate db;
     public UserStreakRepository(JdbcTemplate db) { this.db = db; }
 
@@ -81,5 +84,32 @@ public class UserStreakRepository {
 
     public int findLongest(long studentId) {
         return db.queryForObject("SELECT longest_streak FROM user_account WHERE id=?", Integer.class, studentId);
+    }
+
+    public List<LeaderboardEntry> findStreakLeaderboard(LocalDate today) {
+        return db.query("""
+            SELECT u.id, COALESCE(NULLIF(u.full_name,''), u.email) AS full_name, u.avatar_url,
+                CASE WHEN u.last_study_date=? OR u.last_study_date=? THEN u.current_streak ELSE 0 END AS current_streak,
+                COUNT(DISTINCT CASE WHEN s.status='COMPLETED' AND s.is_qualified=TRUE
+                    AND s.completed_at IS NOT NULL THEN s.study_date END) AS total_learning_days,
+                COALESCE(login_time.active_seconds,0) AS active_seconds
+            FROM user_account u
+            JOIN role r ON r.id=u.role_id
+            LEFT JOIN study_session s ON s.user_id=u.id
+            LEFT JOIN (
+                SELECT user_id, SUM(CASE
+                    WHEN ended_at IS NOT NULL THEN GREATEST(0,TIMESTAMPDIFF(SECOND,created_at,ended_at))
+                    WHEN revoked=FALSE AND expires_at>CURRENT_TIMESTAMP()
+                        THEN GREATEST(0,TIMESTAMPDIFF(SECOND,created_at,CURRENT_TIMESTAMP()))
+                    ELSE 0 END) AS active_seconds
+                FROM refresh_token GROUP BY user_id
+            ) login_time ON login_time.user_id=u.id
+            WHERE u.status='ACTIVE' AND r.code='STUDENT'
+            GROUP BY u.id, u.full_name, u.email, u.avatar_url, u.current_streak, u.last_study_date,
+                login_time.active_seconds
+            ORDER BY u.current_streak DESC, total_learning_days DESC, login_time.active_seconds DESC, full_name ASC, u.id ASC
+            """, (rs, row) -> new LeaderboardEntry(rs.getLong("id"), rs.getString("full_name"),
+                rs.getString("avatar_url"), rs.getInt("current_streak"), rs.getInt("total_learning_days"),
+                rs.getLong("active_seconds")), today, today.minusDays(1));
     }
 }

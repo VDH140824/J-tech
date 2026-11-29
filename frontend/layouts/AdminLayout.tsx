@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Outlet } from "react-router-dom";
-import { AdminSidebar } from "../components/layout/AdminSidebar";
-import { AdminTopbar } from "../components/layout/AdminTopbar";
+import { MainSidebar } from "../components/layout/MainSidebar";
+import { MainTopbar } from "../components/layout/MainTopbar";
 import "./AdminLayout.css";
 
 interface AdminLayoutProps {
@@ -16,28 +16,15 @@ interface AdminLayoutProps {
  * AdminLayout serves as the standard, reusable template layout for ALL admin pages
  * now and into the future.
  */
-export function AdminLayout({
-  children,
-  activeTab,
-  onSelectTab,
-  title,
-  breadcrumb,
-}: AdminLayoutProps) {
+export function AdminLayout(props: AdminLayoutProps) {
+  // Giao diện mới: dùng chung thanh bên + thanh trên cùng với Trang chủ (MainSidebar / MainTopbar).
+  // Thanh bên tự mở đúng mục theo đường dẫn, nên activeTab / onSelectTab / title / breadcrumb không còn dùng.
   return (
     <div className="admin-dekiru-layout">
-      {/* Shared Admin Sidebar with Dekiru theme */}
-      <AdminSidebar
-        activeTab={activeTab}
-        onSelectTab={onSelectTab}
-      />
-
-      {/* Main Right Area: Topbar + Page Content */}
+      <MainSidebar onOpenFeedback={() => {}} />
       <div className="admin-dekiru-workspace">
-        <AdminTopbar
-          title={title}
-          breadcrumb={breadcrumb}
-        />
-        <main className="admin-dekiru-page-body">{children ?? <Outlet />}</main>
+        <MainTopbar />
+        <main className="admin-dekiru-page-body">{props.children ?? <Outlet />}</main>
       </div>
     </div>
   );
