@@ -35,12 +35,7 @@ const PAGE_SIZE = 10;
 const SEARCH_DEBOUNCE_MS = 400;
 const DESCRIPTION_PREVIEW_LENGTH = 80;
 
-const STATUS_OPTIONS: ContentStatus[] = [
-  "DRAFT",
-  "PUBLISHED",
-  "HIDDEN",
-  "ARCHIVED",
-];
+const STATUS_OPTIONS: ContentStatus[] = ["DRAFT", "PUBLISHED", "ARCHIVED"];
 
 const STATUS_LABEL: Record<ContentStatus, string> = {
   DRAFT: "Nháp",

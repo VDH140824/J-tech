@@ -33,7 +33,6 @@ function studyItems(lessons: StudentLesson[]): StudyItem[] {
   });
 }
 
-// Each grammar row represents one lesson number within the current chapter.
 function groupGrammarLessons(lessons: StudentLesson[]): StudentLesson[] {
   const rows: StudentLesson[] = [];
   const grammarGroups = new Map<number, StudentLesson>();
@@ -79,19 +78,7 @@ function Progress({ lessons }: { lessons: StudentLesson[] }) {
     </div>
   );
 }
-function ChapterCard({
-  chapter,
-  expanded,
-  courseId,
-}: {
-  chapter: StudentChapter;
-  expanded: boolean;
-  courseId: number;
-}) {
-  const items = studyItems(chapter.lessons);
-  const sources = Array.from(new Map(items.map(item => [item.id, item])).values());
-  const sum = (field: "videoCount" | "exerciseCount" | "testCount") =>
-    sources.reduce((n, l) => n + l[field], 0);
+function lessonGroups(chapter: StudentChapter, items: StudentLesson[]): Map<number, StudentLesson[]> {
   const groups = new Map<number, StudentLesson[]>();
   const vocabularyLessons = items.filter((item) => item.skillType === "VOCABULARY");
   items
@@ -112,7 +99,7 @@ function ChapterCard({
       lessonNo: groupNo,
       skillType: "VOCABULARY",
       title: `Từ vựng bài ${groupNo}`,
-      itemCount: matchingVocabulary.reduce((total, lesson) => total + lesson.itemCount, 0),
+      itemCount: matchingVocabulary.length,
       videoCount: matchingVocabulary.reduce((total, lesson) => total + lesson.videoCount, 0),
       durationSeconds: matchingVocabulary.reduce((total, lesson) => total + lesson.durationSeconds, 0),
       exerciseCount: matchingVocabulary.reduce((total, lesson) => total + lesson.exerciseCount, 0),
@@ -121,6 +108,34 @@ function ChapterCard({
     };
     groups.set(groupNo, [...lessons, vocabularySection]);
   }
+  return groups;
+}
+
+function chapterSections(chapter: StudentChapter): StudentLesson[] {
+  const items = studyItems(chapter.lessons);
+  return [
+    ...items.filter((item) => item.skillType === "KANJI"),
+    ...Array.from(lessonGroups(chapter, items).values()).flatMap(groupGrammarLessons),
+  ];
+}
+
+function ChapterCard({
+  chapter,
+  expanded,
+  courseId,
+}: {
+  chapter: StudentChapter;
+  expanded: boolean;
+  courseId: number;
+}) {
+  const items = studyItems(chapter.lessons).map((item) => ({
+    ...item,
+    exerciseCount: item.exerciseCount > 0 ? 1 : 0,
+  }));
+  const sources = Array.from(new Map(items.map(item => [item.id, item])).values());
+  const sum = (field: "videoCount" | "exerciseCount" | "testCount") =>
+    sources.reduce((n, l) => n + l[field], 0);
+  const groups = lessonGroups(chapter, items);
   const speaking = useQuery({
     queryKey: ["speaking-scenarios", chapter.id],
     queryFn: () => getSpeakingScenarios(chapter.id),
@@ -146,7 +161,7 @@ function ChapterCard({
             {sum("videoCount")} video · {sum("exerciseCount")} bài tập ·{" "}
             {chapter.testCount + sum("testCount")} bài kiểm tra
           </p>
-          <Progress lessons={items} />
+          <Progress lessons={chapterSections(chapter)} />
         </div>
         <span aria-hidden="true">⌄</span>
       </summary>
@@ -157,18 +172,20 @@ function ChapterCard({
         )}
         {Array.from(groups)
           .sort(([a], [b]) => a - b)
-          .map(([number, lessons]) => (
+          .map(([number, lessons]) => {
+            const rows = groupGrammarLessons(lessons);
+            return (
             <details className="chapter-lesson" key={number} open>
               <summary>
                 <strong>Bài {number}</strong>
                 <span>
-                  {lessons.filter((l) => l.completed).length}/{lessons.length}{" "}
+                  {rows.filter((l) => l.completed).length}/{rows.length}{" "}
                   hoàn thành
                 </span>
                 <span aria-hidden="true">⌄</span>
               </summary>
               <ul>
-                {groupGrammarLessons(lessons).map((l) => (
+                {rows.map((l) => (
                   <li key={l.id}>
                     <span className="lesson-icon" aria-hidden="true">
                       {l.completed ? "✓" : "▷"}
@@ -181,9 +198,7 @@ function ChapterCard({
                               ? `/listening/${l.id}`
                               : l.skillType === "READING"
                                 ? `/ai-reading?lessonId=${l.id}`
-                                : l.skillType === "VOCABULARY"
-                                  ? `/courses/${courseId}/chapters/${chapter.id}?skill=VOCABULARY`
-                                  : `/courses/${courseId}/chapters/${chapter.id}?skill=${encodeURIComponent(l.skillType)}${l.skillType === "GRAMMAR" ? `&lessonNo=${l.lessonNo}` : `&lessonId=${l.id}`}`
+                                : `/courses/${courseId}/chapters/${chapter.id}?skill=${encodeURIComponent(l.skillType)}${l.skillType === "VOCABULARY" && l.id > 0 ? `&lessonId=${l.id}` : l.skillType === "GRAMMAR" || l.skillType === "VOCABULARY" ? `&lessonNo=${l.lessonNo}` : `&lessonId=${l.id}`}`
                           }
                           state={
                             l.skillType === "LISTENING"
@@ -197,7 +212,6 @@ function ChapterCard({
                       <p>{l.title}</p>
                       <small>
                         {l.itemCount} nội dung · {l.videoCount} video ·{" "}
-                        {Math.ceil(l.durationSeconds / 60)} phút video ·{" "}
                         {l.exerciseCount} bài tập · {l.testCount} bài kiểm tra
                       </small>
                     </div>
@@ -210,8 +224,8 @@ function ChapterCard({
                 ))}
               </ul>
             </details>
-          ))}
-        {/* Chỉ hiện với chương có tình huống luyện nói; không phụ thuộc bài học đã xuất bản. */}
+            );
+          })}
         {scenarios.length > 0 && (
           <details className="chapter-lesson" open>
             <summary>
@@ -302,7 +316,7 @@ export function CoursePage() {
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   }, [isModerator]);
-  const learningItems = course?.chapters.flatMap(chapter => studyItems(chapter.lessons)) ?? [];
+  const learningItems = course?.chapters.flatMap(chapterSections) ?? [];
   if (
     isModerator &&
     Number.isSafeInteger(Number(courseId)) &&

@@ -144,6 +144,11 @@ export async function archiveBankQuestion(id: number): Promise<QuestionDeleteRes
   return data;
 }
 
+export async function publishBankQuestion(id: number): Promise<QuestionBankDetail> {
+  const { data } = await apiClient.put<QuestionBankDetail>(`/moderator/question-bank/${id}/publish`);
+  return data;
+}
+
 export const SKILL_LABEL: Record<QuestionSkill, string> = {
   VOCABULARY: "Từ vựng",
   KANJI: "Kanji",
@@ -169,7 +174,7 @@ export const TEST_KIND_LABEL: Record<TestKind, string> = {
 };
 
 export const STATE_LABEL: Record<QuestionState, string> = {
-  ACTIVE: "Đang dùng",
+  ACTIVE: "Đã xuất bản",
   ARCHIVED: "Lưu trữ",
 };
 

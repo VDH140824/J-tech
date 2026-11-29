@@ -45,7 +45,8 @@ public class TestManagementQueryRepository {
                    l.id AS lesson_id, l.title AS lesson_title,
                    (SELECT COUNT(*) FROM test_question tq WHERE tq.test_id = t.id) AS question_count,
                    t.duration_minutes, t.passing_score,
-                   (SELECT COUNT(*) FROM test_attempt ta WHERE ta.test_id = t.id) AS attempt_count,
+                   (SELECT COUNT(*) FROM test_attempt ta WHERE ta.test_id = t.id
+                     AND ta.status IN ('SUBMITTED', 'AUTO_SUBMITTED')) AS attempt_count,
                    COALESCE(t.updated_at, t.created_at) AS changed_at
             FROM test t
             LEFT JOIN lesson l ON l.id = t.lesson_id

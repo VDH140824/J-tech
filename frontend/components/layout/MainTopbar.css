@@ -90,6 +90,7 @@
   }
 }
 
+/* ===== Thiết kế mới: ô tìm kiếm bo góc vừa, chip chuỗi ngày / xu, chuông vuông bo góc ===== */
 .dekiru-topbar {
   height: auto;
   min-height: 72px;
@@ -179,4 +180,26 @@
     padding: 0 10px;
     font-size: 13px;
   }
+}
+
+/* Nhãn vai trò Admin / Moderator */
+.topbar-role {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: center;
+}
+
+.topbar-role--admin {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.topbar-role--mod {
+  background: #f0fdfa;
+  color: #0f766e;
 }

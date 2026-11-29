@@ -30,14 +30,16 @@ public class StudentChapterController {
                 SELECT l.id, l.chapter_id, l.lesson_no, l.title, l.skill_type, l.documents,
                   (SELECT COUNT(*) FROM grammar g WHERE g.lesson_id=l.id AND g.status='PUBLISHED') +
                   (SELECT COUNT(*) FROM kanji k WHERE k.lesson_id=l.id AND k.status='PUBLISHED') +
-                  (SELECT COUNT(*) FROM vocabulary v WHERE v.lesson_id=l.id AND v.status='PUBLISHED') AS item_count,
+                  (SELECT COUNT(*) FROM vocabulary v WHERE v.lesson_id=l.id AND v.status='PUBLISHED') +
+                  (SELECT COUNT(*) FROM listening_exercise le WHERE le.lesson_id=l.id AND le.status='PUBLISHED') AS item_count,
                   (SELECT COUNT(*) FROM grammar g WHERE g.lesson_id=l.id AND g.status='PUBLISHED'
                     AND g.video_url IS NOT NULL AND g.video_url <> '') AS video_count,
                   (SELECT COALESCE(SUM(g.video_duration_sec),0) FROM grammar g WHERE g.lesson_id=l.id
                     AND g.status='PUBLISHED' AND g.video_url IS NOT NULL AND g.video_url <> '') AS duration_seconds,
                   (SELECT COUNT(*) FROM question q WHERE q.lesson_id=l.id AND q.status='ACTIVE'
                     AND q.is_exercise_question=TRUE) AS exercise_count,
-                  (SELECT COUNT(*) FROM test t WHERE t.lesson_id=l.id AND t.status='PUBLISHED') AS test_count,
+                  (SELECT COUNT(*) FROM test t WHERE t.lesson_id=l.id AND t.status='PUBLISHED'
+                    AND NOT (t.test_type='MINI_TEST' AND t.skill='VOCABULARY')) AS test_count,
                   EXISTS(SELECT 1 FROM lesson_section_progress p JOIN user_account u ON u.id=p.user_id
                     WHERE u.email=? AND p.lesson_id=l.id AND p.section_type=l.skill_type
                     AND p.completed_at IS NOT NULL) AS completed
@@ -51,7 +53,9 @@ public class StudentChapterController {
         var chapters = jdbc.query("""
                 SELECT c.id, c.chapter_no, c.title, c.description,
                   (SELECT COUNT(*) FROM test t WHERE t.chapter_id=c.id AND t.lesson_id IS NULL
-                    AND t.status='PUBLISHED') AS test_count
+                    AND t.status='PUBLISHED'
+                    -- Bài tập Từ vựng lưu dạng MINI_TEST + VOCABULARY: không phải bài kiểm tra
+                    AND NOT (t.test_type='MINI_TEST' AND t.skill='VOCABULARY')) AS test_count
                 FROM chapter c WHERE c.course_id=? AND c.status='PUBLISHED'
                 ORDER BY c.display_order, c.chapter_no, c.id
                 """, (rs, row) -> {

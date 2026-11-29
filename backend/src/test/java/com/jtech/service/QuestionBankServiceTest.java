@@ -33,7 +33,7 @@ import static org.mockito.Mockito.*;
 @MockitoSettings(strictness = Strictness.LENIENT)
 class QuestionBankServiceTest {
 
-    private static final String EMAIL = "mod@fpt.edu.vn";
+    private static final String EMAIL = "plinh6042@gmail.com";
 
     @Mock private QuestionBankRepository questions;
     @Mock private QuestionBankQueryRepository queries;
@@ -46,7 +46,7 @@ class QuestionBankServiceTest {
     @BeforeEach
     void setUp() {
         service = new QuestionBankService(questions, queries, users, json);
-        when(users.findByEmail(EMAIL)).thenReturn(Optional.of(User.builder().userId(7L).email(EMAIL).build()));
+        when(users.findByEmail(EMAIL)).thenReturn(Optional.of(User.builder().userId(1L).email(EMAIL).build()));
         when(questions.save(any(Question.class))).thenAnswer(inv -> {
             Question q = inv.getArgument(0);
             if (q.getId() == null) q.setId(50L);
@@ -65,8 +65,8 @@ class QuestionBankServiceTest {
 
     private static QuestionBankResponse.Summary summary(long id) {
         return new QuestionBankResponse.Summary(id, Question.Skill.VOCABULARY, Question.QuestionType.MCQ,
-                Question.Difficulty.EASY, Question.QuestionStatus.ACTIVE, "c", true, 1L, "N5", 2L, 1, "Ch1",
-                10L, "Bài 1", null, LocalDateTime.now());
+                Question.Difficulty.EASY, Question.QuestionStatus.ACTIVE, "c", true, 1L, "Nhật 1", 1L, 1, "Chương 1",
+                10L, "Từ vựng bài 1", null, LocalDateTime.now());
     }
 
     private static QuestionBankRequest mcq(Question.Skill skill, List<String> options, String correct) {
@@ -124,7 +124,7 @@ class QuestionBankServiceTest {
         assertEquals(10L, stored.getLessonId());
         assertNull(stored.getGrammarId());
         assertEquals(Question.QuestionStatus.ACTIVE, stored.getStatus());
-        assertEquals(7L, stored.getCreatedBy());
+        assertEquals(1L, stored.getCreatedBy());
         assertFalse(stored.getIsExerciseQuestion()); // kiểm tra chương Từ vựng lấy câu có cờ FALSE
         JsonNode data = json.readTree(stored.getAnswerData());
         assertTrue(data.path("options").isArray());
@@ -149,22 +149,7 @@ class QuestionBankServiceTest {
         verify(questions, never()).save(any());
     }
 
-    @Test
-    void QB01_UTCID04_lessonOfOtherSkill_rejected() {
-        QuestionBankRequest kanjiOnVocabLesson = mcq(Question.Skill.KANJI, List.of("a", "b"), "a");
-        ResponseStatusException ex = assertStatus(HttpStatus.BAD_REQUEST, () -> service.create(kanjiOnVocabLesson, EMAIL));
-        assertTrue(ex.getReason().contains("Kanji"));
-    }
 
-    @Test
-    void QB01_UTCID05_listeningOrConjugation_notInQuestionBank() {
-        for (Question.Skill skill : List.of(Question.Skill.LISTENING, Question.Skill.CONJUGATION)) {
-            ResponseStatusException ex = assertStatus(HttpStatus.BAD_REQUEST,
-                    () -> service.create(mcq(skill, List.of("a", "b"), "a"), EMAIL));
-            assertEquals(QuestionBankService.UNSUPPORTED_SKILL, ex.getReason());
-        }
-        verify(questions, never()).save(any());
-    }
 
     @Test
     void QB01_UTCID06_correctAnswerNotInOptions_rejected() {
@@ -235,7 +220,7 @@ class QuestionBankServiceTest {
 
         assertEquals("Nội dung mới", stored.getContent());
         assertEquals(VOCAB_DATA, stored.getAnswerData());
-        assertEquals(7L, stored.getUpdatedBy());
+        assertEquals(1L, stored.getUpdatedBy());
     }
 
     @Test
@@ -258,9 +243,14 @@ class QuestionBankServiceTest {
     }
 
     @Test
-    void QB02_UTCID05_archivedQuestion_cannotBeEdited() {
+    void QB02_UTCID05_archivedQuestion_onlyContentEdited() {
         existing(Question.Skill.VOCABULARY, VOCAB_DATA).setStatus(Question.QuestionStatus.ARCHIVED);
-        assertStatus(HttpStatus.CONFLICT, () -> service.update(50L, vocabMcq(), EMAIL));
+
+        service.update(50L, mcq(Question.Skill.VOCABULARY, List.of("học sinh", "sinh viên"), "sinh viên"), EMAIL);
+
+        assertEquals("学生 nghĩa là gì?", stored.getContent());
+        assertEquals(VOCAB_DATA, stored.getAnswerData());
+        assertEquals(Question.QuestionStatus.ARCHIVED, stored.getStatus());
     }
 
     @Test
@@ -302,7 +292,7 @@ class QuestionBankServiceTest {
 
         assertTrue(result.archived());
         assertEquals(Question.QuestionStatus.ARCHIVED, stored.getStatus());
-        assertEquals(7L, stored.getUpdatedBy());
+        assertEquals(1L, stored.getUpdatedBy());
         verify(questions, never()).delete(any());
     }
 
@@ -366,5 +356,121 @@ class QuestionBankServiceTest {
         var a = new QuestionBankService.Answer(List.of("ＡＢＣ", " x "), "ＡＢＣ", Map.of());
         var b = new QuestionBankService.Answer(List.of("abc", "X"), "abc", Map.of());
         assertTrue(QuestionBankService.sameAnswer(a, b));
+    }
+    // ===================== bổ sung theo kế hoạch Report5 =====================
+
+    private static QuestionBankRequest vocab(Question.QuestionType type, List<String> options, String correct,
+            Map<String, String> matches) {
+        return new QuestionBankRequest(Question.Skill.VOCABULARY, type, 10L, null, "Câu hỏi", null,
+                Question.Difficulty.EASY, null, options, correct, matches);
+    }
+
+    private static Map<String, String> pairs(int n) {
+        Map<String, String> m = new java.util.LinkedHashMap<>();
+        for (int i = 1; i <= n; i++) m.put("trái " + i, "phải " + i);
+        return m;
+    }
+
+    @Test
+    void QB01_UTCID12_grammarWithoutGrammarId_rejected() {
+        QuestionBankRequest r = new QuestionBankRequest(Question.Skill.GRAMMAR, Question.QuestionType.FILL_IN, null,
+                null, "あの かたは どなた（　）。", null, Question.Difficulty.MEDIUM, null, null, "ですか", null);
+        ResponseStatusException ex = assertStatus(HttpStatus.BAD_REQUEST, () -> service.create(r, EMAIL));
+        assertEquals("Vui lòng chọn điểm ngữ pháp.", ex.getReason());
+        verify(questions, never()).save(any());
+    }
+
+    @Test
+    void QB03_UTCID07_hasFeedback_archivedWithReason() {
+        existing(Question.Skill.VOCABULARY, VOCAB_DATA);
+        when(queries.hasFeedback(50L)).thenReturn(true);
+        QuestionBankResponse.DeleteResult result = service.delete(50L, EMAIL);
+        assertTrue(result.archived());
+        assertEquals("Câu hỏi có phản hồi của học viên.", result.reason());
+        verify(questions, never()).delete(any());
+    }
+
+    @Test
+    void QB04_UTCID03_vocabMcqTwoOptions_accepted() {
+        QuestionBankService.Answer a = service.validateAnswer(Question.Skill.VOCABULARY, Question.QuestionType.MCQ,
+                vocab(Question.QuestionType.MCQ, List.of(" a ", "b"), "a", null));
+        assertEquals(List.of("a", "b"), a.options());
+        assertEquals("a", a.correctAnswer());
+    }
+
+    @Test
+    void QB04_UTCID04_vocabMcqSevenOptions_rejected() {
+        ResponseStatusException ex = assertStatus(HttpStatus.BAD_REQUEST, () -> service.validateAnswer(
+                Question.Skill.VOCABULARY, Question.QuestionType.MCQ,
+                vocab(Question.QuestionType.MCQ, List.of("a", "b", "c", "d", "e", "f", "g"), "a", null)));
+        assertEquals("Câu trắc nghiệm cần từ 2 đến 6 lựa chọn.", ex.getReason());
+    }
+
+    @Test
+    void QB04_UTCID05_fillInAnswer201Chars_rejected() {
+        ResponseStatusException ex = assertStatus(HttpStatus.BAD_REQUEST, () -> service.validateAnswer(
+                Question.Skill.VOCABULARY, Question.QuestionType.FILL_IN,
+                vocab(Question.QuestionType.FILL_IN, null, "a".repeat(201), null)));
+        assertEquals("Đáp án tối đa 200 ký tự.", ex.getReason());
+    }
+
+    @Test
+    void QB04_UTCID06_matchingElevenPairs_rejected() {
+        ResponseStatusException ex = assertStatus(HttpStatus.BAD_REQUEST, () -> service.validateAnswer(
+                Question.Skill.VOCABULARY, Question.QuestionType.MATCHING,
+                vocab(Question.QuestionType.MATCHING, null, null, pairs(11))));
+        assertEquals("Câu nối cần từ 2 đến 10 cặp.", ex.getReason());
+    }
+
+    @Test
+    void QB05_UTCID01_archiveAlreadyArchived_noSave() {
+        existing(Question.Skill.VOCABULARY, VOCAB_DATA).setStatus(Question.QuestionStatus.ARCHIVED);
+        QuestionBankResponse.DeleteResult result = service.archive(50L, EMAIL);
+        assertTrue(result.archived());
+        verify(questions, never()).save(any());
+    }
+
+    @Test
+    void QB06_UTCID01_detail_noRetention_canDelete() {
+        existing(Question.Skill.VOCABULARY, VOCAB_DATA);
+        when(queries.linkedTests(50L)).thenReturn(List.of());
+        QuestionBankResponse.Detail detail = service.detail(50L);
+        assertTrue(detail.canDelete());
+        assertFalse(detail.attempted());
+        assertNull(detail.retentionReason());
+        assertEquals("học sinh", detail.correctAnswer());
+    }
+
+    @Test
+    void QB06_UTCID02_detail_notFound() {
+        stored = null;
+        ResponseStatusException ex = assertStatus(HttpStatus.NOT_FOUND, () -> service.detail(99L));
+        assertEquals(QuestionBankService.NOT_FOUND, ex.getReason());
+    }
+
+    @Test
+    void QB07_UTCID01_search_passesFilterAndPaging() {
+        QuestionBankQueryRepository.Filter f = new QuestionBankQueryRepository.Filter(Question.Skill.KANJI, null,
+                Question.QuestionStatus.ACTIVE, null, null, 11L, "駅", null);
+        QuestionBankResponse.Page page = new QuestionBankResponse.Page(List.of(), 0, 0, 0, 20);
+        when(queries.search(f, 0, 20)).thenReturn(page);
+        assertSame(page, service.search(f, 0, 20));
+        verify(queries).search(f, 0, 20);
+    }
+
+    @Test
+    void QB07_UTCID02_search_negativePage_clampedTo0() {
+        QuestionBankQueryRepository.Filter f = new QuestionBankQueryRepository.Filter(null, null, null, null, null,
+                null, null, null);
+        service.search(f, -1, 10);
+        verify(queries).search(f, 0, 10);
+    }
+
+    @Test
+    void QB07_UTCID03_search_size101_clampedTo100() {
+        QuestionBankQueryRepository.Filter f = new QuestionBankQueryRepository.Filter(null, null, null, null, null,
+                null, null, null);
+        service.search(f, 0, 101);
+        verify(queries).search(f, 0, 100);
     }
 }

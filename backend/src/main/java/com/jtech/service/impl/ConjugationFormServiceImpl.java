@@ -44,6 +44,7 @@ public class ConjugationFormServiceImpl implements ConjugationFormService {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String DUPLICATE_QUESTION_MESSAGE = "Động từ này đã có câu hỏi trong thể chia.";
     private static final String NOT_ENOUGH_PRACTICE_MESSAGE = "Số câu hỏi luyện tập không đủ cho một lượt làm bài.";
+    private static final String INVALID_STATUS_MESSAGE = "Trạng thái không hợp lệ. Chỉ chọn Nháp, Đã xuất bản hoặc Lưu trữ.";
 
     /** Thứ tự và nhãn các nhóm trong material_content, khớp với frontend/utils/conjugationMaterial.ts. */
     private static final List<String> THEORY_GROUPS = List.of("Nhóm I", "Nhóm II", "Nhóm III");
@@ -123,6 +124,11 @@ public class ConjugationFormServiceImpl implements ConjugationFormService {
 
         String code = request.code().trim();
         String nameVi = request.nameVi().trim();
+
+        // Thể chia không dùng trạng thái Ẩn (HIDDEN)
+        if (request.status() == Course.Status.HIDDEN) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, INVALID_STATUS_MESSAGE);
+        }
 
         // 3.3.1.2: checkDuplicate(code, nameVi, id) -> break 409 (luồng 4b)
         checkDuplicate(code, nameVi, id);

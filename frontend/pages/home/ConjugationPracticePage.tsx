@@ -13,17 +13,15 @@ import {
   type PracticeMode,
   type VerbGroupFilter,
 } from "../../api/studentConjugationApi";
-import { DIFFICULTY_OPTIONS, parseDifficulty, parseGroup, parseMode } from "../../utils/conjugationFilters";
+import {
+  DIFFICULTY_OPTIONS,
+  parseDifficulty,
+  parseGroup,
+  parseMode,
+} from "../../utils/conjugationFilters";
 import { ConjugationFormTiles } from "./ConjugationFormTiles";
 import { ConjugationMaterialModal } from "./ConjugationMaterialModal";
 import "./Conjugation.css";
-
-/**
- * 3.6.26 Conjugation Practice (UC-23). URL: /conjugations/:formId/practice?group=&difficulty=&mode=
- * Thanh chọn thể ở trên; thẻ luyện tập bên dưới có nhóm động từ, độ khó, hình thức (nhập / trắc nghiệm),
- * cách hiển thị và "Xem cách chia". Mỗi lượt server chọn ngẫu nhiên N câu; làm xong lượt chính thì lưu kết quả.
- * "Ôn lại câu sai" chỉ luyện lại trên máy, không lưu thêm lượt.
- */
 
 type Display = "furigana" | "kanji" | "kana";
 type Run = { kind: "main" | "review"; questions: ConjugationQuestion[] };
@@ -52,7 +50,15 @@ function readDisplay(): Display {
 
 const isKana = (text: string) => /^[぀-ヿー\s]+$/.test(text);
 
-function VerbText({ verb, reading, display }: { verb: string; reading: string; display: Display }) {
+function VerbText({
+  verb,
+  reading,
+  display,
+}: {
+  verb: string;
+  reading: string;
+  display: Display;
+}) {
   if (display === "kana" && reading) return <span lang="ja">{reading}</span>;
   if (display === "furigana" && reading && reading !== verb)
     return (
@@ -68,11 +74,13 @@ function VerbText({ verb, reading, display }: { verb: string; reading: string; d
 function answerText(check: ConjugationCheckResult, display: Display) {
   const kana = [check.correctAnswer, ...check.acceptedAnswers].find(isKana);
   if (display === "kana") return kana ?? check.correctAnswer;
-  if (display === "furigana" && kana && kana !== check.correctAnswer) return `${check.correctAnswer}（${kana}）`;
+  if (display === "furigana" && kana && kana !== check.correctAnswer)
+    return `${check.correctAnswer}（${kana}）`;
   return check.correctAnswer;
 }
 
-const verbLine = (q: ConjugationQuestion) => (q.reading && q.reading !== q.verb ? `${q.verb}（${q.reading}）` : q.verb);
+const verbLine = (q: ConjugationQuestion) =>
+  q.reading && q.reading !== q.verb ? `${q.verb}（${q.reading}）` : q.verb;
 
 export function ConjugationPracticePage() {
   const navigate = useNavigate();
@@ -103,7 +111,8 @@ export function ConjugationPracticePage() {
   // Số câu theo nhóm / độ khó + tài liệu cách chia
   const detail = useQuery({
     queryKey: ["conjugation-form", formId, group, difficulty],
-    queryFn: ({ signal }) => getConjugationForm(formId, group, difficulty, signal),
+    queryFn: ({ signal }) =>
+      getConjugationForm(formId, group, difficulty, signal),
     enabled: formId > 0,
     placeholderData: (previous) => previous,
   });
@@ -112,13 +121,17 @@ export function ConjugationPracticePage() {
   const [index, setIndex] = useState(0);
   const [input, setInput] = useState("");
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [checked, setChecked] = useState<Record<string, ConjugationCheckResult>>({});
+  const [checked, setChecked] = useState<
+    Record<string, ConjugationCheckResult>
+  >({});
   const [streak, setStreak] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [finished, setFinished] = useState(false);
   const [result, setResult] = useState<ConjugationPracticeResult | null>(null);
-  const [saveState, setSaveState] = useState<"idle" | "saving" | "error">("idle");
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "error">(
+    "idle",
+  );
   const inputRef = useRef<HTMLInputElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
 
@@ -138,7 +151,8 @@ export function ConjugationPracticePage() {
   };
 
   useEffect(() => {
-    if (session.data) startRun({ kind: "main", questions: session.data.questions });
+    if (session.data)
+      startRun({ kind: "main", questions: session.data.questions });
     else setRun(null);
   }, [session.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -164,7 +178,11 @@ export function ConjugationPracticePage() {
   };
 
   /** Đổi nhóm / độ khó / hình thức → bắt đầu lượt mới ngay (không hỏi xác nhận). */
-  const changeSetup = (next: { group?: VerbGroupFilter; difficulty?: DifficultyFilter; mode?: PracticeMode }) => {
+  const changeSetup = (next: {
+    group?: VerbGroupFilter;
+    difficulty?: DifficultyFilter;
+    mode?: PracticeMode;
+  }) => {
     setParams(
       {
         group: String(next.group ?? group),
@@ -184,14 +202,22 @@ export function ConjugationPracticePage() {
     setBusy(true);
     setError("");
     try {
-      const res = await checkConjugationAnswer(formId, question.id, value.trim());
+      const res = await checkConjugationAnswer(
+        formId,
+        question.id,
+        value.trim(),
+      );
       const nextAnswers = { ...answers, [String(question.id)]: value.trim() };
       const nextChecked = { ...checked, [String(question.id)]: res };
       setAnswers(nextAnswers);
       setChecked(nextChecked);
       setStreak((n) => (res.correct ? n + 1 : 0));
       // Lượt chính: kiểm tra xong câu cuối → lưu kết quả ngay.
-      if (run?.kind === "main" && Object.keys(nextChecked).length === questions.length) void save(nextAnswers);
+      if (
+        run?.kind === "main" &&
+        Object.keys(nextChecked).length === questions.length
+      )
+        void save(nextAnswers);
     } catch {
       setError("Không kiểm tra được đáp án. Vui lòng thử lại.");
     } finally {
@@ -203,10 +229,21 @@ export function ConjugationPracticePage() {
     if (result || saveState === "saving") return;
     setSaveState("saving");
     try {
-      const res = await submitConjugationPractice(formId, group, difficulty, mode, finalAnswers);
+      const res = await submitConjugationPractice(
+        formId,
+        group,
+        difficulty,
+        mode,
+        finalAnswers,
+      );
       setResult(res);
       setSaveState("idle");
-      for (const key of ["conjugation-form", "conjugation-forms", "streak", "coin-history"])
+      for (const key of [
+        "conjugation-form",
+        "conjugation-forms",
+        "streak",
+        "coin-history",
+      ])
         void cache.invalidateQueries({ queryKey: [key] });
     } catch {
       setSaveState("error");
@@ -230,9 +267,13 @@ export function ConjugationPracticePage() {
     if (!feedback) void check(input);
   }
 
-  const formName = detail.data ? `${detail.data.nameVi}` : session.data?.nameVi ?? "";
+  const formName = detail.data
+    ? `${detail.data.nameVi}`
+    : (session.data?.nameVi ?? "");
   const counts = detail.data?.questionCountByGroup ?? {};
-  const wrongQuestions = questions.filter((q) => checked[String(q.id)] && !checked[String(q.id)].correct);
+  const wrongQuestions = questions.filter(
+    (q) => checked[String(q.id)] && !checked[String(q.id)].correct,
+  );
   const nextLabel = isLast ? "Xem kết quả" : "Từ tiếp theo";
 
   return (
@@ -240,7 +281,10 @@ export function ConjugationPracticePage() {
       <ConjugationFormTiles
         activeId={formId}
         onSelect={(form) =>
-          form.id !== formId && navigate(`/conjugations/${form.id}/practice?group=0&difficulty=ALL&mode=${mode}`)
+          form.id !== formId &&
+          navigate(
+            `/conjugations/${form.id}/practice?group=0&difficulty=ALL&mode=${mode}`,
+          )
         }
       />
 
@@ -248,7 +292,8 @@ export function ConjugationPracticePage() {
         {!finished && (
           <div className="cj2-progress">
             <strong>
-              {run?.kind === "review" && "Ôn lại · "}Câu {Math.min(index + 1, Math.max(questions.length, 1))} /{" "}
+              {run?.kind === "review" && "Ôn lại · "}Câu{" "}
+              {Math.min(index + 1, Math.max(questions.length, 1))} /{" "}
               {questions.length || "—"}
             </strong>
             <div
@@ -259,7 +304,11 @@ export function ConjugationPracticePage() {
               aria-valuemax={questions.length}
               aria-valuenow={doneCount}
             >
-              <span style={{ width: `${questions.length ? (doneCount / questions.length) * 100 : 0}%` }} />
+              <span
+                style={{
+                  width: `${questions.length ? (doneCount / questions.length) * 100 : 0}%`,
+                }}
+              />
             </div>
             <span className="cj2-streak">
               🔥 <b>{streak}</b> câu đúng liên tiếp
@@ -291,12 +340,17 @@ export function ConjugationPracticePage() {
             {GROUPS.map((option) => {
               const count = counts[String(option.value)];
               return (
-                <label key={option.value} title={count !== undefined ? `${count} câu` : undefined}>
+                <label
+                  key={option.value}
+                  title={count !== undefined ? `${count} câu` : undefined}
+                >
                   <input
                     type="radio"
                     name="cj2-group"
                     checked={group === option.value}
-                    disabled={!!detail.data && count === 0 && group !== option.value}
+                    disabled={
+                      !!detail.data && count === 0 && group !== option.value
+                    }
                     onChange={() => changeSetup({ group: option.value })}
                   />
                   {option.label}
@@ -309,7 +363,9 @@ export function ConjugationPracticePage() {
             Độ khó:
             <select
               value={difficulty}
-              onChange={(event) => changeSetup({ difficulty: parseDifficulty(event.target.value) })}
+              onChange={(event) =>
+                changeSetup({ difficulty: parseDifficulty(event.target.value) })
+              }
             >
               {DIFFICULTY_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -324,7 +380,12 @@ export function ConjugationPracticePage() {
           <fieldset className="cj2-radio-box">
             <legend>Hình thức:</legend>
             <label>
-              <input type="radio" name="cj2-mode" checked={mode === "typed"} onChange={() => changeSetup({ mode: "typed" })} />
+              <input
+                type="radio"
+                name="cj2-mode"
+                checked={mode === "typed"}
+                onChange={() => changeSetup({ mode: "typed" })}
+              />
               Nhập đáp án
             </label>
             <label>
@@ -355,9 +416,10 @@ export function ConjugationPracticePage() {
 
         {showHelp && (
           <p className="cj2-help" role="note">
-            Chia động từ sang <b>{formName}</b>. Chọn nhóm động từ, độ khó và hình thức làm bài (tự gõ hoặc trắc
-            nghiệm); đổi lựa chọn sẽ bắt đầu lượt mới ngay. Đáp án nhập được bằng Kanji hoặc Hiragana. Làm hết lượt thì kết
-            quả được lưu vào tiến độ học tập.
+            Chia động từ sang <b>{formName}</b>. Chọn nhóm động từ, độ khó và
+            hình thức làm bài (tự gõ hoặc trắc nghiệm); đổi lựa chọn sẽ bắt đầu
+            lượt mới ngay. Đáp án nhập được bằng Kanji hoặc Hiragana. Làm hết
+            lượt thì kết quả được lưu vào tiến độ học tập.
           </p>
         )}
 
@@ -368,11 +430,16 @@ export function ConjugationPracticePage() {
         ) : session.isError ? (
           <div className="cj2-empty" role="alert">
             <p>
-              {(session.error as { response?: { status?: number } })?.response?.status === 404
+              {(session.error as { response?: { status?: number } })?.response
+                ?.status === 404
                 ? "Chưa có câu luyện tập cho nhóm động từ và độ khó đã chọn."
                 : "Không tải được dữ liệu, hãy thử lại sau."}
             </p>
-            <button type="button" className="cj2-btn cj2-btn-light" onClick={() => session.refetch()}>
+            <button
+              type="button"
+              className="cj2-btn cj2-btn-light"
+              onClick={() => session.refetch()}
+            >
               Thử lại
             </button>
           </div>
@@ -387,7 +454,9 @@ export function ConjugationPracticePage() {
             wrongQuestions={wrongQuestions}
             totalInForm={counts[String(group)]}
             onRetry={() => startRun(run)}
-            onReview={() => startRun({ kind: "review", questions: wrongQuestions })}
+            onReview={() =>
+              startRun({ kind: "review", questions: wrongQuestions })
+            }
             newRoundCount={session.data?.questions.length ?? 0}
             onNewRound={() => setRound((n) => n + 1)}
           />
@@ -398,9 +467,15 @@ export function ConjugationPracticePage() {
                 Hãy chia sang <b>{formName}</b>
               </p>
               <div className="cj2-verb">
-                <VerbText verb={question.verb} reading={question.reading} display={display} />
+                <VerbText
+                  verb={question.verb}
+                  reading={question.reading}
+                  display={display}
+                />
               </div>
-              {question.meaningVi && <p className="cj2-meaning">{question.meaningVi}</p>}
+              {question.meaningVi && (
+                <p className="cj2-meaning">{question.meaningVi}</p>
+              )}
             </div>
 
             {useChoices ? (
@@ -410,7 +485,8 @@ export function ConjugationPracticePage() {
                   const chosen = answers[String(question.id)] === option;
                   const state = !feedback
                     ? ""
-                    : option === feedback.correctAnswer || feedback.acceptedAnswers.includes(option)
+                    : option === feedback.correctAnswer ||
+                        feedback.acceptedAnswers.includes(option)
                       ? " is-correct"
                       : chosen
                         ? " is-wrong"
@@ -423,7 +499,9 @@ export function ConjugationPracticePage() {
                       aria-pressed={chosen}
                       onClick={() => void check(option)}
                     >
-                      <span className="cj2-choice-key">{String.fromCharCode(65 + i)}</span>
+                      <span className="cj2-choice-key">
+                        {String.fromCharCode(65 + i)}
+                      </span>
                       <span lang="ja">{option}</span>
                     </button>
                   );
@@ -440,7 +518,9 @@ export function ConjugationPracticePage() {
                 spellCheck={false}
                 maxLength={100}
                 placeholder="Nhập đáp án..."
-                value={feedback ? (answers[String(question.id)] ?? input) : input}
+                value={
+                  feedback ? (answers[String(question.id)] ?? input) : input
+                }
                 readOnly={!!feedback}
                 onChange={(event) => setInput(event.target.value)}
                 onKeyDown={onKeyDown}
@@ -454,13 +534,22 @@ export function ConjugationPracticePage() {
             )}
 
             {feedback && (
-              <div className={`cj2-feedback ${feedback.correct ? "is-correct" : "is-wrong"}`} role="status">
-                <strong className="cj2-feedback-title">{feedback.correct ? "✅ Chính xác!" : "❌ Chưa đúng"}</strong>
+              <div
+                className={`cj2-feedback ${feedback.correct ? "is-correct" : "is-wrong"}`}
+                role="status"
+              >
+                <strong className="cj2-feedback-title">
+                  {feedback.correct ? "✅ Chính xác!" : "❌ Chưa đúng"}
+                </strong>
                 <p className="cj2-feedback-main" lang="ja">
                   {verbLine(question)} → {answerText(feedback, "furigana")}
                 </p>
-                {question.meaningVi && <p className="cj2-muted">{question.meaningVi}</p>}
-                {question.verbGroup && <small className="cj2-muted">Nhóm {question.verbGroup}</small>}
+                {question.meaningVi && (
+                  <p className="cj2-muted">{question.meaningVi}</p>
+                )}
+                {question.verbGroup && (
+                  <small className="cj2-muted">Nhóm {question.verbGroup}</small>
+                )}
                 {feedback.explanation && (
                   <div className="cj2-feedback-rule">
                     <b>Quy tắc chia {formName}</b>
@@ -494,8 +583,11 @@ export function ConjugationPracticePage() {
             </div>
 
             <p className="cj2-hint">
-              ⌨️ {useChoices ? "Bấm vào đáp án để chọn" : "Nhấn Enter để kiểm tra đáp án"} • Nhấn Enter lần nữa để
-              sang từ tiếp theo
+              ⌨️{" "}
+              {useChoices
+                ? "Bấm vào đáp án để chọn"
+                : "Nhấn Enter để kiểm tra đáp án"}{" "}
+              • Nhấn Enter lần nữa để sang từ tiếp theo
             </p>
           </>
         ) : (
@@ -564,7 +656,8 @@ function PracticeResult({
           {result.passed
             ? `Đạt (${Math.round(Number(result.score))}%)`
             : `Chưa đạt ${Math.round(Number(result.score))}% — cần tối thiểu ${Math.round(Number(result.passingScore))}%`}
-          {result.coinsAwarded > 0 && ` · +${result.coinsAwarded} xu cho lần đạt đầu tiên`}
+          {result.coinsAwarded > 0 &&
+            ` · +${result.coinsAwarded} xu cho lần đạt đầu tiên`}
         </p>
       )}
       {saveState === "saving" && (
@@ -575,7 +668,11 @@ function PracticeResult({
       {saveState === "error" && (
         <p className="cj2-error" role="alert">
           Chưa lưu được kết quả.{" "}
-          <button type="button" className="cj2-btn cj2-btn-outline" onClick={onRetrySave}>
+          <button
+            type="button"
+            className="cj2-btn cj2-btn-outline"
+            onClick={onRetrySave}
+          >
             Lưu lại
           </button>
         </p>
@@ -587,8 +684,8 @@ function PracticeResult({
           <ul>
             {wrongQuestions.map((q) => (
               <li key={q.id} lang="ja">
-                <VerbText verb={q.verb} reading={q.reading} display={display} /> →{" "}
-                <b>{answerText(checked[String(q.id)], display)}</b>
+                <VerbText verb={q.verb} reading={q.reading} display={display} />{" "}
+                → <b>{answerText(checked[String(q.id)], display)}</b>
               </li>
             ))}
           </ul>
@@ -602,16 +699,30 @@ function PracticeResult({
       )}
 
       <div className="cj2-actions">
-        <button type="button" className="cj2-btn cj2-btn-light" onClick={onRetry}>
+        <button
+          type="button"
+          className="cj2-btn cj2-btn-light"
+          onClick={onRetry}
+        >
           ↻ Làm lại
         </button>
         {wrongQuestions.length > 0 && (
-          <button type="button" className="cj2-btn cj2-btn-danger" onClick={onReview}>
+          <button
+            type="button"
+            className="cj2-btn cj2-btn-danger"
+            onClick={onReview}
+          >
             ↺ Ôn lại {wrongQuestions.length} câu sai
           </button>
         )}
-        <button type="button" className="cj2-btn cj2-btn-primary" onClick={onNewRound} autoFocus>
-          + Làm tiếp {newRoundCount} câu <span className="cj2-key">(Enter)</span>
+        <button
+          type="button"
+          className="cj2-btn cj2-btn-primary"
+          onClick={onNewRound}
+          autoFocus
+        >
+          + Làm tiếp {newRoundCount} câu{" "}
+          <span className="cj2-key">(Enter)</span>
         </button>
       </div>
     </div>
