@@ -94,11 +94,12 @@ public class ModeratorCourseController {
         course.setThumbnailUrl(thumbnail.isEmpty() ? null : thumbnail);
         course.setDisplayOrder(request.displayOrder());
         course.setStatus(request.status());
+        course.setJlptLevel(request.jlptLevel());
     }
 
     @GetMapping("/{id}/edit")
     public ResponseEntity<ModeratorCourseDetail> getCourseForEdit(@PathVariable Long id) {
-        return repository.findById(id).map(c -> ResponseEntity.ok(new ModeratorCourseDetail(c.getId(), c.getCode(), c.getName(), c.getDescription(), c.getThumbnailUrl(), c.getDisplayOrder(), c.getStatus())))
+        return repository.findById(id).map(c -> ResponseEntity.ok(new ModeratorCourseDetail(c.getId(), c.getCode(), c.getName(), c.getDescription(), c.getThumbnailUrl(), c.getDisplayOrder(), c.getStatus(), c.getJlptLevel())))
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
@@ -108,7 +109,7 @@ public class ModeratorCourseController {
                 .map(c -> ResponseEntity.ok(new CourseDetail(c.getId(), c.getCode(), c.getName(),
                         c.getDescription(), c.getThumbnailUrl(), c.getChapters().stream()
                         .map(ch -> new ChapterSummary(ch.getId(), ch.getChapterNo(), ch.getTitle(), ch.getDescription()))
-                        .toList())))
+                        .toList(), c.getJlptLevel())))
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 }

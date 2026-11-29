@@ -1,7 +1,10 @@
 import { apiClient } from "../services/api";
 import type { LessonSummary } from "./lessonApi";
 
+export type JlptLevel = "N5" | "N4" | "N3" | "N2" | "N1";
+
 export interface CourseSummary {
+  jlptLevel?: JlptLevel | null;
   id: number;
   code: string;
   name: string;

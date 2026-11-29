@@ -22,6 +22,12 @@ public class Course {
     @Column(nullable = false, length = 150)
     private String name;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "jlpt_level", length = 2)
+    private JlptLevel jlptLevel;
+
+    public enum JlptLevel { N5, N4, N3, N2, N1 }
+
     @Column(columnDefinition = "TEXT")
     private String description;
 
