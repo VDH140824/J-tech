@@ -528,14 +528,16 @@ export function VocabularyChapterFlashcards({
                 Sửa / thêm từ vựng
               </button>
             )}
-            <button
-              className="mod-btn-back"
-              data-vocab-action="export"
-              disabled={!visible.length}
-              onClick={exportCards}
-            >
-              Xuất file CSV
-            </button>
+            {!student && (
+              <button
+                className="mod-btn-back"
+                data-vocab-action="export"
+                disabled={!visible.length}
+                onClick={exportCards}
+              >
+                Xuất file CSV
+              </button>
+            )}
             <button
               className="mod-btn-back"
               disabled={!visible.length}
