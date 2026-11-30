@@ -20,7 +20,9 @@ export function ClassEditModal({ classroom, onClose, onUpdated }: { classroom: C
     const detail = description.trim();
     if (!value) return setError("Vui lòng nhập mã lớp.");
     if (value.length > 30) return setError("Mã lớp không được vượt quá 30 ký tự.");
-    if (!/^[A-Za-z0-9_-]+$/.test(value)) return setError("Mã lớp chỉ được chứa chữ cái không dấu, số, dấu _ và dấu -.");
+    if (!/^(?=.*[A-Za-z])(?=.*[0-9])[A-Za-z0-9]+$/.test(value)) {
+      return setError("Mã lớp chỉ dùng chữ cái A–Z, a–z và số 0–9, có ít nhất một chữ cái và một chữ số.");
+    }
     if (Array.from(detail).length > 100) return setError("Mô tả không được vượt quá 100 ký tự.");
     submitting.current = true;
     setBusy(true);
@@ -49,9 +51,9 @@ export function ClassEditModal({ classroom, onClose, onUpdated }: { classroom: C
             disabled={busy} onClick={onClose}>×</button>
         </div>
         <label htmlFor="class-edit-code">Mã lớp <span className="class-create-required">*</span></label>
-        <input id="class-edit-code" autoFocus value={code} disabled={busy} placeholder="Ví dụ: 111_SE1601"
+        <input id="class-edit-code" autoFocus value={code} disabled={busy} placeholder="Ví dụ: SE1601"
           onChange={(event) => setCode(event.target.value)} aria-describedby="class-edit-code-help" />
-        <small id="class-edit-code-help">Tối đa 30 ký tự: chữ cái không dấu, số, _ và -.</small>
+        <small id="class-edit-code-help">Tối đa 30 ký tự. Chỉ dùng A–Z, a–z và 0–9, có ít nhất một chữ cái và một chữ số.</small>
         <label htmlFor="class-edit-description">Mô tả lớp học</label>
         <textarea id="class-edit-description" rows={3} value={description} disabled={busy}
           placeholder="Nhập mô tả hoặc ghi chú cho lớp học…"

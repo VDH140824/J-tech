@@ -48,7 +48,7 @@ class ClassServiceTest {
     private Classroom prepareUpdate() {
         Classroom classroom = new Classroom();
         classroom.setId(10L);
-        classroom.setCode("OLD_CODE");
+        classroom.setCode("OLDCODE1");
         classroom.setModeratorId(12L);
         classroom.setStatus(ClassroomStatus.ACTIVE);
         classroom.setCreatedAt(LocalDateTime.of(2026, 1, 1, 9, 0));
@@ -111,8 +111,8 @@ class ClassServiceTest {
     void UTCID05() {
         var classroom = prepareUpdate();
         when(classRepository.countStudents(10L)).thenReturn(32L);
-        var result = service.updateClass(10L, new ClassRequest(" NEW_CODE ", " Mô tả ", "CLOSED"));
-        assertEquals("NEW_CODE", result.code());
+        var result = service.updateClass(10L, new ClassRequest(" 1NEWCODE ", " Mô tả ", "CLOSED"));
+        assertEquals("1NEWCODE", result.code());
         assertEquals("Mô tả", result.description());
         assertEquals(ClassroomStatus.CLOSED, result.status());
         assertEquals(32, result.studentCount());
@@ -126,8 +126,8 @@ class ClassServiceTest {
     @Test
     void UTCID06() {
         var classroom = prepareUpdate();
-        service.updateClass(10L, new ClassRequest("OLD_CODE", null, "ACTIVE"));
-        verify(classRepository).existsByCodeAndIdNot("OLD_CODE", 10L);
+        service.updateClass(10L, new ClassRequest("OLDCODE1", null, "ACTIVE"));
+        verify(classRepository).existsByCodeAndIdNot("OLDCODE1", 10L);
         verify(classRepository).saveAndFlush(classroom);
     }
 
@@ -135,17 +135,18 @@ class ClassServiceTest {
     @Test
     void UTCID07() {
         var classroom = prepareUpdate();
-        when(classRepository.existsByCodeAndIdNot("OTHER", 10L)).thenReturn(true);
+        when(classRepository.existsByCodeAndIdNot("OTHER1", 10L)).thenReturn(true);
         assertThrows(IllegalStateException.class,
-                () -> service.updateClass(10L, new ClassRequest("OTHER", null, "ACTIVE")));
-        assertEquals("OLD_CODE", classroom.getCode());
+                () -> service.updateClass(10L, new ClassRequest("OTHER1", null, "ACTIVE")));
+        assertEquals("OLDCODE1", classroom.getCode());
         verify(classRepository, never()).saveAndFlush(any());
     }
 
     //updateClass_invalidCode
     @ParameterizedTest
     @NullAndEmptySource
-    @ValueSource(strings = {" ", "JP N5", "JP@N5", "A234567890123456789012345678901"})
+    @ValueSource(strings = {" ", "JP N5", "JP@N5", "JP", "1601", "JP_5", "JP-5", "Lớp5",
+            "A234567890123456789012345678901"})
     void UTCID08(String code) {
         prepareUpdate();
         assertThrows(IllegalArgumentException.class,
@@ -158,7 +159,7 @@ class ClassServiceTest {
     void UTCID09() {
         prepareUpdate();
         assertThrows(IllegalArgumentException.class,
-                () -> service.updateClass(10L, new ClassRequest("OLD_CODE", "a".repeat(101), "ACTIVE")));
+                () -> service.updateClass(10L, new ClassRequest("OLDCODE1", "a".repeat(101), "ACTIVE")));
         verify(classRepository, never()).saveAndFlush(any());
     }
 
@@ -168,7 +169,7 @@ class ClassServiceTest {
         var classroom = prepareUpdate();
         var description = "a".repeat(100);
 
-        var result = service.updateClass(10L, new ClassRequest("OLD_CODE", description, "ACTIVE"));
+        var result = service.updateClass(10L, new ClassRequest("OLDCODE1", description, "ACTIVE"));
 
         assertEquals(description, result.description());
         verify(classRepository).saveAndFlush(classroom);
@@ -178,7 +179,7 @@ class ClassServiceTest {
     @Test
     void UTCID11() {
         prepareUpdate();
-        assertNull(service.updateClass(10L, new ClassRequest("OLD_CODE", "   ", "ACTIVE")).description());
+        assertNull(service.updateClass(10L, new ClassRequest("OLDCODE1", "   ", "ACTIVE")).description());
     }
 
     //updateClass_invalidStatus
@@ -188,7 +189,7 @@ class ClassServiceTest {
     void UTCID12(String status) {
         prepareUpdate();
         assertThrows(IllegalArgumentException.class,
-                () -> service.updateClass(10L, new ClassRequest("OLD_CODE", null, status)));
+                () -> service.updateClass(10L, new ClassRequest("OLDCODE1", null, status)));
         verify(classRepository, never()).saveAndFlush(any());
     }
 
@@ -198,7 +199,7 @@ class ClassServiceTest {
         prepareUpdate();
         when(classRepository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("Storage error"));
         assertThrows(DataIntegrityViolationException.class,
-                () -> service.updateClass(10L, new ClassRequest("OLD_CODE", null, "ACTIVE")));
+                () -> service.updateClass(10L, new ClassRequest("OLDCODE1", null, "ACTIVE")));
         verify(classRepository, never()).countStudents(any());
     }
 
@@ -206,10 +207,10 @@ class ClassServiceTest {
     @Test
     void UTCID14() {
         when(userRepository.findByEmail("mod@example.com")).thenReturn(Optional.of(moderator));
-        var result = service.createClass(new ClassRequest(" JP_N5-01 ", " Mô tả ", "ARCHIVED"));
+        var result = service.createClass(new ClassRequest(" jpN501 ", " Mô tả ", "ARCHIVED"));
         var saved = org.mockito.ArgumentCaptor.forClass(Classroom.class);
         verify(classRepository).saveAndFlush(saved.capture());
-        assertEquals("JP_N5-01", saved.getValue().getCode());
+        assertEquals("jpN501", saved.getValue().getCode());
         assertEquals(12L, saved.getValue().getModeratorId());
         assertEquals(ClassroomStatus.ARCHIVED, result.status());
         assertEquals("Mô tả", result.description());
@@ -220,7 +221,8 @@ class ClassServiceTest {
     //createClass_invalidCode
     @ParameterizedTest
     @NullAndEmptySource
-    @ValueSource(strings = {"   ", "JP N5", "JP/N5", "JP@N5", "Lớp", "ABCDEFGHIJKLMNOPQRSTUVWXYZ12345"})
+    @ValueSource(strings = {"   ", "JP N5", "JP/N5", "JP@N5", "JP", "1601", "JP_5", "JP-5", "Lớp5",
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZ12345"})
     void UTCID15(String code) {
         assertThrows(IllegalArgumentException.class, () -> service.createClass(new ClassRequest(code, null, "ACTIVE")));
         verifyNoInteractions(classRepository);
@@ -230,7 +232,7 @@ class ClassServiceTest {
     @Test
     void UTCID16() {
         assertThrows(IllegalArgumentException.class,
-                () -> service.createClass(new ClassRequest("JP_N5", "a".repeat(101), "ACTIVE")));
+                () -> service.createClass(new ClassRequest("JPN5", "a".repeat(101), "ACTIVE")));
         verifyNoInteractions(classRepository);
     }
 
@@ -238,7 +240,7 @@ class ClassServiceTest {
     @Test
     void UTCID17() {
         when(userRepository.findByEmail("mod@example.com")).thenReturn(Optional.of(moderator));
-        var result = service.createClass(new ClassRequest("A".repeat(30), "a".repeat(100), "ACTIVE"));
+        var result = service.createClass(new ClassRequest("A".repeat(29) + "1", "a".repeat(100), "ACTIVE"));
         assertEquals(30, result.code().length());
         assertEquals(100, result.description().length());
     }
@@ -247,15 +249,15 @@ class ClassServiceTest {
     @Test
     void UTCID18() {
         when(userRepository.findByEmail("mod@example.com")).thenReturn(Optional.of(moderator));
-        assertNull(service.createClass(new ClassRequest("JP_N5", "   ", "ACTIVE")).description());
+        assertNull(service.createClass(new ClassRequest("JPN5", "   ", "ACTIVE")).description());
     }
 
     //createClass_duplicateCode
     @Test
     void UTCID19() {
         when(userRepository.findByEmail("mod@example.com")).thenReturn(Optional.of(moderator));
-        when(classRepository.existsByCode("JP_N5")).thenReturn(true);
-        assertThrows(IllegalStateException.class, () -> service.createClass(new ClassRequest("JP_N5", null, "ACTIVE")));
+        when(classRepository.existsByCode("JPN5")).thenReturn(true);
+        assertThrows(IllegalStateException.class, () -> service.createClass(new ClassRequest("JPN5", null, "ACTIVE")));
         verify(classRepository, never()).saveAndFlush(any());
     }
 
@@ -264,7 +266,7 @@ class ClassServiceTest {
     void UTCID20() {
         when(userRepository.findByEmail("mod@example.com")).thenReturn(Optional.of(moderator));
         when(classRepository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("Duplicate key uq_classroom_code"));
-        assertThrows(IllegalStateException.class, () -> service.createClass(new ClassRequest("JP_N5", null, "ACTIVE")));
+        assertThrows(IllegalStateException.class, () -> service.createClass(new ClassRequest("JPN5", null, "ACTIVE")));
         verifyNoInteractions(entityManager);
     }
 
@@ -273,7 +275,7 @@ class ClassServiceTest {
     void UTCID21() {
         when(userRepository.findByEmail("mod@example.com")).thenReturn(Optional.of(moderator));
         when(classRepository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("Storage error"));
-        assertThrows(DataIntegrityViolationException.class, () -> service.createClass(new ClassRequest("JP_N5", null, "ACTIVE")));
+        assertThrows(DataIntegrityViolationException.class, () -> service.createClass(new ClassRequest("JPN5", null, "ACTIVE")));
         verifyNoInteractions(entityManager);
     }
 
@@ -283,7 +285,7 @@ class ClassServiceTest {
     @ValueSource(strings = {"INVALID", "active", " "})
     void UTCID22(String status) {
         assertThrows(IllegalArgumentException.class,
-                () -> service.createClass(new ClassRequest("JP_N5", null, status)));
+                () -> service.createClass(new ClassRequest("JPN5", null, status)));
         verifyNoInteractions(classRepository);
     }
 
