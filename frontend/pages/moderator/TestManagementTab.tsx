@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 import { isAxiosError } from "axios";
 import {
   FORMAT_LABEL,
@@ -41,12 +47,18 @@ const SKILLS: TestSkill[] = ["VOCABULARY", "KANJI", "GRAMMAR", "ALL"];
 type Notice = { type: "success" | "error"; text: string };
 
 function errorMessage(error: unknown, fallback: string): string {
-  const message = isAxiosError(error) ? (error.response?.data as { message?: string } | undefined)?.message : undefined;
+  const message = isAxiosError(error)
+    ? (error.response?.data as { message?: string } | undefined)?.message
+    : undefined;
   return message || fallback;
 }
 
 function scopeText(t: TestSummary): string {
-  const parts = [t.courseName, t.chapterNo != null ? `Chương ${t.chapterNo}` : null, t.lessonTitle];
+  const parts = [
+    t.courseName,
+    t.chapterNo != null ? `Chương ${t.chapterNo}` : null,
+    t.lessonTitle,
+  ];
   return parts.filter(Boolean).join(" / ") || "—";
 }
 
@@ -56,7 +68,8 @@ const STATUS_PILL: Record<TestStatus, string> = {
   ARCHIVED: "pill-locked",
 };
 
-const toNumber = (value: string): number | "" => (value === "" ? "" : Number(value));
+const toNumber = (value: string): number | "" =>
+  value === "" ? "" : Number(value);
 
 export function TestManagementTab() {
   const [targets, setTargets] = useState<QuestionBankTargets | null>(null);
@@ -118,15 +131,24 @@ export function TestManagementTab() {
       .then(setTargets)
       .catch(() => {
         setTargets(null);
-        setNotice({ type: "error", text: "Không tải được danh sách khóa học, chương, bài học. Vui lòng tải lại trang." });
+        setNotice({
+          type: "error",
+          text: "Không tải được danh sách khóa học, chương, bài học. Vui lòng tải lại trang.",
+        });
       });
   }, []);
 
-  const chapters = useMemo(() => chaptersOf(targets, courseId), [targets, courseId]);
+  const chapters = useMemo(
+    () => chaptersOf(targets, courseId),
+    [targets, courseId],
+  );
   // Bài học: chỉ hiện tên bài của chương đã chọn, đúng kỹ năng đang lọc (Tổng hợp / tất cả → mọi kỹ năng)
   const lessonSkill = skill === "" || skill === "ALL" ? "" : skill;
   const lessons = useMemo(
-    () => (chapterId === "" ? [] : lessonsOf(targets, courseId, chapterId, lessonSkill)),
+    () =>
+      chapterId === ""
+        ? []
+        : lessonsOf(targets, courseId, chapterId, lessonSkill),
     [targets, courseId, chapterId, lessonSkill],
   );
 
@@ -177,10 +199,16 @@ export function TestManagementTab() {
     setNotice(null);
     setWorking(true);
     try {
-      const updated = publish ? await publishTest(t.id) : await unpublishTest(t.id);
+      const updated = publish
+        ? await publishTest(t.id)
+        : await unpublishTest(t.id);
       setNotice({
         type: "success",
-        text: publish ? "Xuất bản bài kiểm tra thành công." : "Đã chuyển bài kiểm tra về Nháp.",
+        text: !publish
+          ? "Đã chuyển bài kiểm tra về Nháp."
+          : t.status === "ARCHIVED"
+            ? "Đã xuất bản lại bài kiểm tra."
+            : "Xuất bản bài kiểm tra thành công.",
       });
       if (viewing?.summary.id === t.id) setViewing(updated);
       void fetchTests();
@@ -206,7 +234,8 @@ export function TestManagementTab() {
       });
       setDeleting(null);
       setViewing(null);
-      if (tests.length === 1 && page > 0 && !result.archived) setPage((p) => p - 1);
+      if (tests.length === 1 && page > 0 && !result.archived)
+        setPage((p) => p - 1);
       else void fetchTests();
     } catch (e) {
       setNotice({ type: "error", text: errorMessage(e, LOAD_ERROR) });
@@ -218,32 +247,77 @@ export function TestManagementTab() {
   };
 
   const isFiltering =
-    keyword !== "" || testType !== "" || skill !== "" || status !== "" || courseId !== "" || chapterId !== "" || lessonId !== "";
+    keyword !== "" ||
+    testType !== "" ||
+    skill !== "" ||
+    status !== "" ||
+    courseId !== "" ||
+    chapterId !== "" ||
+    lessonId !== "";
 
   const actions = (t: TestSummary) => (
     <div className="mod-text-actions">
-      <button type="button" className="mod-btn-text-action edit" onClick={() => void openView(t)}>
+      <button
+        type="button"
+        className="mod-btn-text-action edit"
+        onClick={() => void openView(t)}
+      >
         Xem
       </button>
       {t.status !== "ARCHIVED" && (
         <>
-          <button type="button" className="mod-btn-text-action edit" onClick={() => void openEdit(t)}>
+          <button
+            type="button"
+            className="mod-btn-text-action edit"
+            onClick={() => void openEdit(t)}
+          >
             Sửa
           </button>
           {t.status === "DRAFT" && (
-            <button type="button" className="mod-btn-text-action edit" disabled={working}
-              onClick={() => void changeStatus(t, true)}>
+            <button
+              type="button"
+              className="mod-btn-text-action edit"
+              disabled={working}
+              onClick={() => void changeStatus(t, true)}
+            >
               Xuất bản
             </button>
           )}
           {t.status === "PUBLISHED" && t.attemptCount === 0 && (
-            <button type="button" className="mod-btn-text-action edit" disabled={working}
-              onClick={() => void changeStatus(t, false)}>
+            <button
+              type="button"
+              className="mod-btn-text-action edit"
+              disabled={working}
+              onClick={() => void changeStatus(t, false)}
+            >
               Về nháp
             </button>
           )}
-          <button type="button" className="mod-btn-text-action delete" onClick={() => setDeleting(t)}>
+          <button
+            type="button"
+            className="mod-btn-text-action delete"
+            onClick={() => setDeleting(t)}
+          >
             Xóa
+          </button>
+        </>
+      )}
+      {t.status === "ARCHIVED" && (
+        <>
+          <button
+            type="button"
+            className="mod-btn-text-action edit"
+            onClick={() => void openEdit(t)}
+          >
+            Sửa
+          </button>
+          <button
+            type="button"
+            className="mod-btn-text-action edit"
+            disabled={working}
+            onClick={() => void changeStatus(t, true)}
+          >
+            Xuất bản
           </button>
         </>
       )}
@@ -256,16 +330,25 @@ export function TestManagementTab() {
         <div className="admin-header-titles">
           <h2 className="admin-main-title">Bài kiểm tra</h2>
           <p className="admin-main-subtitle">
-            Mini test theo bài học và test chương tổng hợp Kanji, Từ vựng, Ngữ pháp. Câu hỏi chọn từ Ngân hàng câu hỏi.
+            Mini test theo bài học và test chương tổng hợp Kanji, Từ vựng, Ngữ
+            pháp. Câu hỏi chọn từ Ngân hàng câu hỏi.
           </p>
         </div>
-        <button type="button" className="mod-btn-add" style={{ backgroundColor: MOD_COLOR }} onClick={openCreate}>
+        <button
+          type="button"
+          className="mod-btn-add"
+          style={{ backgroundColor: MOD_COLOR }}
+          onClick={openCreate}
+        >
           + Tạo bài kiểm tra
         </button>
       </div>
 
       {notice && (
-        <div className={`admin-alert-banner ${notice.type}`} role={notice.type === "error" ? "alert" : "status"}>
+        <div
+          className={`admin-alert-banner ${notice.type}`}
+          role={notice.type === "error" ? "alert" : "status"}
+        >
           {notice.type === "success" ? "✅" : "⚠️"} {notice.text}
         </div>
       )}
@@ -275,26 +358,39 @@ export function TestManagementTab() {
         <form className="admin-filter-form" onSubmit={handleSearch}>
           <div className="admin-search-wrapper">
             <span className="search-mag-icon">🔍</span>
-            <input type="text" className="admin-filter-input" placeholder="Tìm theo tên bài kiểm tra..."
-              value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
+            <input
+              type="text"
+              className="admin-filter-input"
+              placeholder="Tìm theo tên bài kiểm tra..."
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+            />
           </div>
         </form>
         <div className="qb-filters">
-          <select className="admin-filter-select" aria-label="Lọc theo loại" value={testType}
+          <select
+            className="admin-filter-select"
+            aria-label="Lọc theo loại"
+            value={testType}
             onChange={(e) => {
               setTestType(e.target.value as ManagedTestType | "");
               resetPage();
-            }}>
+            }}
+          >
             <option value="">Tất cả loại</option>
             <option value="MINI_TEST">{TEST_TYPE_LABEL.MINI_TEST}</option>
             <option value="CHAPTER_TEST">{TEST_TYPE_LABEL.CHAPTER_TEST}</option>
           </select>
-          <select className="admin-filter-select" aria-label="Lọc theo kỹ năng" value={skill}
+          <select
+            className="admin-filter-select"
+            aria-label="Lọc theo kỹ năng"
+            value={skill}
             onChange={(e) => {
               setSkill(e.target.value as TestSkill | "");
               setLessonId("");
               resetPage();
-            }}>
+            }}
+          >
             <option value="">Tất cả kỹ năng</option>
             {SKILLS.map((s) => (
               <option key={s} value={s}>
@@ -302,11 +398,15 @@ export function TestManagementTab() {
               </option>
             ))}
           </select>
-          <select className="admin-filter-select" aria-label="Lọc theo trạng thái" value={status}
+          <select
+            className="admin-filter-select"
+            aria-label="Lọc theo trạng thái"
+            value={status}
             onChange={(e) => {
               setStatus(e.target.value as TestStatus | "");
               resetPage();
-            }}>
+            }}
+          >
             <option value="">Tất cả trạng thái</option>
             {(Object.keys(TEST_STATUS_LABEL) as TestStatus[]).map((s) => (
               <option key={s} value={s}>
@@ -314,13 +414,17 @@ export function TestManagementTab() {
               </option>
             ))}
           </select>
-          <select className="admin-filter-select" aria-label="Lọc theo khóa học" value={courseId}
+          <select
+            className="admin-filter-select"
+            aria-label="Lọc theo khóa học"
+            value={courseId}
             onChange={(e) => {
               setCourseId(toNumber(e.target.value));
               setChapterId("");
               setLessonId("");
               resetPage();
-            }}>
+            }}
+          >
             <option value="">Tất cả khóa học</option>
             {(targets?.courses ?? []).map((c) => (
               <option key={c.id} value={c.id}>
@@ -328,14 +432,18 @@ export function TestManagementTab() {
               </option>
             ))}
           </select>
-          <select className="admin-filter-select" aria-label="Lọc theo chương" value={chapterId}
+          <select
+            className="admin-filter-select"
+            aria-label="Lọc theo chương"
+            value={chapterId}
             onChange={(e) => {
               const next = toNumber(e.target.value);
               setChapterId(next);
               if (next !== "") setCourseId(courseOfChapter(targets, next));
               setLessonId("");
               resetPage();
-            }}>
+            }}
+          >
             <option value="">Tất cả chương</option>
             {chapters.map((c) => (
               <option key={c.id} value={c.id}>
@@ -343,16 +451,27 @@ export function TestManagementTab() {
               </option>
             ))}
           </select>
-          <select className="admin-filter-select" aria-label="Lọc theo bài học" value={lessonId}
-            disabled={chapterId === ""} title={chapterId === "" ? "Chọn chương trước" : undefined}
+          <select
+            className="admin-filter-select"
+            aria-label="Lọc theo bài học"
+            value={lessonId}
+            disabled={chapterId === ""}
+            title={chapterId === "" ? "Chọn chương trước" : undefined}
             onChange={(e) => {
               setLessonId(toNumber(e.target.value));
               resetPage();
-            }}>
-            <option value="">{chapterId === "" ? "Chọn chương để lọc bài học" : "Tất cả bài học"}</option>
+            }}
+          >
+            <option value="">
+              {chapterId === ""
+                ? "Chọn chương để lọc bài học"
+                : "Tất cả bài học"}
+            </option>
             {lessons.map((l) => (
               <option key={l.id} value={l.id}>
-                {lessonSkill ? "" : `${SKILL_LABEL[l.skillType as keyof typeof SKILL_LABEL] ?? l.skillType} · `}
+                {lessonSkill
+                  ? ""
+                  : `${SKILL_LABEL[l.skillType as keyof typeof SKILL_LABEL] ?? l.skillType} · `}
                 {lessonLabel(targets, l, false)}
               </option>
             ))}
@@ -361,7 +480,9 @@ export function TestManagementTab() {
         {!hasError && (
           <div className="admin-quick-stats-row">
             <span className="quick-stats-label">Tổng quan:</span>
-            <span className="stat-pill pill-total">{totalElements} bài kiểm tra</span>
+            <span className="stat-pill pill-total">
+              {totalElements} bài kiểm tra
+            </span>
           </div>
         )}
       </div>
@@ -374,9 +495,16 @@ export function TestManagementTab() {
           </div>
         ) : hasError ? (
           <div className="admin-table-empty">
-            <div className="admin-alert-banner error mod-error-banner" role="alert">
+            <div
+              className="admin-alert-banner error mod-error-banner"
+              role="alert"
+            >
               <span>⚠️ {LOAD_ERROR}</span>
-              <button type="button" className="mod-btn-retry" onClick={() => void fetchTests()}>
+              <button
+                type="button"
+                className="mod-btn-retry"
+                onClick={() => void fetchTests()}
+              >
                 Thử lại
               </button>
             </div>
@@ -385,9 +513,13 @@ export function TestManagementTab() {
           <div className="admin-table-empty">
             <span style={{ fontSize: "2rem" }}>📭</span>
             <p style={{ marginTop: "8px", fontWeight: 700, color: "#0f172a" }}>
-              {isFiltering ? "Không có bài kiểm tra phù hợp" : "Chưa có bài kiểm tra nào"}
+              {isFiltering
+                ? "Không có bài kiểm tra phù hợp"
+                : "Chưa có bài kiểm tra nào"}
             </p>
-            {!isFiltering && <p>Bấm "+ Tạo bài kiểm tra" để tạo đề đầu tiên.</p>}
+            {!isFiltering && (
+              <p>Bấm "+ Tạo bài kiểm tra" để tạo đề đầu tiên.</p>
+            )}
           </div>
         ) : (
           <div className="admin-table-responsive">
@@ -404,14 +536,18 @@ export function TestManagementTab() {
                   <th style={{ width: "80px" }}>ĐIỂM ĐẠT</th>
                   <th style={{ width: "80px" }}>LƯỢT LÀM</th>
                   <th style={{ width: "130px" }}>TRẠNG THÁI</th>
-                  <th style={{ textAlign: "center", width: "220px" }}>THAO TÁC</th>
+                  <th style={{ textAlign: "center", width: "220px" }}>
+                    THAO TÁC
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {tests.map((t, index) => (
                   <tr key={t.id}>
                     <td>
-                      <span className="mod-lesson-row-index">{page * PAGE_SIZE + index + 1}</span>
+                      <span className="mod-lesson-row-index">
+                        {page * PAGE_SIZE + index + 1}
+                      </span>
                     </td>
                     <td>
                       <div className="qb-content-cell" title={t.title}>
@@ -426,7 +562,9 @@ export function TestManagementTab() {
                     <td className="cell-email">{Number(t.passingScore)}%</td>
                     <td className="cell-email">{t.attemptCount}</td>
                     <td>
-                      <span className={`status-badge-pill ${STATUS_PILL[t.status]}`}>
+                      <span
+                        className={`status-badge-pill ${STATUS_PILL[t.status]}`}
+                      >
                         <span className="pill-dot" />
                         {TEST_STATUS_LABEL[t.status]}
                       </span>
@@ -442,13 +580,24 @@ export function TestManagementTab() {
         {!loading && !hasError && totalPages > 1 && (
           <div className="admin-pagination-footer">
             <span className="pagination-info">
-              Hiển thị trang <strong>{page + 1}</strong> / <strong>{totalPages}</strong> ({totalElements} bài kiểm tra)
+              Hiển thị trang <strong>{page + 1}</strong> /{" "}
+              <strong>{totalPages}</strong> ({totalElements} bài kiểm tra)
             </span>
             <div className="pagination-buttons">
-              <button type="button" className="btn-page" disabled={page <= 0} onClick={() => setPage((p) => p - 1)}>
+              <button
+                type="button"
+                className="btn-page"
+                disabled={page <= 0}
+                onClick={() => setPage((p) => p - 1)}
+              >
                 ← Trang trước
               </button>
-              <button type="button" className="btn-page" disabled={page >= totalPages - 1} onClick={() => setPage((p) => p + 1)}>
+              <button
+                type="button"
+                className="btn-page"
+                disabled={page >= totalPages - 1}
+                onClick={() => setPage((p) => p + 1)}
+              >
                 Trang sau →
               </button>
             </div>
@@ -459,10 +608,17 @@ export function TestManagementTab() {
       {/* A1: chi tiết đề */}
       {viewing && (
         <div className="modal-overlay" onClick={() => setViewing(null)}>
-          <div className="modal-card tm-modal" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="modal-card tm-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="modal-header">
               <h3 className="modal-title">{viewing.summary.title}</h3>
-              <button type="button" className="modal-btn-close" onClick={() => setViewing(null)}>
+              <button
+                type="button"
+                className="modal-btn-close"
+                onClick={() => setViewing(null)}
+              >
                 ✕
               </button>
             </div>
@@ -470,7 +626,8 @@ export function TestManagementTab() {
               <div className="qb-detail-row">
                 <span>Loại / kỹ năng</span>
                 <span>
-                  {TEST_TYPE_LABEL[viewing.summary.testType]} · {TEST_SKILL_LABEL[viewing.summary.skill]}
+                  {TEST_TYPE_LABEL[viewing.summary.testType]} ·{" "}
+                  {TEST_SKILL_LABEL[viewing.summary.skill]}
                 </span>
               </div>
               <div className="qb-detail-row">
@@ -479,19 +636,27 @@ export function TestManagementTab() {
               </div>
               <div className="qb-detail-row">
                 <span>Mô tả</span>
-                <span style={{ whiteSpace: "pre-wrap" }}>{viewing.description || "—"}</span>
+                <span style={{ whiteSpace: "pre-wrap" }}>
+                  {viewing.description || "—"}
+                </span>
               </div>
               <div className="qb-detail-row">
                 <span>Thời gian / điểm đạt</span>
                 <span>
-                  {viewing.summary.durationMinutes} phút · {Number(viewing.summary.passingScore)}%
+                  {viewing.summary.durationMinutes} phút ·{" "}
+                  {Number(viewing.summary.passingScore)}%
                 </span>
               </div>
               <div className="qb-detail-row">
                 <span>Trạng thái</span>
                 <span>
-                  {TEST_STATUS_LABEL[viewing.summary.status]} · {viewing.summary.attemptCount} lượt làm
-                  {viewing.locked && <div className="cell-email">Đã có học viên làm — chỉ sửa được tên và mô tả (BR-T6).</div>}
+                  {TEST_STATUS_LABEL[viewing.summary.status]} ·{" "}
+                  {viewing.summary.attemptCount} lượt làm
+                  {viewing.locked && (
+                    <div className="cell-email">
+                      Đã có học viên làm — chỉ sửa được tên và mô tả.
+                    </div>
+                  )}
                 </span>
               </div>
               <div className="qb-detail-row">
@@ -503,24 +668,43 @@ export function TestManagementTab() {
                         <div key={q.id} className="tm-detail-question">
                           <strong>{index + 1}.</strong> {q.content}
                           <div className="cell-email">
-                            {SKILL_LABEL[q.skill]} · {FORMAT_LABEL[q.questionType]}
+                            {SKILL_LABEL[q.skill]} ·{" "}
+                            {FORMAT_LABEL[q.questionType]}
                             {q.status === "ARCHIVED" ? " · Đã lưu trữ" : ""}
                           </div>
-                          <div className="tm-item-answer">Đáp án: {answerPreview(q)}</div>
+                          <div className="tm-item-answer">
+                            Đáp án: {answerPreview(q)}
+                          </div>
                         </div>
                       ))}
                 </span>
               </div>
               <div className="modal-actions-row">
-                <button type="button" className="btn-modal-cancel" onClick={() => setViewing(null)}>
+                <button
+                  type="button"
+                  className="btn-modal-cancel"
+                  onClick={() => setViewing(null)}
+                >
                   Đóng
                 </button>
-                {viewing.summary.status !== "ARCHIVED" && (
-                  <button type="button" className="btn-modal-submit" style={{ backgroundColor: MOD_COLOR }}
-                    onClick={() => void openEdit(viewing.summary)}>
-                    Sửa bài kiểm tra
+                {viewing.summary.status === "ARCHIVED" && (
+                  <button
+                    type="button"
+                    className="btn-modal-cancel"
+                    disabled={working}
+                    onClick={() => void changeStatus(viewing.summary, true)}
+                  >
+                    Xuất bản lại
                   </button>
                 )}
+                <button
+                  type="button"
+                  className="btn-modal-submit"
+                  style={{ backgroundColor: MOD_COLOR }}
+                  onClick={() => void openEdit(viewing.summary)}
+                >
+                  Sửa bài kiểm tra
+                </button>
               </div>
             </div>
           </div>
@@ -529,25 +713,49 @@ export function TestManagementTab() {
 
       {/* A5: xác nhận xóa */}
       {deleting && (
-        <div className="modal-overlay" onClick={() => !working && setDeleting(null)}>
-          <div className="modal-card" style={{ maxWidth: "480px" }} onClick={(e) => e.stopPropagation()}>
+        <div
+          className="modal-overlay"
+          onClick={() => !working && setDeleting(null)}
+        >
+          <div
+            className="modal-card"
+            style={{ maxWidth: "480px" }}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="modal-header">
               <h3 className="modal-title">Xác nhận xóa bài kiểm tra</h3>
-              <button type="button" className="modal-btn-close" disabled={working} onClick={() => setDeleting(null)}>
+              <button
+                type="button"
+                className="modal-btn-close"
+                disabled={working}
+                onClick={() => setDeleting(null)}
+              >
                 ✕
               </button>
             </div>
             <div className="modal-form-body">
-              <p className="modal-description">Bạn có chắc muốn xóa bài kiểm tra này?</p>
+              <p className="modal-description">
+                Bạn có chắc muốn xóa bài kiểm tra này?
+              </p>
               <p className="modal-description">
                 <strong>{deleting.title}</strong>
               </p>
               <div className="modal-actions-row">
-                <button type="button" className="btn-modal-cancel" disabled={working} onClick={() => setDeleting(null)}>
+                <button
+                  type="button"
+                  className="btn-modal-cancel"
+                  disabled={working}
+                  onClick={() => setDeleting(null)}
+                >
                   Hủy bỏ
                 </button>
-                <button type="button" className="btn-modal-submit" style={{ backgroundColor: "#dc2626" }}
-                  disabled={working} onClick={() => void confirmDelete()}>
+                <button
+                  type="button"
+                  className="btn-modal-submit"
+                  style={{ backgroundColor: "#dc2626" }}
+                  disabled={working}
+                  onClick={() => void confirmDelete()}
+                >
                   {working ? "Đang xóa..." : "Xóa"}
                 </button>
               </div>
@@ -564,7 +772,12 @@ export function TestManagementTab() {
         onSaved={(_saved, message) => {
           setFormOpen(false);
           setEditing(null);
-          setNotice({ type: message.startsWith("Đã lưu bài kiểm tra ở trạng thái Nháp") ? "error" : "success", text: message });
+          setNotice({
+            type: message.startsWith("Đã lưu bài kiểm tra ở trạng thái Nháp")
+              ? "error"
+              : "success",
+            text: message,
+          });
           void fetchTests();
         }}
       />

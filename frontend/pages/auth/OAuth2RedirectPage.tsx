@@ -38,10 +38,9 @@ export function OAuth2RedirectPage() {
           navigate("/pending-approval", { replace: true });
         } else if (status === "REJECTED" || status === "LOCKED") {
           navigate("/account-rejected", { replace: true });
-        } else if (checkIsAdmin(user)) {
-          navigate("/admin", { replace: true });
-        } else if (checkIsModerator(user)) {
-          navigate("/moderator", { replace: true });
+        } else if (checkIsAdmin(user) || checkIsModerator(user)) {
+          // Admin / Moderator: vào Trang chủ mới (cùng giao diện với các màn quản trị)
+          navigate("/home", { replace: true });
         } else {
           navigate("/home", { replace: true });
         }

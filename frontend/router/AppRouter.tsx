@@ -34,6 +34,7 @@ import { StudentClassPostListPage } from "../pages/classroom/StudentClassPostLis
 import { StudentPostListPage } from "../pages/classroom/StudentPostListPage";
 import { PostDetailPage } from "../pages/classroom/PostDetailPage";
 import { ConjugationListPage } from "../pages/home/ConjugationListPage";
+import { StudentKanaPage } from "../pages/home/StudentKanaPage";
 import { ConjugationPracticePage } from "../pages/home/ConjugationPracticePage";
 import {
   ListeningIndexPage,
@@ -288,6 +289,19 @@ export function AppRouter() {
             path=":formId/practice"
             element={<ConjugationPracticePage />}
           />
+        </Route>
+
+        <Route
+          path="/kana"
+          element={
+            <ProtectedRoute>
+              <StudentProtectedRoute>
+                <MainLayout />
+              </StudentProtectedRoute>
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<StudentKanaPage />} />
         </Route>
 
         {/* Admin routes (Admin has its own dedicated portal layout) */}

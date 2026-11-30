@@ -2,9 +2,11 @@ import { useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { getCourses, type CourseSummary } from "../../api/courseApi";
 import { useAuthStore } from "../../store/authStore";
-import { checkIsModerator } from "../../utils/auth";
+import { checkIsAdmin, checkIsModerator } from "../../utils/auth";
 import bannerCatImg from "../../assets/banner-cat.png";
 import { StudentHomeDashboard } from "./StudentHomeDashboard";
+import { AdminHomeDashboard } from "./AdminHomeDashboard";
+import { ModeratorHomeDashboard } from "./ModeratorHomeDashboard";
 import "./HomePage.css";
 
 // Graphic Component for Hero Banner
@@ -415,15 +417,21 @@ export function HomePage() {
   const user = useAuthStore((state) => state.user);
   const [courses, setCourses] = useState<CourseSummary[]>([]);
   const isStudent = user?.role?.replace("ROLE_", "") === "STUDENT";
+  const isAdmin = checkIsAdmin(user);
+  const isModerator = checkIsModerator(user);
+  const hasNewHome = isStudent || isAdmin || isModerator;
   useEffect(() => {
-    if (isStudent) return; // học viên dùng trang chủ mới (StudentHomeDashboard)
+    if (hasNewHome) return; // học viên / admin / moderator dùng trang chủ mới
     getCourses()
       .then(setCourses)
       .catch(() => setCourses([]));
-  }, [isStudent]);
+  }, [hasNewHome]);
 
   // Học viên: trang chủ mới. Moderator / Admin: giữ trang cũ.
   if (isStudent) return <StudentHomeDashboard />;
+  // Admin / Moderator: trang chủ mới theo vai trò
+  if (isAdmin) return <AdminHomeDashboard />;
+  if (isModerator) return <ModeratorHomeDashboard />;
 
   return (
     <div className="dekiru-content-grid">

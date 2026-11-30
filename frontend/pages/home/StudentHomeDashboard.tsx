@@ -261,6 +261,22 @@ export function StudentHomeDashboard() {
             </p>
           ) : (
             <div className="sh-courses">
+              {/* Bảng chữ cái: học trước khi vào khóa học */}
+              <Link to="/kana" state={{ from: "/home#khoa-hoc" }} className="sh-card sh-course">
+                <div className="sh-course-head">
+                  <span className="sh-course-mark sh-mark-3" aria-hidden="true" lang="ja">
+                    あ
+                  </span>
+                  <div>
+                    <strong>Bảng chữ cái</strong>
+                    <small>Hiragana · Katakana</small>
+                  </div>
+                  <span className="sh-badge">Nhập môn</span>
+                </div>
+                <div className="sh-bar-label">
+                  <span>Chữ cơ bản · Biến âm · Âm ghép</span>
+                </div>
+              </Link>
               {courseStats.map(({ course, done, total, percent }, i) => (
                 <Link key={course.id} to={`/courses/${course.id}`} className="sh-card sh-course">
                   <div className="sh-course-head">

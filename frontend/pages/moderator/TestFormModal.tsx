@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { isAxiosError } from "axios";
 import {
   FORMAT_LABEL,
@@ -29,6 +29,8 @@ import {
 import "./QuestionBank.css";
 import "./TestManagement.css";
 
+// Quản lý bài kiểm tra — bước 4–11 (tạo), A2 (sửa), A3 (lưu và xuất bản).
+
 const MOD_COLOR = "#0d9488";
 const SKILLS: QuestionSkill[] = ["VOCABULARY", "KANJI", "GRAMMAR"];
 const FORMATS: QuestionFormat[] = ["MCQ", "FILL_IN", "MATCHING"];
@@ -52,51 +54,13 @@ function errorMessage(error: unknown, fallback: string): string {
   return message || fallback;
 }
 
-function shuffled<T>(items: T[]): T[] {
-  const result = [...items];
-  for (let index = result.length - 1; index > 0; index -= 1) {
-    const swapIndex = Math.floor(Math.random() * (index + 1));
-    [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
-  }
-  return result;
-}
-
-function randomChapterQuestionSample(
-  candidates: TestQuestionItem[],
-  requiredSkills: QuestionSkill[],
-  minQuestions: number,
-  maxQuestions: number,
-): { questions: TestQuestionItem[]; error?: string } {
-  const pool = candidates.filter((question) => question.status === "ACTIVE" && !question.exerciseQuestion);
-  if (pool.length < minQuestions) {
-    return { questions: [], error: `Question Bank cần ít nhất ${minQuestions} câu phù hợp để lấy ngẫu nhiên.` };
-  }
-
-  const required: TestQuestionItem[] = [];
-  const missingSkills: QuestionSkill[] = [];
-  for (const skill of requiredSkills) {
-    const question = shuffled(pool.filter((item) => item.skill === skill))[0];
-    if (question) required.push(question);
-    else missingSkills.push(skill);
-  }
-  if (missingSkills.length > 0) {
-    return {
-      questions: [],
-      error: `Câu hỏi đang lọc thiếu ${missingSkills.map((skill) => SKILL_LABEL[skill]).join(", ")}. Hãy bỏ bộ lọc rồi thử lại.`,
-    };
-  }
-
-  const targetCount = Math.min(
-    maxQuestions,
-    pool.length,
-    minQuestions + Math.floor(Math.random() * (maxQuestions - minQuestions + 1)),
-  );
-  const requiredIds = new Set(required.map((question) => question.id));
-  const rest = shuffled(pool.filter((question) => !requiredIds.has(question.id)));
-  return { questions: shuffled([...required, ...rest.slice(0, targetCount - required.length)]) };
-}
-
-export function TestFormModal({ open, detail, targets, onClose, onSaved }: Props) {
+export function TestFormModal({
+  open,
+  detail,
+  targets,
+  onClose,
+  onSaved,
+}: Props) {
   const isEdit = detail !== null;
   const locked = detail?.locked ?? false;
 
@@ -107,8 +71,11 @@ export function TestFormModal({ open, detail, targets, onClose, onSaved }: Props
   const [lessonId, setLessonId] = useState<number | "">("");
   const [duration, setDuration] = useState("15");
   const [passing, setPassing] = useState("70");
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
   const [selected, setSelected] = useState<TestQuestionItem[]>([]);
 
+  // Bước 8: câu hỏi ngân hàng để chọn
   const [candidates, setCandidates] = useState<TestQuestionItem[]>([]);
   const [candidateSkill, setCandidateSkill] = useState<QuestionSkill | "">("");
   const [candidateFormat, setCandidateFormat] = useState<QuestionFormat | "">(
@@ -121,8 +88,6 @@ export function TestFormModal({ open, detail, targets, onClose, onSaved }: Props
 
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [autoRandomizing, setAutoRandomizing] = useState(false);
-  const autoRandomizedTestId = useRef<number | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -132,8 +97,6 @@ export function TestFormModal({ open, detail, targets, onClose, onSaved }: Props
     setCandidateLevel("");
     setKeywordInput("");
     setKeyword("");
-    autoRandomizedTestId.current = null;
-    setAutoRandomizing(false);
     if (!detail) {
       setTestType("MINI_TEST");
       setMiniSkill("VOCABULARY");
@@ -153,12 +116,12 @@ export function TestFormModal({ open, detail, targets, onClose, onSaved }: Props
     setLessonId(s.lessonId ?? "");
     setDuration(String(s.durationMinutes));
     setPassing(String(s.passingScore));
-    const shouldAutoRandomize = s.testType === "CHAPTER_TEST" && !detail.locked &&
-      detail.questions.length > TEST_LIMITS.CHAPTER_TEST.maxQuestions;
-    setSelected(shouldAutoRandomize ? [] : detail.questions);
-    setAutoRandomizing(shouldAutoRandomize);
+    setTitle(s.title);
+    setDescription(detail.description ?? "");
+    setSelected(detail.questions);
   }, [open, detail]);
 
+  // Mini test Từ vựng / Ngữ pháp theo bài học; mini test Kanji và test chương theo chương
   const byLesson = testType === "MINI_TEST" && miniSkill !== "KANJI";
   const hasScope = byLesson ? lessonId !== "" : chapterId !== "";
 
@@ -169,39 +132,19 @@ export function TestFormModal({ open, detail, targets, onClose, onSaved }: Props
     }
     let cancelled = false;
     setLoadingCandidates(true);
-    const autoSamplePending = Boolean(
-      detail && detail.summary.testType === "CHAPTER_TEST" && !detail.locked &&
-      detail.questions.length > TEST_LIMITS.CHAPTER_TEST.maxQuestions &&
-      autoRandomizedTestId.current !== detail.summary.id,
-    );
     getTestCandidates({
       testId: detail?.summary.id,
       testType: detail ? undefined : testType,
       testSkill: detail || testType !== "MINI_TEST" ? undefined : miniSkill,
       lessonId: detail || !byLesson || lessonId === "" ? undefined : lessonId,
       chapterId: detail || byLesson || chapterId === "" ? undefined : chapterId,
-      skill: autoSamplePending ? undefined : candidateSkill || undefined,
-      questionType: autoSamplePending ? undefined : candidateFormat || undefined,
-      difficulty: autoSamplePending ? undefined : candidateLevel || undefined,
-      keyword: autoSamplePending ? undefined : keyword || undefined,
+      skill: candidateSkill || undefined,
+      questionType: candidateFormat || undefined,
+      difficulty: candidateLevel || undefined,
+      keyword: keyword || undefined,
     })
       .then((list) => {
-        if (cancelled) return;
-        setCandidates(list);
-        if (autoSamplePending && detail && autoRandomizedTestId.current !== detail.summary.id) {
-          autoRandomizedTestId.current = detail.summary.id;
-          const requiredSkills: QuestionSkill[] = detail.summary.skill === "ALL"
-            ? SKILLS
-            : [detail.summary.skill];
-          const sample = randomChapterQuestionSample(
-            list,
-            requiredSkills,
-            TEST_LIMITS.CHAPTER_TEST.minQuestions,
-            TEST_LIMITS.CHAPTER_TEST.maxQuestions,
-          );
-          if (sample.error) setError(sample.error);
-          else setSelected(sample.questions);
-        }
+        if (!cancelled) setCandidates(list);
       })
       .catch((e) => {
         if (!cancelled) {
@@ -210,10 +153,7 @@ export function TestFormModal({ open, detail, targets, onClose, onSaved }: Props
         }
       })
       .finally(() => {
-        if (!cancelled) {
-          setLoadingCandidates(false);
-          setAutoRandomizing(false);
-        }
+        if (!cancelled) setLoadingCandidates(false);
       });
     return () => {
       cancelled = true;
@@ -233,6 +173,7 @@ export function TestFormModal({ open, detail, targets, onClose, onSaved }: Props
     keyword,
   ]);
 
+  // Khóa học → chương → bài học (chỉ bài của chương đã chọn, đúng kỹ năng mini test)
   const chapters = useMemo(
     () => chaptersOf(targets, courseId),
     [targets, courseId],
@@ -263,6 +204,7 @@ export function TestFormModal({ open, detail, targets, onClose, onSaved }: Props
 
   const busy = saving;
 
+  // Đổi loại đề / phạm vi khi tạo mới → bỏ các câu đã chọn (BR-T2)
   const changeScope = (apply: () => void) => {
     apply();
     setSelected([]);
@@ -271,23 +213,13 @@ export function TestFormModal({ open, detail, targets, onClose, onSaved }: Props
   const limits = TEST_LIMITS[testType];
   const atMax = selected.length >= limits.maxQuestions;
 
+  // BR-T5: không chọn quá số câu tối đa
   const toggle = (q: TestQuestionItem) =>
     setSelected((prev) => {
       if (prev.some((x) => x.id === q.id))
         return prev.filter((x) => x.id !== q.id);
       return prev.length >= limits.maxQuestions ? prev : [...prev, q];
     });
-
-  const selectRandomChapterQuestions = () => {
-    const requiredSkills: QuestionSkill[] =
-      detail && detail.summary.skill !== "ALL" ? [detail.summary.skill] : SKILLS;
-    const sample = randomChapterQuestionSample(candidates, requiredSkills, limits.minQuestions, limits.maxQuestions);
-    if (sample.error) setError(sample.error);
-    else {
-      setSelected(sample.questions);
-      setError(null);
-    }
-  };
 
   const move = (index: number, delta: number) =>
     setSelected((prev) => {
@@ -303,6 +235,7 @@ export function TestFormModal({ open, detail, targets, onClose, onSaved }: Props
     setKeyword(keywordInput.trim());
   };
 
+  // Tên đề tự đặt theo loại đề và bài học / chương
   const autoTitle = (): string => {
     if (byLesson) {
       const lesson = targets?.lessons.find((l) => l.id === lessonId);
@@ -320,7 +253,12 @@ export function TestFormModal({ open, detail, targets, onClose, onSaved }: Props
     ).slice(0, 200);
   };
 
+  // BR-T4: kiểm tra trước khi gửi
   const validate = (): string | null => {
+    if (isEdit && title.trim() === "") return "Vui lòng nhập tên bài kiểm tra.";
+    if (isEdit && title.trim().length > 200)
+      return "Tên bài kiểm tra tối đa 200 ký tự.";
+    if (isEdit && description.length > 1000) return "Mô tả tối đa 1000 ký tự.";
     if (byLesson && lessonId === "") return "Vui lòng chọn bài học.";
     if (!byLesson && chapterId === "") return "Vui lòng chọn chương.";
     const minutes = Number(duration);
@@ -359,8 +297,8 @@ export function TestFormModal({ open, detail, targets, onClose, onSaved }: Props
       skill: testType === "MINI_TEST" ? miniSkill : null,
       lessonId: byLesson && lessonId !== "" ? lessonId : null,
       chapterId: !byLesson && chapterId !== "" ? chapterId : null,
-      title: detail ? detail.summary.title : autoTitle(),
-      description: detail ? detail.description : null,
+      title: detail ? title.trim() : autoTitle(),
+      description: detail ? description.trim() || null : null,
       durationMinutes: Number(duration),
       passingScore: Number(passing),
       questionIds: selected.map((q) => q.id),
@@ -391,6 +329,7 @@ export function TestFormModal({ open, detail, targets, onClose, onSaved }: Props
       const published = await publishTest(saved.summary.id);
       onSaved(published, "Xuất bản bài kiểm tra thành công.");
     } catch (e) {
+      // Đề đã được lưu nháp; báo lý do chưa xuất bản được (BR-T5, BR-T8)
       onSaved(
         saved,
         `Đã lưu bài kiểm tra ở trạng thái Nháp nhưng chưa xuất bản được: ${errorMessage(e, "lỗi hệ thống.")}`,
@@ -426,11 +365,13 @@ export function TestFormModal({ open, detail, targets, onClose, onSaved }: Props
           )}
           {locked && (
             <div className="admin-alert-banner warning qb-banner">
-              Bài kiểm tra đã có học viên làm nên không sửa được câu hỏi, thời
-              gian và điểm đạt (BR-T6).
+              {detail?.summary.status === "ARCHIVED"
+                ? "Bài kiểm tra đang Lưu trữ nên chỉ sửa được tên và mô tả."
+                : "Bài kiểm tra đã có học viên làm nên chỉ sửa được tên và mô tả."}
             </div>
           )}
 
+          {/* Bước 5: loại đề + bài học / chương */}
           <div className="qb-grid">
             <label className="qb-field">
               <span className="modal-label">Loại bài kiểm tra *</span>
@@ -549,6 +490,31 @@ export function TestFormModal({ open, detail, targets, onClose, onSaved }: Props
               </select>
             </label>
           )}
+          {isEdit && (
+            <>
+              <label className="qb-field">
+                <span className="modal-label">Tên bài kiểm tra *</span>
+                <input
+                  className="modal-input"
+                  value={title}
+                  maxLength={200}
+                  disabled={busy}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
+              </label>
+              <label className="qb-field">
+                <span className="modal-label">Mô tả</span>
+                <textarea
+                  className="modal-input"
+                  rows={2}
+                  value={description}
+                  maxLength={1000}
+                  disabled={busy}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+              </label>
+            </>
+          )}
           <div className="qb-grid">
             <label className="qb-field">
               <span className="modal-label">
@@ -582,6 +548,7 @@ export function TestFormModal({ open, detail, targets, onClose, onSaved }: Props
             </label>
           </div>
 
+          {/* Bước 7–9: chọn câu hỏi từ ngân hàng */}
           <div className="tm-picker">
             <section className="tm-pane">
               <div className="tm-pane-head">
@@ -590,17 +557,6 @@ export function TestFormModal({ open, detail, targets, onClose, onSaved }: Props
                   Câu kiểm tra đang dùng của{" "}
                   {testType === "MINI_TEST" ? "bài học" : "chương"}
                 </span>
-                {testType === "CHAPTER_TEST" && (
-                  <button
-                    type="button"
-                    className="btn-modal-submit"
-                    style={{ backgroundColor: MOD_COLOR, alignSelf: "flex-start" }}
-                    disabled={busy || locked || loadingCandidates}
-                    onClick={selectRandomChapterQuestions}
-                  >
-                    Chọn ngẫu nhiên 10–15 câu
-                  </button>
-                )}
               </div>
               <form className="tm-candidate-filters" onSubmit={handleKeyword}>
                 {testType === "CHAPTER_TEST" && (
@@ -658,9 +614,7 @@ export function TestFormModal({ open, detail, targets, onClose, onSaved }: Props
                 />
               </form>
               <div className="tm-list">
-                {autoRandomizing ? (
-                  <p className="cell-email">Đang tự chọn ngẫu nhiên 10–15 câu từ Question Bank...</p>
-                ) : !hasScope ? (
+                {!hasScope ? (
                   <p className="cell-email">
                     {testType === "MINI_TEST"
                       ? "Chọn bài học để xem câu hỏi."
@@ -725,7 +679,9 @@ export function TestFormModal({ open, detail, targets, onClose, onSaved }: Props
               </div>
               <div className="tm-list">
                 {selected.length === 0 ? (
-                  <p className="cell-email">Chưa chọn câu hỏi nào.</p>
+                  <p className="cell-email">
+                    Chưa chọn câu hỏi nào. Đề nháp được lưu không có câu hỏi.
+                  </p>
                 ) : (
                   selected.map((q, index) => (
                     <div key={q.id} className="tm-item is-selected">
