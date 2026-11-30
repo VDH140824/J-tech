@@ -51,6 +51,7 @@ function testLink(courseId: number, t: TestResult) {
     if (t.skill === "VOCABULARY") return `${base}?skill=VOCABULARY&vocabChapterView=test`;
     return base;
   }
+  if (t.lessonSkill === "VOCABULARY") return `${base}?skill=VOCABULARY&lessonNo=${t.lessonNo}&vocabMiniTest=${t.lessonId}`;
   if (t.lessonSkill === "GRAMMAR") return `${base}?skill=GRAMMAR&lessonNo=${t.lessonNo}&grammarView=test`;
   return `${base}?skill=${encodeURIComponent(t.lessonSkill ?? t.skill)}&lessonId=${t.lessonId}`;
 }

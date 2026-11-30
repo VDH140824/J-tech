@@ -1,9 +1,11 @@
-import { isAxiosError } from "axios";
 import { Fragment } from "react";
 import { useQueries } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import type { LessonSummary } from "../../api/lessonApi";
-import { getStudentVocabularyChapterTest } from "../../api/vocabularyChapterTestApi";
+import { getVocabularyMiniTest } from "../../api/vocabularyExerciseApi";
+import { StudentVocabularyMiniTest } from "./StudentVocabularyMiniTest";
 import "./StudentKanjiFlashcards.css";
+import "./StudentGrammar.css";
 
 export function StudentVocabularyChapterPage({
   chapterId,
@@ -22,26 +24,38 @@ export function StudentVocabularyChapterPage({
   onOpen: (view: "flashcards" | "test", lessonNo?: number) => void;
   onBack: () => void;
 }) {
-  const publishedLessons = lessons.filter((lesson) =>
-    lesson.skillType === "VOCABULARY" &&
-    lesson.status === "PUBLISHED",
+  const visibleLessons = lessons.filter(
+    (lesson) =>
+      lesson.skillType === "VOCABULARY" &&
+      lesson.status === "PUBLISHED" &&
+      (lessonNo === undefined || lesson.lessonNo === lessonNo),
   );
-  const testLessons = publishedLessons.filter((lesson) =>
-    lessonNo === undefined || lesson.lessonNo === lessonNo,
-  );
-  const testQueries = useQueries({
-    queries: testLessons.map((lesson) => ({
-      queryKey: ["student-vocabulary-lesson-test", chapterId, lesson.lessonNo],
+  // Mini test của từng bài từ vựng đang hiện, giống trang Ngữ pháp
+  const [params, setParams] = useSearchParams();
+  const groupLessons = visibleLessons;
+  const details = useQueries({
+    queries: groupLessons.map((lesson) => ({
+      queryKey: ["student-vocabulary-mini-test", lesson.id],
       queryFn: ({ signal }: { signal: AbortSignal }) =>
-        getStudentVocabularyChapterTest(chapterId, lesson.lessonNo, signal),
-      refetchOnMount: "always" as const,
-      retry: false,
+        getVocabularyMiniTest(lesson.id, signal),
     })),
   });
-  const visibleLessons = testLessons;
-  const hasTestLoadError = testQueries.some((query) =>
-    query.isError && !(isAxiosError(query.error) && query.error.response?.status === 404),
-  );
+  const miniTestLessonId = Number(params.get("vocabMiniTest"));
+  const setMiniTest = (id: number | null) =>
+    setParams((previous) => {
+      const next = new URLSearchParams(previous);
+      if (id) next.set("vocabMiniTest", String(id));
+      else next.delete("vocabMiniTest");
+      return next;
+    });
+  if (miniTestLessonId > 0)
+    return (
+      <StudentVocabularyMiniTest
+        key={miniTestLessonId}
+        lessonId={miniTestLessonId}
+        onBack={() => setMiniTest(null)}
+      />
+    );
 
   return (
     <section className="student-kanji-page">
@@ -58,7 +72,14 @@ export function StudentVocabularyChapterPage({
       )}
       <div className="kanji-content-grid">
         {visibleLessons.map((lesson, index) => {
-          const test = testQueries[index];
+          const miniTest = details[index]?.data?.miniTest;
+          const best =
+            miniTest?.attempts.reduce<number | null>(
+              (max, a) =>
+                a.score === null ? max : Math.max(max ?? 0, Number(a.score)),
+              null,
+            ) ?? null;
+          const passed = miniTest?.attempts.some((a) => a.passed) ?? false;
           return (
             <Fragment key={`lesson-${lesson.id}`}>
               <button
@@ -89,33 +110,33 @@ export function StudentVocabularyChapterPage({
                   <small>Từ vựng bài {lesson.lessonNo}</small>
                 </div>
               </button>
-              {test?.isSuccess && test.data.questions.length > 0 && (
+              {miniTest ? (
                 <button
                   type="button"
                   className="kanji-tile"
-                  onClick={() => onOpen("test", lesson.lessonNo)}
+                  onClick={() => setMiniTest(lesson.id)}
                 >
                   <div className="kanji-tile-banner kanji-banner-test">
                     <strong>MINI TEST</strong>
                   </div>
                   <div className="kanji-tile-body">
-                    <h4>Mini test bài {lesson.lessonNo}</h4>
-                    <small>{test.data.questions.length} câu · {test.data.durationMinutes} phút</small>
+                    <h4>{miniTest.title}</h4>
+                    <small>
+                      {miniTest.questionCount} câu · {miniTest.durationMinutes}{" "}
+                      phút
+                      {miniTest.inProgressAttemptId
+                        ? " · Đang làm dở"
+                        : best !== null
+                          ? ` · Cao nhất ${Math.round(best)} điểm${passed ? " · Đã đạt" : ""}`
+                          : " · Chưa làm"}
+                    </small>
                   </div>
                 </button>
-              )}
+              ) : null}
             </Fragment>
           );
         })}
       </div>
-      {hasTestLoadError && (
-        <p role="alert">
-          Không thể kiểm tra mini test từ vựng. {" "}
-          <button type="button" onClick={() => testQueries.forEach((query) => void query.refetch())}>
-            Thử lại
-          </button>
-        </p>
-      )}
     </section>
   );
 }

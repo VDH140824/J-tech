@@ -38,8 +38,8 @@ public class StudentChapterController {
                     AND g.status='PUBLISHED' AND g.video_url IS NOT NULL AND g.video_url <> '') AS duration_seconds,
                   (SELECT COUNT(*) FROM question q WHERE q.lesson_id=l.id AND q.status='ACTIVE'
                     AND q.is_exercise_question=TRUE) AS exercise_count,
-                  (SELECT COUNT(*) FROM test t WHERE t.lesson_id=l.id AND t.status='PUBLISHED'
-                    AND NOT (t.test_type='MINI_TEST' AND t.skill='VOCABULARY')) AS test_count,
+                  -- Mini test Từ vựng giờ là bài kiểm tra thật (bài tập Từ vựng đã chuyển sang câu hỏi luyện tập)
+                  (SELECT COUNT(*) FROM test t WHERE t.lesson_id=l.id AND t.status='PUBLISHED') AS test_count,
                   EXISTS(SELECT 1 FROM lesson_section_progress p JOIN user_account u ON u.id=p.user_id
                     WHERE u.email=? AND p.lesson_id=l.id AND p.section_type=l.skill_type
                     AND p.completed_at IS NOT NULL) AS completed

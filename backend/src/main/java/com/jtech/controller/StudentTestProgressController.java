@@ -54,8 +54,6 @@ public class StudentTestProgressController {
                 JOIN chapter ch ON ch.id = COALESCE(l.chapter_id, t.chapter_id)
                 JOIN course c ON c.id = ch.course_id
                 WHERE c.id = ? AND t.status = 'PUBLISHED' AND t.test_type IN ('MINI_TEST', 'CHAPTER_TEST')
-                  -- Bài tập Từ vựng được lưu là test MINI_TEST + skill VOCABULARY (VocabularyTest.Type.EXERCISE): không phải Mini test
-                  AND NOT (t.test_type = 'MINI_TEST' AND t.skill = 'VOCABULARY')
                   AND ch.status = 'PUBLISHED' AND (l.id IS NULL OR l.status = 'PUBLISHED')
                   AND c.status = 'PUBLISHED' AND c.deleted_at IS NULL
                 ORDER BY ch.display_order, ch.chapter_no, t.id
@@ -92,8 +90,6 @@ public class StudentTestProgressController {
                   AND a.status IN ('SUBMITTED', 'AUTO_SUBMITTED')
                   AND a.user_id = (SELECT u.id FROM user_account u WHERE u.email = ?)
                 WHERE c.id = ? AND t.status = 'PUBLISHED' AND t.test_type IN ('MINI_TEST', 'CHAPTER_TEST')
-                  -- Bài tập Từ vựng được lưu là test MINI_TEST + skill VOCABULARY (VocabularyTest.Type.EXERCISE): không phải Mini test
-                  AND NOT (t.test_type = 'MINI_TEST' AND t.skill = 'VOCABULARY')
                   AND ch.status = 'PUBLISHED' AND (l.id IS NULL OR l.status = 'PUBLISHED')
                   AND c.status = 'PUBLISHED' AND c.deleted_at IS NULL
                 GROUP BY t.id, t.test_type, t.skill, t.title, t.passing_score, t.duration_minutes,

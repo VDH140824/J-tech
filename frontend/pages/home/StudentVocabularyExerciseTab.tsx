@@ -7,7 +7,7 @@ import {
   submitStudentVocabularyExercise,
   type StudentVocabularyExercise,
 } from "../../api/vocabularyExerciseApi";
-import { VocabularyExercisePreview } from "../moderator/vocabulary/VocabularyExercisePreview";
+import { VocabularyExerciseSheet } from "../moderator/vocabulary/VocabularyExerciseTab";
 import "../moderator/vocabulary/VocabularyExercises.css";
 
 export function StudentVocabularyExerciseTab({ lessonId, onBack }: {
@@ -39,7 +39,7 @@ export function StudentVocabularyExerciseTab({ lessonId, onBack }: {
     return () => request.abort();
   }, [lessonId, reload]);
 
-  if (loading) return <div className="admin-loading-state" role="status">Đang tải exercise...</div>;
+  if (loading) return <div className="admin-loading-state" role="status">Đang tải bài tập...</div>;
   if (error) return (
     <div className="admin-empty-state" role="alert">
       <p>{error}</p>
@@ -47,14 +47,16 @@ export function StudentVocabularyExerciseTab({ lessonId, onBack }: {
     </div>
   );
   if (!exercise?.questions.length) return (
-    <div className="admin-empty-state">Bài học này chưa có exercise được xuất bản.</div>
+    <div className="admin-empty-state">Bài học này chưa có bài tập.</div>
   );
   return (
-    <VocabularyExercisePreview
-      test={exercise}
+    <VocabularyExerciseSheet
+      key={exercise.questions.map((question) => question.id).join("-")}
+      sheet={{ lessonId: exercise.id, title: exercise.title, questions: exercise.questions }}
       student
       onBack={onBack}
-      grade={async (_id, answers) => {
+      onRestart={() => setReload((value) => value + 1)}
+      grade={async (answers) => {
         const result = await submitStudentVocabularyExercise(exercise, answers);
         void queryClient.invalidateQueries({ queryKey: ["streak"] });
         return result;

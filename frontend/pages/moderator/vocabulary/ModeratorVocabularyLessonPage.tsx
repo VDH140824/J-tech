@@ -7,6 +7,7 @@ import { ModeratorVocabularyListPage } from "./ModeratorVocabularyListPage";
 import { VocabularyExerciseTab } from "./VocabularyExerciseTab";
 import { StudentVocabularyExerciseTab } from "../../home/StudentVocabularyExerciseTab";
 import { StudentVocabularyList } from "../../home/StudentVocabularyList";
+import { StudentVocabularyLessonPage } from "../../home/StudentVocabularyLessonPage";
 import { getPdfPreviewUrl } from "../../../utils/lessonDocuments";
 import "../ModeratorContent.css";
 
@@ -47,6 +48,18 @@ export function ModeratorVocabularyLessonPage({
   const [renamedName, setRenamedName] = useState("");
   const documentInputRef = useRef<HTMLInputElement>(null);
   const selectedTab = searchParams.get("vocabTab");
+  // Học viên quay lại thì về trang Từ vựng của đúng bài đó (chỉ bài này + mini test của bài)
+  const back = () => {
+    const no = publishedLesson?.lessonNo ?? lesson?.lessonNo;
+    if (!readOnly || no === undefined) return onBack();
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.delete("lessonId");
+      next.delete("vocabTab");
+      next.set("lessonNo", String(no));
+      return next;
+    });
+  };
   const tab = readOnly
     ? selectedTab === "questions" || selectedTab === "exercise"
       ? "questions"
@@ -141,6 +154,12 @@ export function ModeratorVocabularyLessonPage({
     } finally { setDocumentBusy(false); }
   };
 
+  // Học viên: trang bài Từ vựng có giao diện giống trang bài Ngữ pháp
+  if (readOnly && publishedLesson && publishedLesson.id === lessonId &&
+    publishedLesson.chapterId === chapterId && publishedLesson.skillType === "VOCABULARY" &&
+    publishedLesson.status === "PUBLISHED")
+    return <StudentVocabularyLessonPage key={lessonId} lesson={publishedLesson} chapterNo={chapterNo} onBack={back} />;
+
   if (loading)
     return (
       <div
@@ -156,7 +175,7 @@ export function ModeratorVocabularyLessonPage({
       <div className="admin-page-container">
         <button
           className="mod-btn-back mod-vocab-button mod-vocab-button--back"
-          onClick={onBack}
+          onClick={back}
         >
           ← Danh sách bài học
         </button>
@@ -201,7 +220,7 @@ export function ModeratorVocabularyLessonPage({
         <button
           type="button"
           className="mod-btn-back mod-vocab-button mod-vocab-button--back"
-          onClick={onBack}
+          onClick={back}
         >
           ← Quay lại danh sách bài học
         </button>
