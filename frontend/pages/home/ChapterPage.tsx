@@ -88,7 +88,7 @@ export function ChapterPage() {
       next.delete("vocabTab");
       return next;
     });
-  const selectLesson = (id: number | null) =>
+  const selectLesson = (id: number | null, keepLessonNo = false) =>
     setParams((previous) => {
       const next = new URLSearchParams(previous);
       next.delete("vocabTab");
@@ -98,7 +98,7 @@ export function ChapterPage() {
       next.delete("kanjiId");
       next.delete("document");
       next.delete("grammarView");
-      next.delete("lessonNo");
+      if (!keepLessonNo) next.delete("lessonNo");
       if (id) next.set("lessonId", String(id));
       else next.delete("lessonId");
       return next;
@@ -301,7 +301,7 @@ export function ChapterPage() {
             lessonId={selected.id}
             chapterId={data.id}
             publishedLesson={selected}
-            onBack={lessonBack}
+            onBack={() => selectLesson(null, true)}
           />
         );
       else if (selected.skillType === "GRAMMAR") {
@@ -370,7 +370,7 @@ export function ChapterPage() {
           chapterNo={data.chapterNo}
           lessonNo={vocabularyLessonNo}
           lessons={data.lessons}
-          onLesson={selectLesson}
+          onLesson={(id) => selectLesson(id, true)}
           onOpen={openChapterVocabulary}
           onBack={backToChapter}
         />
