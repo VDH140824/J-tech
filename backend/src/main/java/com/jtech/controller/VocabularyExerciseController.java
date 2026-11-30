@@ -1,7 +1,6 @@
 package com.jtech.controller;
 
 import com.jtech.dto.request.VocabularyExerciseRequest;
-import com.jtech.dto.request.VocabularyExerciseQuestionBankRequest;
 import com.jtech.dto.response.VocabularyTestResponse;
 import com.jtech.service.VocabularyExerciseService;
 import jakarta.validation.Valid;
@@ -13,6 +12,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+/** Moderator quản lý câu bài tập Từ vựng của bài học (không có đề, giống Bài tập Ngữ pháp). */
 @RestController
 @RequestMapping("/moderator/vocabulary")
 @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ADMIN', 'ROLE_MODERATOR', 'MODERATOR')")
@@ -24,57 +24,50 @@ public class VocabularyExerciseController {
         this.service = service;
     }
 
-    @GetMapping("/lessons/{lessonId}/mini-tests")
-    public List<VocabularyTestResponse> list(
-        @PathVariable Long lessonId,
-        Authentication authentication
-    ) {
+    @GetMapping("/lessons/{lessonId}/exercise-questions")
+    public List<VocabularyTestResponse.Question> list(@PathVariable Long lessonId, Authentication authentication) {
         return service.list(lessonId, authentication);
     }
 
-    @GetMapping("/mini-tests/{id}")
-    public VocabularyTestResponse detail(@PathVariable Long id) {
-        return service.get(id);
-    }
-
-    @PostMapping("/lessons/{lessonId}/mini-tests")
-    public ResponseEntity<VocabularyTestResponse> create(
+    @PostMapping("/lessons/{lessonId}/exercise-questions")
+    public VocabularyTestResponse.Question create(
         @PathVariable Long lessonId,
-        @Valid @RequestBody VocabularyExerciseRequest request,
+        @Valid @RequestBody VocabularyExerciseRequest.Question request,
         Authentication authentication
     ) {
-        return ResponseEntity.ok(service.saveReviewed(lessonId, request, authentication));
+        return service.create(lessonId, request, authentication);
     }
 
-    @PostMapping("/lessons/{lessonId}/mini-tests/question-bank")
-    public ResponseEntity<VocabularyTestResponse> addQuestionBankItems(
-        @PathVariable Long lessonId,
-        @Valid @RequestBody VocabularyExerciseQuestionBankRequest request,
+    @PutMapping("/exercise-questions/{id}")
+    public VocabularyTestResponse.Question update(
+        @PathVariable Long id,
+        @Valid @RequestBody VocabularyExerciseRequest.Question request,
         Authentication authentication
     ) {
-        return ResponseEntity.ok(service.addQuestionBankItems(lessonId, request, authentication));
+        return service.update(id, request, authentication);
     }
 
-    @PostMapping(value = "/lessons/{lessonId}/mini-tests/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<VocabularyTestResponse> importQuestions(
+    @DeleteMapping("/exercise-questions/{id}")
+    public ResponseEntity<Void> archive(@PathVariable Long id, Authentication authentication) {
+        service.archive(id, authentication);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping(value = "/lessons/{lessonId}/exercise-questions/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public List<VocabularyTestResponse.Question> importQuestions(
         @PathVariable Long lessonId,
         @RequestPart("file") MultipartFile file,
         Authentication authentication
     ) {
-        return ResponseEntity.ok(service.importQuestions(lessonId, file, authentication));
+        return service.importQuestions(lessonId, file, authentication);
     }
 
-    @DeleteMapping("/mini-tests/{id}")
-    public ResponseEntity<Void> archive(@PathVariable Long id) {
-        service.archive(id);
-        return ResponseEntity.noContent().build();
-    }
-
-    @PostMapping("/mini-tests/{id}/preview")
+    @PostMapping("/lessons/{lessonId}/exercise-questions/preview")
     public VocabularyTestResponse.Result preview(
-        @PathVariable Long id,
-        @RequestBody Map<String, String> answers
+        @PathVariable Long lessonId,
+        @RequestBody Map<String, String> answers,
+        Authentication authentication
     ) {
-        return service.preview(id, answers);
+        return service.preview(lessonId, answers, authentication);
     }
 }

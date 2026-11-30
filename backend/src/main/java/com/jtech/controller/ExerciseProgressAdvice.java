@@ -22,7 +22,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
  * trả kết quả thành công, ghi phần học của bài vào lesson_section_progress.
  * Giống Ngữ pháp: nộp bài tập là bài được tính hoàn thành (không xét điểm); điểm cao nhất chỉ để lưu lại.
  * <ul>
- *   <li>Từ vựng: POST /vocabulary-exercises/{id}/submit</li>
+ *   <li>Từ vựng: POST /lessons/{lessonId}/vocabulary-exercise/submit</li>
  *   <li>Kanji: POST /student/lessons/{lessonId}/kanji-exercises/submit</li>
  * </ul>
  * Chỉ áp dụng cho hai controller này; nội dung phản hồi giữ nguyên. Lỗi khi ghi tiến độ không làm hỏng
@@ -53,12 +53,9 @@ public class ExerciseProgressAdvice implements ResponseBodyAdvice<Object> {
             Map<String, String> path = pathVariables(request);
             if (principal == null || path == null) return body;
 
-            if (body instanceof VocabularyTestResponse.Result result && path.containsKey("id")) {
-                List<Long> lessons = jdbc.queryForList(
-                        "SELECT lesson_id FROM test WHERE id = ? AND lesson_id IS NOT NULL", Long.class,
-                        Long.parseLong(path.get("id")));
-                if (!lessons.isEmpty())
-                    progress.markExerciseCompleted(principal.getName(), lessons.get(0), "VOCABULARY", result.score());
+            if (body instanceof VocabularyTestResponse.Result result && path.containsKey("lessonId")) {
+                progress.markExerciseCompleted(principal.getName(), Long.parseLong(path.get("lessonId")), "VOCABULARY",
+                        result.score());
             } else if (body instanceof StudentKanjiExerciseService.Result result && path.containsKey("lessonId")) {
                 progress.markExerciseCompleted(principal.getName(), Long.parseLong(path.get("lessonId")), "KANJI",
                         LessonSectionProgressRepository.score(result.correctCount(), result.total()));

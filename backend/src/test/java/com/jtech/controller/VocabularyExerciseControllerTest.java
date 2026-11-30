@@ -38,6 +38,9 @@ class VocabularyExerciseControllerTest {
             context.registerBean(com.jtech.service.LearningActivityService.class, () ->
                 mock(com.jtech.service.LearningActivityService.class)
             );
+            context.registerBean(com.jtech.service.StudentVocabularyMiniTestService.class, () ->
+                mock(com.jtech.service.StudentVocabularyMiniTestService.class)
+            );
             context.registerBean(com.jtech.service.VocabularyChapterTestService.class, () ->
                 mock(com.jtech.service.VocabularyChapterTestService.class)
             );
@@ -55,10 +58,11 @@ class VocabularyExerciseControllerTest {
                 )
             );
             var controller = context.getBean(VocabularyExerciseController.class);
-            assertThrows(AccessDeniedException.class, () -> controller.detail(1L));
-            assertThrows(AccessDeniedException.class, () -> controller.archive(1L));
+            var authentication = SecurityContextHolder.getContext().getAuthentication();
+            assertThrows(AccessDeniedException.class, () -> controller.list(1L, authentication));
+            assertThrows(AccessDeniedException.class, () -> controller.archive(1L, authentication));
             assertThrows(AccessDeniedException.class, () ->
-                controller.preview(1L, java.util.Map.of())
+                controller.preview(1L, java.util.Map.of(), authentication)
             );
             assertThrows(AccessDeniedException.class, () ->
                 context.getBean(VocabularyChapterTestController.class).setup(1L)
@@ -77,20 +81,20 @@ class VocabularyExerciseControllerTest {
     }
 
     @Test
-    void invalidDurationAndQuestionCountsAreRejectedBeforeWrites() throws Exception {
+    void invalidExerciseQuestionIsRejectedBeforeWrites() throws Exception {
         var service = mock(VocabularyExerciseService.class);
         var mvc = MockMvcBuilders.standaloneSetup(new VocabularyExerciseController(service))
             .setControllerAdvice(new GlobalExceptionHandler())
             .build();
         mvc.perform(
-            post("/moderator/vocabulary/lessons/1/exercises")
+            post("/moderator/vocabulary/lessons/1/exercise-questions")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """
-                    {"title":"Test","durationMinutes":4,"passingScore":70,"status":"PUBLISHED","questions":[]}
+                    {"questionType":"MCQ","content":" ","difficulty":"EASY","options":["A","B"],"correctAnswer":"A"}
                     """
                 )
         ).andExpect(status().isBadRequest());
-        verify(service, never()).generate(anyLong(), any(), any());
+        verify(service, never()).create(anyLong(), any(), any());
     }
 }

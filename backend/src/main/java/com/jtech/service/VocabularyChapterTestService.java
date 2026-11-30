@@ -91,7 +91,7 @@ public class VocabularyChapterTestService {
                 )
                 .stream()
                 .filter(lesson -> lesson.getStatus() == Course.Status.PUBLISHED)
-                .filter(lesson -> lesson.getLessonNo() == lessonNo)
+                .filter(lesson -> Objects.equals(lesson.getLessonNo(), lessonNo))
                 .map(Lesson::getId)
                 .collect(Collectors.toSet());
             if (lessonIds.isEmpty()) {
