@@ -230,9 +230,11 @@ function QuestionInput({
 
 export function StudentVocabularyChapterTestPage({
   chapterId,
+  lessonNo,
   onBack,
 }: {
   chapterId: number;
+  lessonNo?: number;
   onBack: () => void;
 }) {
   const [test, setTest] = useState<Awaited<ReturnType<typeof getStudentVocabularyChapterTest>> | null>(null);
@@ -247,7 +249,7 @@ export function StudentVocabularyChapterTestPage({
     const request = new AbortController();
     setLoading(true);
     setError("");
-    getStudentVocabularyChapterTest(chapterId, request.signal)
+    getStudentVocabularyChapterTest(chapterId, lessonNo, request.signal)
       .then((data) => {
         if (!request.signal.aborted) setTest(data);
       })
@@ -264,14 +266,14 @@ export function StudentVocabularyChapterTestPage({
         if (!request.signal.aborted) setLoading(false);
       });
     return () => request.abort();
-  }, [chapterId, reload]);
+  }, [chapterId, lessonNo, reload]);
 
   const start = async () => {
     if (busy) return;
     setBusy(true);
     setError("");
     try {
-      const started = await startStudentVocabularyChapterTest(chapterId);
+      const started = await startStudentVocabularyChapterTest(chapterId, lessonNo);
       if (started.status === "IN_PROGRESS") setAttempt(started);
       else {
         setResult(await getStudentVocabularyChapterResult(chapterId, started.id));
@@ -310,8 +312,8 @@ export function StudentVocabularyChapterTestPage({
             ← {result ? "Quay lại Mini test" : "Về chương"}
           </button>
         )}
-        {test && <p className="student-vocab-test-breadcrumb">Từ vựng / Mini test chương</p>}
-        <h2>{result?.title ?? test?.title ?? "Mini test Từ vựng"}</h2>
+        {test && <p className="student-vocab-test-breadcrumb">Từ vựng / {lessonNo === undefined ? "Mini test chương" : `Mini test bài ${lessonNo}`}</p>}
+        <h2>{result?.title ?? test?.title ?? (lessonNo === undefined ? "Mini test Từ vựng chương" : `Mini test từ vựng bài ${lessonNo}`)}</h2>
       </div>
       {error && <p role="alert" className="student-vocab-test-error">{error}</p>}
       {!test ? (

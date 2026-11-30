@@ -164,7 +164,7 @@ export function ChapterPage() {
       });
   };
 
-  const openChapterVocabulary = (view: "flashcards" | "test" | null) =>
+  const openChapterVocabulary = (view: "flashcards" | "test" | null, lessonNo?: number) =>
     setParams((previous) => {
       const next = new URLSearchParams(previous);
       next.set("skill", "VOCABULARY");
@@ -178,6 +178,7 @@ export function ChapterPage() {
         "vocabChapterView",
       ])
         next.delete(key);
+      if (lessonNo !== undefined) next.set("lessonNo", String(lessonNo));
       if (view) next.set("vocabChapterView", view);
       return next;
     });
@@ -242,12 +243,13 @@ export function ChapterPage() {
     )
       content = (
         <VocabularyChapterFlashcards
-          key={data.id}
+          key={`${data.id}-${vocabularyLessonNo ?? "all"}`}
           chapterId={data.id}
           chapterNo={data.chapterNo}
           courseName={data.courseName}
           student
-          onBack={() => openChapterVocabulary(null)}
+          lessonNo={vocabularyLessonNo}
+          onBack={() => openChapterVocabulary(null, vocabularyLessonNo)}
         />
       );
     else if (
@@ -256,9 +258,10 @@ export function ChapterPage() {
     )
       content = (
         <StudentVocabularyChapterTestPage
-          key={data.id}
+          key={`${data.id}-${vocabularyLessonNo ?? "all"}`}
           chapterId={data.id}
-          onBack={() => openChapterVocabulary(null)}
+          lessonNo={vocabularyLessonNo}
+          onBack={() => openChapterVocabulary(null, vocabularyLessonNo)}
         />
       );
     else if (

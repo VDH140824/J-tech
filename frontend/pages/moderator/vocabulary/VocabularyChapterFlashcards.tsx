@@ -24,6 +24,7 @@ interface Props {
   courseName: string;
   onBack: () => void;
   student?: boolean;
+  lessonNo?: number;
 }
 const STATUS_LABELS = {
   DRAFT: "Bản nháp",
@@ -88,6 +89,7 @@ export function VocabularyChapterFlashcards({
   courseName,
   onBack,
   student = false,
+  lessonNo,
 }: Props) {
   const [cards, setCards] = useState<ChapterVocabularyCard[]>([]);
   const [loading, setLoading] = useState(true);
@@ -149,8 +151,10 @@ export function VocabularyChapterFlashcards({
       });
     return () => controller.abort();
   }, [chapterId, retry, student]);
-  const visible = cards.filter(
-    (card) => lessonFilter === "ALL" || String(card.lessonId) === lessonFilter,
+  const visible = cards.filter((card) =>
+    student && lessonNo !== undefined
+      ? card.lessonNo === lessonNo
+      : lessonFilter === "ALL" || String(card.lessonId) === lessonFilter,
   );
   const card = student ? deck?.[index] : visible[index];
   const rememberedCount = visible.filter((item) => item.remembered).length;
@@ -470,11 +474,12 @@ export function VocabularyChapterFlashcards({
       <div className="admin-page-header">
         <div className="admin-header-titles">
           <h2 className="admin-main-title">
-            Flashcard từ vựng chương {chapterNo}
+            {lessonNo === undefined ? `Flashcard từ vựng chương ${chapterNo}` : `Flashcard ${lessonNo} · Bài ${lessonNo}`}
           </h2>
           <p className="admin-main-subtitle">
-            Tổng hợp từ vựng từ tất cả bài Vocab của chương, không cần tạo bộ
-            thẻ riêng cho từng bài.
+            {lessonNo === undefined
+              ? "Tổng hợp từ vựng từ tất cả bài Vocab của chương."
+              : `Flashcard chỉ gồm từ vựng đã xuất bản của bài ${lessonNo}.`}
           </p>
         </div>
       </div>
@@ -496,7 +501,7 @@ export function VocabularyChapterFlashcards({
       ) : (
         <>
           <div className="mod-section-toolbar">
-            <select
+            {!(student && lessonNo !== undefined) && <select
               className="mod-toolbar-select"
               aria-label="Lọc flashcard theo bài"
               value={lessonFilter}
@@ -514,7 +519,7 @@ export function VocabularyChapterFlashcards({
                   Bài {lesson.no}: {lesson.title}
                 </option>
               ))}
-            </select>
+            </select>}
             {!student && (
               <button
                 className="mod-btn-back mod-vocab-button mod-vocab-button--primary"
@@ -544,7 +549,7 @@ export function VocabularyChapterFlashcards({
               className="mod-vocab-flashcard-review"
               aria-label="Ôn tập từ vựng"
             >
-              <h3>Ôn tập từ vựng chương {chapterNo}</h3>
+              <h3>{lessonNo === undefined ? `Ôn tập từ vựng chương ${chapterNo}` : `Ôn tập từ vựng bài ${lessonNo}`}</h3>
               <div className="mod-vocab-flashcard-groups">
                 <button
                   className="mod-vocab-flashcard-group mod-vocab-flashcard-group--new"

@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -59,13 +60,21 @@ public class StudentVocabularyChapterController {
     }
 
     @GetMapping("/test")
-    public StudentVocabularyChapterTestResponse.Test test(@PathVariable Long chapterId, Principal principal) {
-        return studentTests.test(chapterId, principal);
+    public StudentVocabularyChapterTestResponse.Test test(
+        @PathVariable Long chapterId,
+        @RequestParam(required = false) Integer lessonNo,
+        Principal principal
+    ) {
+        return studentTests.test(chapterId, lessonNo, principal);
     }
 
     @PostMapping("/test/start")
-    public StudentVocabularyChapterTestResponse.Attempt start(@PathVariable Long chapterId, Principal principal) {
-        return studentTests.start(chapterId, principal);
+    public StudentVocabularyChapterTestResponse.Attempt start(
+        @PathVariable Long chapterId,
+        @RequestParam(required = false) Integer lessonNo,
+        Principal principal
+    ) {
+        return studentTests.start(chapterId, lessonNo, principal);
     }
 
     @GetMapping("/attempts/{attemptId}")
