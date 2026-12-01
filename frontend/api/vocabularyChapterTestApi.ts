@@ -105,12 +105,20 @@ export async function gradeChapterTestPreview(chapterId: number, answers: Record
 }
 export async function getStudentVocabularyChapterTest(
   chapterId: number,
+  lessonNo?: number,
   signal?: AbortSignal,
 ) {
-  return (await apiClient.get<StudentVocabularyChapterTest>(studentPath(chapterId), { signal })).data;
+  return (await apiClient.get<StudentVocabularyChapterTest>(studentPath(chapterId), {
+    signal,
+    params: lessonNo === undefined ? undefined : { lessonNo },
+  })).data;
 }
-export async function startStudentVocabularyChapterTest(chapterId: number) {
-  return (await apiClient.post<StudentVocabularyChapterAttempt>(`${studentPath(chapterId)}/start`)).data;
+export async function startStudentVocabularyChapterTest(chapterId: number, lessonNo?: number) {
+  return (await apiClient.post<StudentVocabularyChapterAttempt>(
+    `${studentPath(chapterId)}/start`,
+    undefined,
+    { params: lessonNo === undefined ? undefined : { lessonNo } },
+  )).data;
 }
 export async function getStudentVocabularyChapterAttempt(chapterId: number, attemptId: number) {
   return (await apiClient.get<StudentVocabularyChapterAttempt>(

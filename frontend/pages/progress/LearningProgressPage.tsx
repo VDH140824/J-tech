@@ -4,6 +4,7 @@ import { getCourses } from "../../api/courseApi";
 import { getStudentChapters, type StudentLesson } from "../../api/studentChapterApi";
 import { getStreakSummary } from "../../api/streakApi";
 import { useAuthStore } from "../../store/authStore";
+import { formatChapterLabel } from "../../utils/chapterLabel";
 import { parseLessonDocuments } from "../../utils/lessonDocuments";
 import "./LearningProgressPage.css";
 
@@ -82,6 +83,20 @@ export function LearningProgressPage() {
           <article className="lp-study-stat"><span className="lp-study-icon lp-study-icon--violet" aria-hidden="true">▤</span><strong>{completedChapters}<small> / {chapters.length}</small></strong><h3>Chương hoàn thành</h3><p>Hoàn thành tất cả phần học để hoàn tất một chương.</p></article>
         </section>
 
+        <section className="lp-study-jlpt" aria-labelledby="lp-study-jlpt-title">
+          <div className="lp-study-ring" role="progressbar" aria-label="Tiến độ khóa học đang chọn" aria-valuemin={0} aria-valuemax={100} aria-valuenow={summary.percent}>
+            <svg viewBox="0 0 120 120" aria-hidden="true"><circle className="lp-study-ring-track" cx="60" cy="60" r="51" /><circle className="lp-study-ring-fill" cx="60" cy="60" r="51" pathLength="100" strokeDasharray={`${summary.percent} 100`} /></svg>
+            <div><strong>{summary.percent}%</strong><span>Tiến độ</span></div>
+          </div>
+          <div className="lp-study-jlpt-content">
+            <h2 id="lp-study-jlpt-title">JLPT</h2>
+            <p className="lp-study-jlpt-target">{selected.jlptLevel ? `Hướng đến ${selected.jlptLevel}` : "Chưa gán cấp tham chiếu"}</p>
+            <ol className="lp-study-jlpt-levels" aria-label="Các cấp JLPT từ N5 đến N1">{["N5", "N4", "N3", "N2", "N1"].map(level => <li key={level} className={selected.jlptLevel === level ? "is-target" : ""}><span>{level}</span><small>{selected.jlptLevel === level ? "Mục tiêu" : "\u00a0"}</small></li>)}</ol>
+            {["JPD113", "JPD123"].includes(selected.code)}
+            <p>Vòng tròn thể hiện tiến độ khóa học đang chọn. Hoàn thành khóa học không tương đương đạt cấp JLPT.</p>
+          </div>
+        </section>
+
         <section aria-labelledby="lp-study-skills-title"><div className="lp-study-section-title"><h2 id="lp-study-skills-title">Nội dung học tập</h2><span>Tiến độ theo kỹ năng</span></div><div className="lp-study-skills">{skills.map(skill => {
           const items = lessons.filter(lesson => lesson.skillType === skill.type);
           const firstChapter = chapters.find(chapter => sections(chapter.lessons).some(lesson => lesson.skillType === skill.type && !lesson.completed)) ?? chapters.find(chapter => sections(chapter.lessons).some(lesson => lesson.skillType === skill.type));
@@ -91,7 +106,7 @@ export function LearningProgressPage() {
         <section aria-labelledby="lp-study-chapters-title"><div className="lp-study-section-title"><h2 id="lp-study-chapters-title">Lộ trình từng chương</h2><span>{chapters.length} chương</span></div>{!chapters.length ? <div className="lp-study-state">Khóa học chưa có chương được xuất bản.</div> : <div className="lp-study-chapters">{chapters.map(chapter => {
           const items = sections(chapter.lessons);
           const result = totals(items);
-          return <article className="lp-study-chapter" key={chapter.id}><span className="lp-study-chapter-number">{String(chapter.chapterNo).padStart(2, "0")}</span><div className="lp-study-chapter-content"><h3>Chương {chapter.chapterNo}: {chapter.title}</h3><ProgressBar lessons={items} label={`Tiến độ chương ${chapter.chapterNo}`} /></div><Link className="lp-study-outline" to={`/courses/${courseId}#chapter-${chapter.id}`}>{result.total && result.done === result.total ? "Ôn tập" : "Mở chương"} →</Link></article>;
+          return <article className="lp-study-chapter" key={chapter.id}><span className="lp-study-chapter-number">{String(chapter.chapterNo).padStart(2, "0")}</span><div className="lp-study-chapter-content"><h3>{formatChapterLabel(chapter.chapterNo, chapter.title)}</h3><ProgressBar lessons={items} label={`Tiến độ chương ${chapter.chapterNo}`} /></div><Link className="lp-study-outline" to={`/courses/${courseId}#chapter-${chapter.id}`}>{result.total && result.done === result.total ? "Ôn tập" : "Mở chương"} →</Link></article>;
         })}</div>}</section>
       </>}
   </main>;

@@ -14934,4 +14934,161 @@ ORDER BY t.id, item.question_order;
 
 DROP TEMPORARY TABLE jtech_exam_seed_target, jtech_exam_seed_item, jtech_exam_seed_ready, jtech_exam_seed_check;
 
+ALTER TABLE refresh_token
+    ADD COLUMN ended_at DATETIME NULL DEFAULT NULL AFTER revoked;
+ALTER TABLE course
+  ADD COLUMN jlpt_level ENUM('N5','N4','N3','N2','N1') NULL DEFAULT NULL;
+
+UPDATE course SET jlpt_level = 'N5'
+WHERE code IN ('JPD113', 'JPD123') AND jlpt_level IS NULL;
+
+-- Flashcard Kanji, JPD113, chương 1. Chạy sau khi đã nạp jtech.sql.
+USE jtech;
+SET NAMES utf8mb4;
+
+SET @kanji_previous_safe_updates = @@SESSION.sql_safe_updates;
+SET SESSION sql_safe_updates = 0;
+
+UPDATE kanji AS k
+JOIN lesson AS l ON l.id = k.lesson_id
+JOIN chapter AS ch ON ch.id = l.chapter_id
+JOIN course AS c ON c.id = ch.course_id
+JOIN (
+    SELECT 1 AS lesson_no, '私' AS character_text,
+           'Tôi dùng cánh tay ôm bó lúa của riêng mình.' AS mnemonic_story,
+           'https://res.cloudinary.com/keticbsk/image/upload/v1795626562/Jtech/Moderator/Kanji/dk9ypgrgxvt3qeqd05ob.png' AS image_url,
+           'Jtech/Moderator/Kanji/dk9ypgrgxvt3qeqd05ob' AS image_public_id
+    UNION ALL
+    SELECT 1, '人',
+           'Hình dáng một người đứng trên hai chân tạo thành chữ Nhân.',
+           'https://res.cloudinary.com/keticbsk/image/upload/v1795626649/Jtech/Moderator/Kanji/mvtqsmciysrcsqrjdf45.png',
+           'Jtech/Moderator/Kanji/mvtqsmciysrcsqrjdf45'
+    UNION ALL
+    SELECT 1, '才',
+           'Tài năng của một đứa trẻ giống như mầm cây đang phát triển.',
+           'https://res.cloudinary.com/keticbsk/image/upload/v1795626679/Jtech/Moderator/Kanji/zja5go4slfg9epjnwuhb.png',
+           'Jtech/Moderator/Kanji/zja5go4slfg9epjnwuhb'
+    UNION ALL
+    SELECT 1, '学',
+           'Một đứa trẻ ngồi dưới mái nhà chăm chỉ học bài.',
+           'https://res.cloudinary.com/keticbsk/image/upload/v1795626708/Jtech/Moderator/Kanji/gqqudu9pfgnekqibeb07.png',
+           'Jtech/Moderator/Kanji/gqqudu9pfgnekqibeb07'
+    UNION ALL
+    SELECT 1, '生',
+           'Mầm cây vươn lên khỏi mặt đất, tượng trưng cho sự sống.',
+           'https://res.cloudinary.com/keticbsk/image/upload/v1795626737/Jtech/Moderator/Kanji/xs2axosckvlmfjxjv0up.png',
+           'Jtech/Moderator/Kanji/xs2axosckvlmfjxjv0up'
+    UNION ALL
+    SELECT 1, '校',
+           'Dưới gốc cây, các học sinh gặp nhau khi đến trường.',
+           'https://res.cloudinary.com/keticbsk/image/upload/v1795626770/Jtech/Moderator/Kanji/q359e6xo9u0nxt7ypflw.png',
+           'Jtech/Moderator/Kanji/q359e6xo9u0nxt7ypflw'
+    UNION ALL
+    SELECT 1, '日',
+           'Mặt trời mọc, báo hiệu một ngày mới.',
+           'https://res.cloudinary.com/keticbsk/image/upload/v1795626800/Jtech/Moderator/Kanji/pmrjqxgkhik00hhzhd8q.png',
+           'Jtech/Moderator/Kanji/pmrjqxgkhik00hhzhd8q'
+    UNION ALL
+    SELECT 1, '本',
+           'Một nét đánh dấu phần gốc của cây, tượng trưng cho nguồn gốc.',
+           'https://res.cloudinary.com/keticbsk/image/upload/v1795626832/Jtech/Moderator/Kanji/tedwjuczp7txtm6kwf3x.png',
+           'Jtech/Moderator/Kanji/tedwjuczp7txtm6kwf3x'
+    UNION ALL
+    SELECT 1, '語',
+           'Dùng lời nói (言) và năm (五) cái miệng (口) để liên tưởng đến ngôn ngữ.',
+           'https://res.cloudinary.com/keticbsk/image/upload/v1795626865/Jtech/Moderator/Kanji/ujp2brxgraclils882k7.png',
+           'Jtech/Moderator/Kanji/ujp2brxgraclils882k7'
+) AS src ON src.lesson_no = l.lesson_no AND BINARY src.character_text = BINARY k.character_text
+SET k.mnemonic_story = src.mnemonic_story,
+    k.image_url = src.image_url,
+    k.image_public_id = src.image_public_id
+WHERE c.code = 'JPD113' AND ch.chapter_no = 1 AND l.skill_type = 'KANJI';
+
+SET SESSION sql_safe_updates = @kanji_previous_safe_updates;
+
+SELECT k.character_text, k.mnemonic_story, k.image_url
+FROM kanji AS k
+JOIN lesson AS l ON l.id = k.lesson_id
+JOIN chapter AS ch ON ch.id = l.chapter_id
+JOIN course AS c ON c.id = ch.course_id
+WHERE c.code = 'JPD113' AND ch.chapter_no = 1 AND l.skill_type = 'KANJI'
+  AND l.lesson_no = 1 AND k.character_text IN ('私', '人', '才', '学', '生', '校', '日', '本', '語')
+ORDER BY k.display_order, k.id;
+
+-- =============================================================================
+-- 30/11/2026: Bài tập Từ vựng làm giống Bài tập Ngữ pháp.
+--  * Bài tập Từ vựng không còn là đề trong bảng test (trước đây lưu MINI_TEST + VOCABULARY).
+--    Bài tập = các câu question: skill = VOCABULARY, lesson_id của bài, is_exercise_question = TRUE.
+--  * Test chương Từ vựng (CHAPTER_TEST + VOCABULARY) giữ nguyên, script không đụng tới.
+-- Giả định: trước bản sửa này chưa có Mini test Từ vựng nào tạo ở Quản lý bài kiểm tra (chưa có màn học viên),
+-- nên mọi dòng MINI_TEST + VOCABULARY hiện có đều là Bài tập Từ vựng. Chạy bước 0 để kiểm tra trước.
+-- =============================================================================
+USE jtech;
+
+-- 0. Kiểm tra trước (không sửa dữ liệu)
+SELECT t.id, t.test_type, t.title, t.lesson_id, t.chapter_id, t.status,
+       (SELECT COUNT(*) FROM test_question tq WHERE tq.test_id = t.id) AS so_cau,
+       (SELECT COUNT(*) FROM test_attempt a WHERE a.test_id = t.id) AS so_luot_lam
+FROM test t
+WHERE t.skill = 'VOCABULARY' AND t.test_type = 'MINI_TEST'
+ORDER BY t.lesson_id, t.id;
+
+-- Bảng tạm tạo trước START TRANSACTION (CREATE / DROP TABLE trong MySQL tự COMMIT).
+DROP TABLE IF EXISTS tmp_old_vocab_test;
+CREATE TABLE tmp_old_vocab_test AS
+  SELECT id, test_type, lesson_id, status FROM test
+  WHERE skill = 'VOCABULARY' AND test_type = 'MINI_TEST';
+
+START TRANSACTION;
+
+-- 1. Câu của Bài tập Từ vựng cũ (đề chưa lưu trữ) chỉ nằm trong đề đó -> đánh dấu câu bài tập.
+UPDATE question q
+JOIN test_question tq ON tq.question_id = q.id
+JOIN tmp_old_vocab_test e ON e.id = tq.test_id AND e.test_type = 'MINI_TEST' AND e.status <> 'ARCHIVED'
+SET q.is_exercise_question = TRUE,
+    q.lesson_id = COALESCE(q.lesson_id, e.lesson_id)
+WHERE q.status = 'ACTIVE'
+  AND NOT EXISTS (
+    SELECT 1 FROM test_question o
+    WHERE o.question_id = q.id
+      AND o.test_id NOT IN (SELECT id FROM tmp_old_vocab_test WHERE test_type = 'MINI_TEST')
+  );
+
+-- 2. Câu của Bài tập cũ đang dùng chung với đề kiểm tra khác -> giữ câu gốc (câu kiểm tra),
+--    tạo bản sao làm câu bài tập.
+INSERT INTO question (skill, question_type, lesson_id, content, explanation, answer_data, difficulty,
+                      is_exercise_question, display_order, status, created_at)
+SELECT q.skill, q.question_type, COALESCE(q.lesson_id, e.lesson_id), q.content, q.explanation, q.answer_data,
+       q.difficulty, TRUE, q.display_order, 'ACTIVE', NOW()
+FROM question q
+JOIN test_question tq ON tq.question_id = q.id
+JOIN tmp_old_vocab_test e ON e.id = tq.test_id AND e.test_type = 'MINI_TEST' AND e.status <> 'ARCHIVED'
+WHERE q.status = 'ACTIVE' AND q.is_exercise_question = FALSE
+  AND EXISTS (
+    SELECT 1 FROM test_question o
+    WHERE o.question_id = q.id
+      AND o.test_id NOT IN (SELECT id FROM tmp_old_vocab_test WHERE test_type = 'MINI_TEST')
+  );
+
+-- 3. Gỡ câu khỏi các đề Bài tập Từ vựng cũ.
+DELETE tq FROM test_question tq JOIN tmp_old_vocab_test e ON e.id = tq.test_id;
+
+-- 4. Đề Bài tập cũ chưa có lượt làm -> xóa; đã có lượt làm -> Lưu trữ để giữ lịch sử.
+DELETE t FROM test t JOIN tmp_old_vocab_test e ON e.id = t.id
+WHERE NOT EXISTS (SELECT 1 FROM test_attempt a WHERE a.test_id = t.id);
+UPDATE test t JOIN tmp_old_vocab_test e ON e.id = t.id SET t.status = 'ARCHIVED';
+
+COMMIT;
+
+DROP TABLE tmp_old_vocab_test;
+
+-- 5. Kiểm tra sau: số câu bài tập Từ vựng của từng bài
+SELECT l.id AS lesson_id, l.title, COUNT(q.id) AS so_cau_bai_tap
+FROM lesson l
+LEFT JOIN question q ON q.lesson_id = l.id AND q.skill = 'VOCABULARY'
+  AND q.is_exercise_question = TRUE AND q.status = 'ACTIVE'
+WHERE l.skill_type = 'VOCABULARY'
+GROUP BY l.id, l.title
+ORDER BY l.id;
+
 COMMIT;

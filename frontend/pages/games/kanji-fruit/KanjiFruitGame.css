@@ -140,3 +140,108 @@
 }
 @media (max-width: 420px) { .kanji-fruit-heading h1 { font-size: 1.1rem; }.kanji-fruit-heading p { font-size: .76rem; }.kanji-fruit-score .combo-chip { display: none; }.kanji-fruit-question-orb { top: max(31%, calc(15% + 4rem)); } }
 @media (prefers-reduced-motion: reduce) { .kanji-fruit-arena *, .kanji-fruit-arena::before, .kanji-fruit-arena::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; } }
+
+/* Match the JTech teal learning theme without changing fruit artwork. */
+.jtech-games:has(> .kanji-fruit) { background: #f8fafc; }
+.kanji-fruit { color: #0f172a; }
+.kanji-fruit-heading a { color: #0f766e; }
+.kanji-fruit-heading > button { border-color: #cbd5e1; color: #0f172a; }
+.kanji-fruit-arena { border-color: #0d9488; background: #0b302f; }
+.kanji-fruit-arena::before {
+  background:
+    linear-gradient(90deg, #061f1e40, transparent 20% 80%, #061f1e38),
+    radial-gradient(ellipse at 50% 48%, transparent 24%, #092c2a25 74%, #061b1970 100%);
+}
+.kanji-fruit-arena::after { background: linear-gradient(180deg, transparent, #0b292870); }
+.kanji-fruit-moon { background: radial-gradient(circle at 36% 32%, #fff 0, #e6fffb 34%, #7dd9c8 69%, #248f7b 100%); box-shadow: 0 0 28px #5eead49c, 0 0 90px #2dd4bf52; }
+.kanji-fruit-brand-mark { border-color: #99f6e4; background: radial-gradient(circle at 35% 25%, #ecfdf5, #5eead4 65%, #0f766e); color: #0f3f3c; box-shadow: 0 0 0 3px #0d948866, 0 5px 14px #0e103b88; }
+.kanji-fruit-level { border-color: #99f6e4; background: linear-gradient(180deg, #e6fffb, #5ccbb8 48%, #16796e 52%, #115e59); color: #fff; text-shadow: 0 2px 3px #134e4a; box-shadow: 0 5px 0 #115e59, 0 8px 18px #090a2b55, inset 0 0 0 2px #fff6d14f; }
+.kanji-fruit-level span, .kanji-fruit-level b { color: #fff; }
+.kanji-fruit-score .score-chip,
+.kanji-fruit-score .combo-chip,
+.kanji-fruit-score .life-chip { border-color: #5eead4; background: linear-gradient(145deg, #164b46f5, #103632f5); box-shadow: 0 4px 0 #0b302f, 0 7px 13px #02081155, inset 0 1px #ffffff2c; }
+.kanji-fruit-score .score-chip small, .kanji-fruit-score .combo-chip small { color: #ccfbf1; }
+.kanji-fruit-score .combo-chip { border-color: #2dd4bf; }
+.kanji-fruit-score .combo-chip b { color: #99f6e4; }
+.kanji-fruit-controls button { border-color: #5eead4; background: linear-gradient(145deg, #164b46, #103632); box-shadow: 0 4px 0 #0b302f, 0 7px 13px #020b1655, inset 0 1px #d1fae54f; }
+.kanji-fruit-controls button:hover { border-color: #ccfbf1; background: linear-gradient(145deg, #1c655c, #14504a); }
+.kanji-fruit-question-prompt { border-color: #99f6e4; background: linear-gradient(180deg, #ecfdf5, #a7e8d9 58%, #51b6a6); color: #123b38; text-shadow: 0 1px #fff; box-shadow: 0 5px 0 #16796e, 0 9px 23px #071d1b66, inset 0 0 0 2px #fff7dc55; }
+.kanji-fruit-question-prompt::before, .kanji-fruit-question-prompt::after { color: #0f766e; text-shadow: 0 1px #ecfdf5; }
+.kanji-fruit-question-orb { border-color: #ecfdf5; background: radial-gradient(circle at 38% 30%, #fff 0, #fbfffe 31%, #d7f8ef 68%, #7dd9c8 100%); box-shadow: 0 0 0 9px #99f6e424, 0 0 38px #5eead499, 0 0 110px #2dd4bf66, inset 0 0 30px #fff; }
+.kanji-fruit-question-orb::before { border-color: #ccfbf180; }
+.kanji-fruit-progress { border-color: #99f6e480; background: #0b302fe8; color: #ecfdf5; }
+.kanji-fruit-progress > span { background: linear-gradient(90deg, #0f766eaa, #2dd4bf66); }
+.kanji-fruit-progress strong { color: #99f6e4; }
+.kanji-fruit-slash { filter: drop-shadow(0 0 7px #99f6e4) drop-shadow(0 0 18px #2dd4bf); }
+.kanji-fruit-overlay { background: #071c1bd9; }
+.kanji-fruit-overlay button { border-color: #ccfbf1; background: linear-gradient(145deg, #5eead4, #0f766e); color: #fff; box-shadow: 0 7px 0 #115e59, 0 12px 24px #0005; }
+.kanji-fruit-overlay button:hover { box-shadow: 0 5px 0 #115e59, 0 9px 18px #0005; }
+.kanji-fruit-overlay button + button { border-color: #99f6e4; background: linear-gradient(145deg, #ecfdf5, #a7f3d0); color: #115e59; box-shadow: 0 6px 0 #0f766e; }
+.kanji-fruit-guide, .kanji-fruit-result { border-color: #ccfbf1; background: radial-gradient(ellipse at 50% 0%, #f0fdfa, transparent 70%), linear-gradient(145deg, #fff, #ecfdf5); color: #0f172a; box-shadow: 0 20px 70px #0005, inset 0 0 0 6px #f8fafc; }
+.kanji-fruit-guide-icon, .kanji-fruit-result-mark { border-color: #ccfbf1; background: #f0fdfa; }
+.kanji-fruit-guide h2, .kanji-fruit-result h2 { color: #0f766e; }
+.kanji-fruit-guide li::marker { color: #0d9488; }
+.kanji-fruit-result-score { border-color: #ccfbf1; background: #f0fdfa; }
+.kanji-fruit-result-score small { color: #475569; }
+.kanji-fruit-result-score strong, .kanji-fruit-result-stats b { color: #0f766e; }
+.kanji-fruit-result-stats span { border-color: #ccfbf1; background: #f0fdfa; }
+.kanji-fruit-result-actions a { color: #0f766e; }
+.kanji-fruit-message { color: #ccfbf1; }
+
+.kanji-fruit-result {
+  width: min(100%, 620px);
+  border: 1px solid #99f6e4;
+  border-radius: 1.5rem;
+  background: radial-gradient(ellipse at 50% 0%, #ccfbf1 0, transparent 58%), linear-gradient(145deg, #fff, #f0fdfa);
+  box-shadow: 0 24px 80px #020c1a88, inset 0 0 0 6px #f8fafc;
+}
+.kanji-fruit-result .kanji-fruit-result-mark {
+  width: 4rem;
+  border: 1px solid #99f6e4;
+  background: linear-gradient(145deg, #ecfdf5, #ccfbf1);
+  font-size: 1.9rem;
+  box-shadow: 0 8px 22px #0f766e20;
+}
+.kanji-fruit-result h2 { margin: .6rem 0 .25rem; font-size: clamp(1.65rem, 4vw, 2.25rem); }
+.kanji-fruit-result > p { color: #475569; }
+.kanji-fruit-result-score {
+  min-width: min(13rem, 80%);
+  margin: .8rem auto;
+  padding: .85rem 1.5rem;
+  border-color: #99f6e4;
+  background: linear-gradient(145deg, #f0fdfa, #ccfbf1);
+  box-shadow: 0 8px 22px #0f766e14;
+}
+.kanji-fruit-result-score small { color: #0f766e; }
+.kanji-fruit-result-score strong { color: #0f766e; font-size: clamp(2.6rem, 8vw, 3.5rem); }
+.kanji-fruit-result-stats { gap: .6rem; margin: 1rem 0 1.35rem; }
+.kanji-fruit-result-stats span {
+  min-width: 8rem;
+  padding: .7rem .9rem;
+  border-color: #dbe5e8;
+  border-radius: .85rem;
+  background: #f8fafc;
+  color: #475569;
+  box-shadow: 0 3px 10px #0f172a08;
+}
+.kanji-fruit-result-stats b { display: block; color: #0f766e; font-size: 1.2rem; }
+.kanji-fruit-result-actions { align-items: center; gap: .75rem; }
+.kanji-fruit-result-actions button {
+  min-width: 8.5rem;
+  padding: .78rem 1.2rem;
+  border: 1px solid #0f766e;
+  border-radius: .8rem;
+  background: #0f766e;
+  color: #fff;
+  box-shadow: 0 4px 0 #115e59;
+}
+.kanji-fruit-result-actions button:hover { transform: translateY(2px); box-shadow: 0 2px 0 #115e59; }
+.kanji-fruit-result-actions button + button { margin-left: 0; border-color: #99f6e4; background: #ecfdf5; color: #115e59; box-shadow: 0 4px 0 #99f6e4; }
+.kanji-fruit-result-actions a { padding: .6rem; }
+
+@media (max-width: 560px) {
+  .kanji-fruit-result { padding: 1.25rem; border-radius: 1.1rem; }
+  .kanji-fruit-result-stats span { min-width: 6.8rem; padding: .55rem .6rem; font-size: .88rem; }
+  .kanji-fruit-result-actions { gap: .55rem; }
+  .kanji-fruit-result-actions button { min-width: 7.2rem; padding: .68rem .8rem; }
+}

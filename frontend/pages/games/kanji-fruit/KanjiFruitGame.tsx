@@ -71,7 +71,7 @@ export function KanjiFruitGame({ title, cards, onExit, onComplete }: {
   title: string;
   cards: KanjiFruitCard[];
   onExit: () => void;
-  onComplete: (result: { sessionId: string; correctCount: number; totalCount: number }) => Promise<StudentGameResult>;
+  onComplete: (result: { sessionId: string; correctCount: number; totalCount: number; score: number }) => Promise<StudentGameResult>;
 }) {
   const [round, setRound] = useState<KanjiFruitRound>(() => startKanjiFruitRound(cards));
   const [rewardMessage, setRewardMessage] = useState("");
@@ -98,7 +98,7 @@ export function KanjiFruitGame({ title, cards, onExit, onComplete }: {
     if (round.phase !== "finished" || submittedSession.current === sessionId.current) return;
     submittedSession.current = sessionId.current;
     setRewardMessage("Đang lưu thành tích…");
-    void onComplete({ sessionId: sessionId.current, correctCount: round.answered, totalCount: cards.length })
+    void onComplete({ sessionId: sessionId.current, correctCount: round.answered, totalCount: cards.length, score: round.score })
       .then((result) => setRewardMessage(`Thành tích đã lưu · +${result.coinAwarded} coin`))
       .catch(() => setRewardMessage("Chưa lưu được thành tích. Vui lòng thử lại sau."));
   }, [cards.length, onComplete, round]);

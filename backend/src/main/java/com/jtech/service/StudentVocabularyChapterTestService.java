@@ -101,10 +101,16 @@ public class StudentVocabularyChapterTestService {
     }
 
     @Transactional
-    public Test test(long chapterId, Principal principal) {
+    public Test test(long chapterId, Integer lessonNo, Principal principal) {
         var user = access.actor(principal, "STUDENT");
-        StudentVocabularyExercise published = chapterTests.studentTest(chapterId);
+        StudentVocabularyExercise published = chapterTests.studentTest(chapterId, lessonNo);
+        Set<Long> scopedQuestionIds = published.questions().stream()
+            .map(StudentVocabularyExercise.Question::id)
+            .collect(Collectors.toSet());
         List<AttemptRow> rows = attempts(published.id(), user.getUserId());
+        if (lessonNo != null) rows = rows.stream()
+            .filter(row -> matchesQuestionScope(row, scopedQuestionIds))
+            .toList();
         LocalDateTime currentTime = now();
         Long inProgressId = rows.stream()
             .filter(row -> "IN_PROGRESS".equals(row.status()) && currentTime.isBefore(row.deadlineAt()))
@@ -129,17 +135,23 @@ public class StudentVocabularyChapterTestService {
     }
 
     @Transactional
-    public Attempt start(long chapterId, Principal principal) {
+    public Attempt start(long chapterId, Integer lessonNo, Principal principal) {
         var user = access.actor(principal, "STUDENT");
         db.queryForObject("SELECT id FROM user_account WHERE id=? FOR UPDATE", Long.class, user.getUserId());
-        StudentVocabularyExercise published = chapterTests.studentTest(chapterId);
+        StudentVocabularyExercise published = chapterTests.studentTest(chapterId, lessonNo);
+        Set<Long> scopedQuestionIds = published.questions().stream()
+            .map(StudentVocabularyExercise.Question::id)
+            .collect(Collectors.toSet());
         for (AttemptRow row : attempts(published.id(), user.getUserId())) {
             if (!"IN_PROGRESS".equals(row.status())) continue;
+            if (lessonNo != null && !matchesQuestionScope(row, scopedQuestionIds)) continue;
             if (now().isBefore(row.deadlineAt())) return view(row);
             finish(row, read(row.answersData()).answers(), "AUTO_SUBMITTED");
         }
 
-        List<VocabularyTestQuestion> items = questions.findForTest(published.id());
+        List<VocabularyTestQuestion> items = questions.findForTest(published.id()).stream()
+            .filter(question -> scopedQuestionIds.contains(question.getId()))
+            .toList();
         if (items.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Bài test chương chưa có câu hỏi.");
         List<QuestionSnapshot> snapshotQuestions = items.stream().map(question -> {
             var answer = exercises.readAnswer(question);
@@ -305,6 +317,15 @@ public class StudentVocabularyChapterTestService {
             FROM test_attempt a JOIN test t ON t.id=a.test_id
             WHERE a.test_id=? AND a.user_id=? ORDER BY a.attempt_no DESC
             """, this::attemptRow, testId, userId);
+    }
+
+    private boolean matchesQuestionScope(AttemptRow row, Set<Long> questionIds) {
+        List<QuestionSnapshot> snapshotQuestions = read(row.answersData()).questions();
+        if (snapshotQuestions == null || snapshotQuestions.isEmpty()) return false;
+        List<Long> attemptQuestionIds = snapshotQuestions.stream()
+            .map(QuestionSnapshot::id)
+            .toList();
+        return questionIds.containsAll(attemptQuestionIds);
     }
 
     private AttemptRow owned(long attemptId, long chapterId, long userId) {

@@ -1,296 +1,176 @@
 package com.jtech.service;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.jtech.controller.VocabularyController;
-import com.jtech.dto.request.*;
-import com.jtech.entity.*;
-import com.jtech.repository.*;
-import jakarta.validation.Validation;
+import com.jtech.dto.request.VocabularyExerciseRequest;
+import com.jtech.entity.Lesson;
+import com.jtech.entity.VocabularyTestQuestion;
+import com.jtech.repository.LessonRepository;
+import com.jtech.repository.VocabularyTestQuestionRepository;
 import java.math.BigDecimal;
-import java.util.*;
-import org.junit.jupiter.api.*;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.server.ResponseStatusException;
 
-/** One method per column in the Vocabulary Exercise report sheet. */
+/** Bài tập Từ vựng: chỉ là câu hỏi is_exercise_question = TRUE của bài học (giống Bài tập Ngữ pháp). */
 class VocabularyExerciseUnitTest {
 
-    private final VocabularyTestRepository tests = mock(VocabularyTestRepository.class);
-    private final VocabularyTestQuestionRepository questions = mock(
-        VocabularyTestQuestionRepository.class
-    );
-    private final VocabularyTestQuestionLinkRepository links = mock(
-        VocabularyTestQuestionLinkRepository.class
-    );
+    private static final long LESSON = 2L;
+
+    private final VocabularyTestQuestionRepository questions = mock(VocabularyTestQuestionRepository.class);
+    private final LessonRepository lessons = mock(LessonRepository.class);
+    private final VocabularyService vocabulary = mock(VocabularyService.class);
     private final ObjectMapper json = new ObjectMapper();
-    private final VocabularyExerciseService service = new VocabularyExerciseService(
-        tests,
-        questions,
-        links,
-        mock(VocabularyService.class),
-        json,
-        mock(VocabularyRepository.class)
-    );
+    private final Authentication auth = mock(Authentication.class);
+    private final VocabularyExerciseService service =
+        new VocabularyExerciseService(questions, lessons, vocabulary, json,
+            mock(com.jtech.repository.VocabularyTestRepository.class),
+            mock(com.jtech.repository.VocabularyTestQuestionLinkRepository.class));
 
-    private VocabularyTest test() {
-        var t = new VocabularyTest();
-        t.setId(1L);
-        t.setLessonId(2L);
-        t.setPassingScore(new BigDecimal("70"));
-        when(tests.findById(1L)).thenReturn(Optional.of(t));
-        when(tests.findForUpdate(1L)).thenReturn(Optional.of(t));
-        return t;
+    private VocabularyExerciseRequest.Question mcq(List<String> options, String answer) {
+        return new VocabularyExerciseRequest.Question(VocabularyTestQuestion.Type.MCQ, "Chọn nghĩa của 先生", "先生: giáo viên",
+            VocabularyTestQuestion.Difficulty.EASY, options, answer, Map.of());
     }
 
-    private void fiveQuestions() throws Exception {
-        test();
-        var data = json.writeValueAsString(
-            new VocabularyExerciseService.AnswerData(List.of(), "correct", Map.of())
-        );
+    private VocabularyTestQuestion question(long id, VocabularyTestQuestion.Type type, String answer) throws Exception {
+        var q = new VocabularyTestQuestion();
+        q.setId(id);
+        q.setLessonId(LESSON);
+        q.setSkill(VocabularyTestQuestion.Skill.VOCABULARY);
+        q.setExerciseQuestion(true);
+        q.setQuestionType(type);
+        q.setContent("Câu " + id);
+        q.setAnswerData(json.writeValueAsString(type == VocabularyTestQuestion.Type.MCQ
+            ? new VocabularyExerciseService.AnswerData(List.of("giáo viên", "học sinh"), answer, Map.of())
+            : new VocabularyExerciseService.AnswerData(List.of(), answer, Map.of())));
+        return q;
+    }
+
+    private List<VocabularyTestQuestion> fiveFillIn() throws Exception {
         var list = new ArrayList<VocabularyTestQuestion>();
-        for (long id = 1; id <= 5; id++) {
-            var q = new VocabularyTestQuestion();
-            q.setId(id);
-            q.setQuestionType(VocabularyTestQuestion.Type.FILL_IN);
-            q.setAnswerData(data);
-            list.add(q);
-        }
-        when(questions.findForTest(1L)).thenReturn(list);
+        for (long id = 1; id <= 5; id++) list.add(question(id, VocabularyTestQuestion.Type.FILL_IN, "せんせい"));
+        when(questions.findExerciseQuestions(LESSON)).thenReturn(list);
+        return list;
     }
 
     @Test
-    @DisplayName("Vocabulary Exercise/UTC001: Validate generation duration")
-    void utc001() throws Exception {
-        try (var factory = Validation.buildDefaultValidatorFactory()) {
-            var v = factory
-                .getValidator()
-                .validate(
-                    new VocabularyExerciseGenerateRequest(
-                        "Test",
-                        "",
-                        10,
-                        new BigDecimal("70"),
-                        VocabularyTest.Status.DRAFT,
-                        List.of(1L, 2L)
-                    )
-                );
-            assertTrue(v.isEmpty());
-        }
+    @DisplayName("createExerciseQuestion/UTCID01: câu mới là câu bài tập TRUE, xếp cuối danh sách")
+    void create_marksExerciseQuestionAndAppends() {
+        when(questions.maxExerciseDisplayOrder(LESSON)).thenReturn(4);
+        when(questions.saveAndFlush(any())).thenAnswer(i -> {
+            VocabularyTestQuestion q = i.getArgument(0);
+            q.setId(9L);
+            return q;
+        });
+        var saved = service.create(LESSON, mcq(List.of("giáo viên", "học sinh", "bác sĩ"), "giáo viên"), auth);
+        verify(vocabulary).lockLesson(LESSON, auth);
+        verify(questions).saveAndFlush(argThat(q -> Boolean.TRUE.equals(q.getExerciseQuestion())
+            && q.getSkill() == VocabularyTestQuestion.Skill.VOCABULARY && q.getLessonId() == LESSON
+            && q.getDisplayOrder() == 5));
+        assertEquals("giáo viên", saved.correctAnswer());
     }
 
     @Test
-    @DisplayName("Vocabulary Exercise/UTC002: Validate generation duration")
-    void utc002() throws Exception {
-        try (var factory = Validation.buildDefaultValidatorFactory()) {
-            var v = factory
-                .getValidator()
-                .validate(
-                    new VocabularyExerciseGenerateRequest(
-                        "Test",
-                        "",
-                        5,
-                        new BigDecimal("70"),
-                        VocabularyTest.Status.DRAFT,
-                        List.of(1L, 2L)
-                    )
-                );
-            assertTrue(v.isEmpty());
-        }
+    @DisplayName("createExerciseQuestion/UTCID02: đáp án trùng nhau thì báo lỗi")
+    void create_rejectsDuplicateOptions() {
+        assertThrows(IllegalArgumentException.class,
+            () -> service.create(LESSON, mcq(List.of("giáo viên", "Giáo viên "), "giáo viên"), auth));
+        verify(questions, never()).saveAndFlush(any());
     }
 
     @Test
-    @DisplayName("Vocabulary Exercise/UTC003: Validate generation duration")
-    void utc003() throws Exception {
-        try (var factory = Validation.buildDefaultValidatorFactory()) {
-            var v = factory
-                .getValidator()
-                .validate(
-                    new VocabularyExerciseGenerateRequest(
-                        "Test",
-                        "",
-                        30,
-                        new BigDecimal("70"),
-                        VocabularyTest.Status.DRAFT,
-                        List.of(1L, 2L)
-                    )
-                );
-            assertTrue(v.isEmpty());
-        }
+    @DisplayName("createExerciseQuestion/UTCID03: đáp án đúng không nằm trong các lựa chọn thì báo lỗi")
+    void create_rejectsMissingCorrectAnswer() {
+        assertThrows(IllegalArgumentException.class,
+            () -> service.create(LESSON, mcq(List.of("giáo viên", "học sinh"), "bác sĩ"), auth));
     }
 
     @Test
-    @DisplayName("Vocabulary Exercise/UTC004: Validate generation duration")
-    void utc004() throws Exception {
-        try (var factory = Validation.buildDefaultValidatorFactory()) {
-            var v = factory
-                .getValidator()
-                .validate(
-                    new VocabularyExerciseGenerateRequest(
-                        "Test",
-                        "",
-                        4,
-                        new BigDecimal("70"),
-                        VocabularyTest.Status.DRAFT,
-                        List.of(1L, 2L)
-                    )
-                );
-            assertFalse(v.isEmpty());
-            assertTrue(
-                v.stream().anyMatch(x -> x.getPropertyPath().toString().equals("durationMinutes"))
-            );
-        }
+    @DisplayName("updateExerciseQuestion/UTCID01: sửa nội dung câu bài tập")
+    void update_changesContent() throws Exception {
+        var q = question(3L, VocabularyTestQuestion.Type.MCQ, "giáo viên");
+        when(questions.findById(3L)).thenReturn(Optional.of(q));
+        when(questions.saveAndFlush(q)).thenReturn(q);
+        service.update(3L, mcq(List.of("giáo viên", "học sinh"), "học sinh"), auth);
+        assertEquals("Chọn nghĩa của 先生", q.getContent());
+        assertTrue(q.getAnswerData().contains("\"correctAnswer\":\"học sinh\""));
     }
 
     @Test
-    @DisplayName("Vocabulary Exercise/UTC005: Validate generation duration")
-    void utc005() throws Exception {
-        try (var factory = Validation.buildDefaultValidatorFactory()) {
-            var v = factory
-                .getValidator()
-                .validate(
-                    new VocabularyExerciseGenerateRequest(
-                        "Test",
-                        "",
-                        31,
-                        new BigDecimal("70"),
-                        VocabularyTest.Status.DRAFT,
-                        List.of(1L, 2L)
-                    )
-                );
-            assertFalse(v.isEmpty());
-            assertTrue(
-                v.stream().anyMatch(x -> x.getPropertyPath().toString().equals("durationMinutes"))
-            );
-        }
+    @DisplayName("updateExerciseQuestion/UTCID02: câu kiểm tra của Ngân hàng (FALSE) không sửa ở đây")
+    void update_rejectsBankQuestion() throws Exception {
+        var q = question(3L, VocabularyTestQuestion.Type.MCQ, "giáo viên");
+        q.setExerciseQuestion(false);
+        when(questions.findById(3L)).thenReturn(Optional.of(q));
+        assertThrows(ResponseStatusException.class,
+            () -> service.update(3L, mcq(List.of("giáo viên", "học sinh"), "học sinh"), auth));
     }
 
     @Test
-    @DisplayName("Vocabulary Exercise/UTC006: Validate generation duration")
-    void utc006() throws Exception {
-        try (var factory = Validation.buildDefaultValidatorFactory()) {
-            var v = factory
-                .getValidator()
-                .validate(
-                    new VocabularyExerciseGenerateRequest(
-                        "Test",
-                        "",
-                        null,
-                        new BigDecimal("70"),
-                        VocabularyTest.Status.DRAFT,
-                        List.of(1L, 2L)
-                    )
-                );
-            assertFalse(v.isEmpty());
-            assertTrue(
-                v.stream().anyMatch(x -> x.getPropertyPath().toString().equals("durationMinutes"))
-            );
-        }
+    @DisplayName("archiveExerciseQuestion/UTCID01: xóa câu bài tập là chuyển Lưu trữ")
+    void archive_setsArchived() throws Exception {
+        var q = question(3L, VocabularyTestQuestion.Type.MCQ, "giáo viên");
+        when(questions.findById(3L)).thenReturn(Optional.of(q));
+        service.archive(3L, auth);
+        assertEquals(VocabularyTestQuestion.Status.ARCHIVED, q.getStatus());
+        verify(questions).save(q);
     }
 
     @Test
-    @DisplayName("Vocabulary Exercise/UTC007: Grade fill-in answer")
-    void utc007() throws Exception {
-        var answer = new VocabularyExerciseService.AnswerData(List.of(), "API Test", Map.of());
-        assertEquals(
-            true,
-            service.matches(VocabularyTestQuestion.Type.FILL_IN, answer, "API Test")
-        );
+    @DisplayName("studentExercise/UTCID01: mỗi lượt lấy ngẫu nhiên 5 câu bài tập của bài, không kèm đáp án")
+    void studentExercise_returnsQuestions() throws Exception {
+        var pool = new ArrayList<VocabularyTestQuestion>();
+        for (long id = 1; id <= 7; id++) pool.add(question(id, VocabularyTestQuestion.Type.FILL_IN, "せんせい"));
+        when(questions.findExerciseQuestions(LESSON)).thenReturn(pool);
+        var lesson = new Lesson();
+        lesson.setTitle("Bài 1: Chào hỏi");
+        when(lessons.findById(LESSON)).thenReturn(Optional.of(lesson));
+        var exercise = service.studentExercise(LESSON, auth);
+        assertEquals(5, exercise.questions().size());
+        assertEquals(5, exercise.questions().stream().map(q -> q.id()).distinct().count());
+        assertTrue(exercise.questions().stream().allMatch(q -> q.id() >= 1 && q.id() <= 7));
+        assertEquals("Bài 1: Chào hỏi", exercise.title());
     }
 
     @Test
-    @DisplayName("Vocabulary Exercise/UTC008: Grade fill-in answer")
-    void utc008() throws Exception {
-        var answer = new VocabularyExerciseService.AnswerData(List.of(), "API Test", Map.of());
-        assertEquals(
-            true,
-            service.matches(VocabularyTestQuestion.Type.FILL_IN, answer, " ＡＰＩ   test ")
-        );
+    @DisplayName("studentExercise/UTCID02: bài chưa có câu bài tập thì báo không tìm thấy")
+    void studentExercise_emptyLesson() {
+        when(questions.findExerciseQuestions(LESSON)).thenReturn(List.of());
+        assertThrows(ResponseStatusException.class, () -> service.studentExercise(LESSON, auth));
     }
 
     @Test
-    @DisplayName("Vocabulary Exercise/UTC009: Grade fill-in answer")
-    void utc009() throws Exception {
-        var answer = new VocabularyExerciseService.AnswerData(List.of(), "API Test", Map.of());
-        assertEquals(
-            false,
-            service.matches(VocabularyTestQuestion.Type.FILL_IN, answer, "different")
-        );
+    @DisplayName("submitExercise/UTCID01: chấm điểm trên server, câu bỏ trống tính sai, nộp là hoàn thành")
+    void submit_gradesAndCompletes() throws Exception {
+        fiveFillIn();
+        var result = service.submitExercise(LESSON, List.of(1L, 2L, 3L, 4L, 5L),
+            Map.of("1", "せんせい", "2", " ＳＥＮＳＥＩ ", "3", "せんせい", "4", "sai"), auth);
+        assertEquals(2, result.correctCount());
+        assertEquals(new BigDecimal("40.00"), result.score());
+        assertTrue(result.passed());
     }
 
     @Test
-    @DisplayName("Vocabulary Exercise/UTC010: Grade fill-in answer")
-    void utc010() throws Exception {
-        var answer = new VocabularyExerciseService.AnswerData(List.of(), "API Test", Map.of());
-        assertEquals(false, service.matches(VocabularyTestQuestion.Type.FILL_IN, answer, null));
+    @DisplayName("submitExercise/UTCID02: câu đã phát không còn trong bài tập (bị xóa) thì báo lỗi")
+    void submit_rejectsChangedQuestionSet() throws Exception {
+        fiveFillIn();
+        assertThrows(IllegalStateException.class,
+            () -> service.submitExercise(LESSON, List.of(1L, 2L, 9L), Map.of(), auth));
     }
 
     @Test
-    @DisplayName("Vocabulary Exercise/UTC011: Calculate preview score")
-    void utc011() throws Exception {
-        fiveQuestions();
-        var answers = new HashMap<String, String>();
-        for (int i = 1; i <= 5; i++) answers.put(String.valueOf(i), "correct");
-        var result = service.preview(1L, answers);
-        assertEquals(new BigDecimal("100.00"), result.score());
-        assertEquals(5, result.correctCount());
-        assertEquals(true, result.passed());
-    }
-
-    @Test
-    @DisplayName("Vocabulary Exercise/UTC012: Calculate preview score")
-    void utc012() throws Exception {
-        fiveQuestions();
-        var answers = new HashMap<String, String>();
-        for (int i = 1; i <= 4; i++) answers.put(String.valueOf(i), "correct");
-        var result = service.preview(1L, answers);
-        assertEquals(new BigDecimal("80.00"), result.score());
-        assertEquals(4, result.correctCount());
-        assertEquals(true, result.passed());
-    }
-
-    @Test
-    @DisplayName("Vocabulary Exercise/UTC013: Calculate preview score")
-    void utc013() throws Exception {
-        fiveQuestions();
-        var answers = new HashMap<String, String>();
-        for (int i = 1; i <= 0; i++) answers.put(String.valueOf(i), "correct");
-        var result = service.preview(1L, answers);
-        assertEquals(new BigDecimal("0.00"), result.score());
-        assertEquals(0, result.correctCount());
-        assertEquals(false, result.passed());
-    }
-
-    @Test
-    @DisplayName("Vocabulary Exercise/UTC014: Reject answer outside test")
-    void utc014() throws Exception {
-        fiveQuestions();
-        assertThrows(IllegalArgumentException.class, () ->
-            service.preview(1L, Map.of("999", "correct"))
-        );
-    }
-
-    @Test
-    @DisplayName("Vocabulary Exercise/UTC015: Archive exercise")
-    void utc015() throws Exception {
-        var t = test();
-        when(tests.countActiveAttempts(1L)).thenReturn(0L);
-        service.archive(1L);
-        assertEquals(VocabularyTest.Status.ARCHIVED, t.getStatus());
-        verify(tests).save(t);
-        verifyNoInteractions(links, questions);
-    }
-
-    @Test
-    @DisplayName("Vocabulary Exercise/UTC016: Archive exercise")
-    void utc016() throws Exception {
-        var t = test();
-        when(tests.countActiveAttempts(1L)).thenReturn(1L);
-        assertThrows(IllegalStateException.class, () -> service.archive(1L));
-        verify(tests, never()).save(any());
-        verifyNoInteractions(links, questions);
+    @DisplayName("submitExercise/UTCID03: câu trả lời không thuộc bài tập thì báo lỗi")
+    void submit_rejectsForeignAnswer() throws Exception {
+        fiveFillIn();
+        assertThrows(IllegalArgumentException.class,
+            () -> service.submitExercise(LESSON, List.of(1L, 2L, 3L, 4L, 5L), Map.of("99", "x"), auth));
     }
 }

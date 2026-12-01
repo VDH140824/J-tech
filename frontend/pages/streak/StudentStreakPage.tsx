@@ -2,7 +2,7 @@ import { useState } from "react";
 import { isAxiosError } from "axios";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { getStreakSummary, type StreakSummary } from "../../api/streakApi";
+import { getStreakLeaderboard, getStreakSummary, type StreakLeaderboardEntry, type StreakSummary } from "../../api/streakApi";
 import { useAuthStore } from "../../store/authStore";
 import "./StudentStreakPage.css";
 
@@ -69,9 +69,46 @@ function StreakDashboard({ data }: { data: StreakSummary }) {
   </>;
 }
 
+function formatStudyTime(seconds: number) {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return hours ? `${hours} giờ ${minutes} phút` : `${minutes} phút`;
+}
+
+function StreakLeaderboard({ entries, currentUserId }: { entries: StreakLeaderboardEntry[]; currentUserId?: number }) {
+  const podium = [entries[1], entries[0], entries[2]].filter(Boolean);
+  return <article className="streak-next streak-leaderboard" id="streak-leaderboard">
+    <header className="streak-leaderboard-heading">
+      <div><h2>🏆 Bảng xếp hạng chuỗi ngày học</h2><p>Cùng nhau học tập mỗi ngày, tiến bộ từng bước!</p></div>
+    </header>
+    {!entries.length ? <p>Chưa có dữ liệu xếp hạng.</p> : <>
+      <div className="streak-podium">
+        {podium.map(entry => <div className={`streak-podium-card rank-${entry.rank}`} key={entry.userId}>
+          <span className="streak-rank-medal">{entry.rank === 1 ? "👑 1" : entry.rank === 2 ? "🥈 2" : "🥉 3"}</span>
+          {entry.avatarUrl ? <img className="streak-rank-avatar" src={entry.avatarUrl} alt="" /> :
+            <span className="streak-rank-avatar fallback">{entry.fullName.charAt(0).toUpperCase()}</span>}
+          <strong className="streak-rank-name">{entry.fullName}</strong>
+          <span className="streak-rank-current">🔥 {entry.currentStreak} ngày</span>
+        </div>)}
+      </div>
+      <div className="streak-rank-table-wrap"><table className="streak-rank-table">
+        <thead><tr><th>Hạng</th><th>Người dùng</th><th>Chuỗi ngày học</th><th>Tổng số ngày học</th><th>Thời gian đăng nhập</th></tr></thead>
+        <tbody>{entries.map(entry => <tr className={entry.userId === currentUserId ? "current-user" : ""} key={entry.userId}>
+          <td>{entry.rank}</td><td><div className="streak-rank-user">
+            {entry.avatarUrl ? <img src={entry.avatarUrl} alt="" /> : <span className="fallback">{entry.fullName.charAt(0).toUpperCase()}</span>}
+            <strong>{entry.fullName}{entry.userId === currentUserId ? " (Bạn)" : ""}</strong>
+          </div></td><td>🔥 {entry.currentStreak} ngày</td><td>📅 {entry.totalLearningDays} ngày</td><td>◷ {formatStudyTime(entry.activeSeconds)}</td>
+        </tr>)}</tbody>
+      </table></div>
+    </>}
+  </article>;
+}
+
 export function StudentStreakPage() {
+  const [view, setView] = useState<"streak" | "leaderboard">("streak");
   const userId = useAuthStore(s => s.user?.id);
   const summary = useQuery({ queryKey: ["streak", userId], queryFn: getStreakSummary });
+  const leaderboard = useQuery({ queryKey: ["streak-leaderboard"], queryFn: getStreakLeaderboard, enabled: view === "leaderboard" });
   const response = isAxiosError(summary.error) ? summary.error.response : undefined;
   let errorMessage = "Không tải được chuỗi ngày học.";
   if (isAxiosError(summary.error) && !response) {
@@ -84,9 +121,24 @@ export function StudentStreakPage() {
   return <section className="student-streak-page">
     <Link to="/home">← Trang chủ</Link>
     <header><h1>Chuỗi ngày học</h1><p>Duy trì thói quen học tiếng Nhật mỗi ngày.</p></header>
-    {summary.isLoading && <p role="status">Đang tải chuỗi ngày học…</p>}
-    {summary.isError ? <div className="streak-error" role="alert">
-      {errorMessage} <button onClick={() => summary.refetch()}>Thử lại</button>
-    </div> : summary.data && <StreakDashboard data={summary.data} />}
+    <nav className="streak-view-switch" aria-label="Nội dung chuỗi ngày học">
+      <button type="button" className={view === "streak" ? "active" : ""} aria-pressed={view === "streak"}
+        onClick={() => setView("streak")}>🔥 Chuỗi ngày học</button>
+      <button type="button" className={view === "leaderboard" ? "active" : ""} aria-pressed={view === "leaderboard"}
+        onClick={() => setView("leaderboard")}>🏆 Bảng xếp hạng</button>
+    </nav>
+    {view === "streak" && <>
+      {summary.isLoading && <p role="status">Đang tải chuỗi ngày học…</p>}
+      {summary.isError ? <div className="streak-error" role="alert">
+        {errorMessage} <button onClick={() => summary.refetch()}>Thử lại</button>
+      </div> : summary.data && <StreakDashboard data={summary.data} />}
+    </>}
+    {view === "leaderboard" && <>
+      {leaderboard.isLoading && <p role="status">Đang tải bảng xếp hạng…</p>}
+      {leaderboard.isError && <div className="streak-error" role="alert">Không tải được bảng xếp hạng.
+        <button onClick={() => leaderboard.refetch()}>Thử lại</button>
+      </div>}
+      {leaderboard.data && <StreakLeaderboard entries={leaderboard.data} currentUserId={userId} />}
+    </>}
   </section>;
 }

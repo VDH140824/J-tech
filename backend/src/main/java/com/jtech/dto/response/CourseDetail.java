@@ -8,5 +8,5 @@ public record CourseDetail(
     String name,
     String description,
     String thumbnailUrl,
-    List<ChapterSummary> chapters
+    List<ChapterSummary> chapters, com.jtech.entity.Course.JlptLevel jlptLevel
 ) {}

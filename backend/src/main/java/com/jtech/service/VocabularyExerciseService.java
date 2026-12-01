@@ -3,13 +3,16 @@ package com.jtech.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.jtech.dto.request.VocabularyExerciseGenerateRequest;
 import com.jtech.dto.request.VocabularyExerciseRequest;
-import com.jtech.dto.request.VocabularyExerciseQuestionBankRequest;
-import com.jtech.dto.response.VocabularyTestResponse;
 import com.jtech.dto.response.StudentVocabularyExercise;
-import com.jtech.entity.*;
-import com.jtech.repository.*;
+import com.jtech.dto.response.VocabularyTestResponse;
+import com.jtech.entity.Lesson;
+import com.jtech.entity.VocabularyTest;
+import com.jtech.entity.VocabularyTestQuestion;
+import com.jtech.repository.LessonRepository;
+import com.jtech.repository.VocabularyTestQuestionLinkRepository;
+import com.jtech.repository.VocabularyTestQuestionRepository;
+import com.jtech.repository.VocabularyTestRepository;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -26,9 +29,21 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+/**
+ * Bài tập Từ vựng, làm giống Bài tập Ngữ pháp: không có đề trong bảng test, không có thời gian và điểm đạt.
+ * Bài tập của một bài học = các câu question có skill = VOCABULARY, lesson_id của bài,
+ * is_exercise_question = TRUE và status = ACTIVE. Câu kiểm tra (FALSE) thuộc Ngân hàng câu hỏi,
+ * chỉ dùng cho Mini test / Test chương ở Quản lý bài kiểm tra.
+ */
 @Service
 @Transactional(readOnly = true)
 public class VocabularyExerciseService {
+
+    static final String NO_EXERCISE = "Bài học chưa có câu bài tập.";
+    static final String CHANGED = "Bài tập đã thay đổi. Vui lòng mở lại bài để làm bộ câu mới.";
+    static final String FOREIGN_QUESTION = "Câu hỏi không thuộc bài tập này.";
+    /** Mỗi lượt bài tập lấy ngẫu nhiên 5 câu, giống Bài tập Ngữ pháp. */
+    static final int EXERCISE_SIZE = 5;
 
     public record AnswerData(
         List<String> options,
@@ -41,253 +56,207 @@ public class VocabularyExerciseService {
         }
     }
 
-    private final VocabularyTestRepository tests;
     private final VocabularyTestQuestionRepository questions;
-    private final VocabularyTestQuestionLinkRepository links;
+    private final LessonRepository lessons;
     private final VocabularyService vocabulary;
     private final ObjectMapper json;
-    private final VocabularyRepository words;
+    private final VocabularyTestRepository tests;
+    private final VocabularyTestQuestionLinkRepository links;
 
     public VocabularyExerciseService(
-        VocabularyTestRepository tests,
         VocabularyTestQuestionRepository questions,
-        VocabularyTestQuestionLinkRepository links,
+        LessonRepository lessons,
         VocabularyService vocabulary,
         ObjectMapper json,
-        VocabularyRepository words
+        VocabularyTestRepository tests,
+        VocabularyTestQuestionLinkRepository links
     ) {
-        this.tests = tests;
         this.questions = questions;
-        this.links = links;
+        this.lessons = lessons;
         this.vocabulary = vocabulary;
         this.json = json;
-        this.words = words;
+        this.tests = tests;
+        this.links = links;
     }
 
-    public List<VocabularyTestResponse> list(Long lessonId, Authentication authentication) {
+    // ===== Moderator: quản lý câu bài tập của bài học =====
+    public List<VocabularyTestResponse.Question> list(Long lessonId, Authentication authentication) {
         vocabulary.checkLesson(lessonId, authentication);
-        return tests
-            .findByLessonIdAndTestTypeAndSkillOrderByIdDesc(
-                lessonId,
-                VocabularyTest.Type.EXERCISE,
-                VocabularyTest.Skill.VOCABULARY
-            )
-            .stream()
-            .map(test -> response(test, false))
-            .toList();
-    }
-
-    public VocabularyTestResponse get(Long id) {
-        return response(requireTest(id, false), true);
+        return questions.findExerciseQuestions(lessonId).stream().map(this::view).toList();
     }
 
     @Transactional
-    public VocabularyTestResponse generate(
+    public VocabularyTestResponse.Question create(
         Long lessonId,
-        VocabularyExerciseGenerateRequest settings,
+        VocabularyExerciseRequest.Question request,
         Authentication authentication
     ) {
         vocabulary.lockLesson(lessonId, authentication);
-        var existing = tests.findByLessonIdAndTestTypeAndSkillOrderByIdDesc(
-            lessonId,
-            VocabularyTest.Type.EXERCISE,
-            VocabularyTest.Skill.VOCABULARY
-        );
-        if (existing.size() > 1) throw new IllegalStateException(
-            "Bài học đang có nhiều exercise cũ. Cần xử lý dữ liệu cũ trước khi áp dụng một exercise mỗi bài."
-        );
-        if (settings.vocabularyIds() == null || settings.vocabularyIds().isEmpty()) {
-            throw new IllegalArgumentException("Hãy chọn từ vựng để tạo exercise.");
-        }
-        var selectedIds = new HashSet<>(settings.vocabularyIds());
-        var source = words
-            .findByLessonIdOrderByDisplayOrderAscIdAsc(lessonId)
-            .stream()
-            .filter(word -> selectedIds.contains(word.getId()))
-            .filter(
-                word ->
-                    word.getStatus() == Course.Status.PUBLISHED ||
-                    word.getStatus() == Course.Status.DRAFT
-            )
-            .toList();
-        if (source.size() != selectedIds.size()) throw new IllegalArgumentException(
-            "Một số từ đã chọn không thuộc bài học hoặc không còn dùng được."
-        );
-        var definitions = source
-            .stream()
-            .map(Vocabulary::getMeaningVi)
-            .map(String::trim)
-            .collect(
-                java.util.stream.Collectors.toMap(
-                    VocabularyExerciseService::normalize,
-                    value -> value,
-                    (first, second) -> first,
-                    LinkedHashMap::new
-                )
-            );
-        if (definitions.size() < 2) throw new IllegalArgumentException(
-            "Hãy chọn ít nhất hai từ có nghĩa khác nhau để tạo đáp án trắc nghiệm."
-        );
-        var inputs = new ArrayList<VocabularyExerciseRequest.Question>();
-        for (var word : source) {
-            var distractors = new ArrayList<>(
-                definitions
-                    .values()
-                    .stream()
-                    .filter(value -> !normalize(value).equals(normalize(word.getMeaningVi())))
-                    .toList()
-            );
-            Collections.shuffle(distractors);
-            var options = new ArrayList<>(distractors.subList(0, Math.min(3, distractors.size())));
-            options.add(word.getMeaningVi().trim());
-            Collections.shuffle(options);
-            inputs.add(
-                new VocabularyExerciseRequest.Question(
-                    VocabularyTestQuestion.Type.MCQ,
-                    "Chọn nghĩa đúng của từ: " +
-                        word.getWord() +
-                        (word.getReading() == null || word.getReading().isBlank()
-                            ? ""
-                            : " (" + word.getReading() + ")"),
-                    word.getWord() + ": " + word.getMeaningVi(),
-                    VocabularyTestQuestion.Difficulty.EASY,
-                    options,
-                    word.getMeaningVi().trim(),
-                    Map.of(),
-                    word.getId()
-                )
-            );
-        }
-        var request = new VocabularyExerciseRequest(
-            settings.title(),
-            settings.description(),
-            settings.durationMinutes(),
-            settings.passingScore(),
-            settings.status(),
-            inputs
-        );
-        return existing.isEmpty()
-            ? create(lessonId, request, authentication)
-            : update(existing.getFirst().getId(), request);
+        var question = new VocabularyTestQuestion();
+        question.setLessonId(lessonId);
+        question.setSkill(VocabularyTestQuestion.Skill.VOCABULARY);
+        question.setExerciseQuestion(true);
+        question.setDisplayOrder(questions.maxExerciseDisplayOrder(lessonId) + 1);
+        apply(question, request);
+        return view(questions.saveAndFlush(question));
     }
 
     @Transactional
-    public VocabularyTestResponse saveReviewed(
-        Long lessonId,
-        VocabularyExerciseRequest request,
+    public VocabularyTestResponse.Question update(
+        Long id,
+        VocabularyExerciseRequest.Question request,
         Authentication authentication
     ) {
-        vocabulary.checkLesson(lessonId, authentication);
-        vocabulary.lockLesson(lessonId, authentication);
-        var existing = tests.findByLessonIdAndTestTypeAndSkillOrderByIdDesc(
-            lessonId,
-            VocabularyTest.Type.EXERCISE,
-            VocabularyTest.Skill.VOCABULARY
-        );
-        if (existing.isEmpty()) return create(lessonId, request, authentication);
-
-        VocabularyTest latest = existing.getFirst();
-        if (tests.countActiveAttempts(latest.getId()) > 0) {
-            throw new IllegalStateException("Có học sinh đang làm exercise. Vui lòng chờ các lượt làm kết thúc rồi thử lại.");
-        }
-        if (tests.countAttempts(latest.getId()) > 0) {
-            validate(request);
-            latest.setStatus(VocabularyTest.Status.ARCHIVED);
-            tests.saveAndFlush(latest);
-
-            VocabularyTest nextVersion = new VocabularyTest();
-            nextVersion.setLessonId(lessonId);
-            apply(nextVersion, request);
-            tests.saveAndFlush(nextVersion);
-            saveQuestions(nextVersion, request.questions());
-            return response(nextVersion, true);
-        }
-        return update(latest.getId(), request);
+        var question = requireExerciseQuestion(id);
+        vocabulary.checkLesson(question.getLessonId(), authentication);
+        apply(question, request);
+        return view(questions.saveAndFlush(question));
     }
 
+    /** Xóa khỏi bài tập: chuyển Lưu trữ (giữ dữ liệu cho các lượt luyện tập đã lưu). */
     @Transactional
-    public VocabularyTestResponse addQuestionBankItems(
+    public void archive(Long id, Authentication authentication) {
+        var question = requireExerciseQuestion(id);
+        vocabulary.checkLesson(question.getLessonId(), authentication);
+        question.setStatus(VocabularyTestQuestion.Status.ARCHIVED);
+        questions.save(question);
+    }
+
+    /** Nhập câu bài tập từ Excel (mẫu Form_question.xlsx), thêm vào cuối danh sách hiện có. */
+    @Transactional
+    public List<VocabularyTestResponse.Question> importQuestions(
         Long lessonId,
-        VocabularyExerciseQuestionBankRequest request,
+        MultipartFile file,
         Authentication authentication
     ) {
-        vocabulary.checkLesson(lessonId, authentication);
-        vocabulary.lockLesson(lessonId, authentication);
-        var ids = new LinkedHashSet<>(request.questionIds());
-        if (ids.size() != request.questionIds().size()) {
-            throw new IllegalArgumentException("Không chọn trùng câu hỏi.");
-        }
-
-        var selected = questions.findAllById(ids);
-        if (selected.size() != ids.size() || selected.stream().anyMatch(question ->
-            !Objects.equals(question.getLessonId(), lessonId)
-                || question.getSkill() != VocabularyTestQuestion.Skill.VOCABULARY
-                || !Boolean.TRUE.equals(question.getExerciseQuestion())
-                || question.getStatus() != VocabularyTestQuestion.Status.ACTIVE
-        )) {
-            throw new IllegalArgumentException("Chỉ có thể thêm câu Từ vựng đang dùng, được đánh dấu Exercise và thuộc đúng bài học.");
-        }
-
-        var current = tests.findByLessonIdAndTestTypeAndSkillOrderByIdDesc(
-            lessonId, VocabularyTest.Type.EXERCISE, VocabularyTest.Skill.VOCABULARY
-        );
-        VocabularyTest target;
-        if (current.isEmpty()) {
-            target = new VocabularyTest();
-            target.setLessonId(lessonId);
-            apply(target, request);
-            tests.saveAndFlush(target);
-        } else {
-            var latest = current.getFirst();
-            if (tests.countActiveAttempts(latest.getId()) > 0) {
-                throw new IllegalStateException("Có học sinh đang làm exercise. Vui lòng chờ các lượt làm kết thúc rồi thử lại.");
-            }
-            if (tests.countAttempts(latest.getId()) > 0) {
-                target = new VocabularyTest();
-                target.setLessonId(lessonId);
-                apply(target, request);
-                tests.saveAndFlush(target);
-                for (var oldQuestion : questions.findForTest(latest.getId())) {
-                    linkQuestion(target, oldQuestion.getId());
-                }
-            } else {
-                target = latest;
-                apply(target, request);
-                tests.save(target);
-            }
-        }
-
-        var linkedIds = questions.findForTest(target.getId()).stream()
-            .map(VocabularyTestQuestion::getId).collect(java.util.stream.Collectors.toSet());
-        for (var id : ids) {
-            if (!linkedIds.contains(id)) linkQuestion(target, id);
-        }
-        links.flush();
-        return response(target, true);
-    }
-
-    @Transactional
-    public VocabularyTestResponse importQuestions(Long lessonId, MultipartFile file, Authentication authentication) {
         if (file == null || file.isEmpty() || file.getSize() > 5L * 1024 * 1024) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chọn file Excel có dữ liệu và không quá 5 MB.");
         }
-        vocabulary.checkLesson(lessonId, authentication);
+        vocabulary.lockLesson(lessonId, authentication);
         List<VocabularyExerciseRequest.Question> imported = readVocabularyQuestions(file);
-        var existing = tests.findByLessonIdAndTestTypeAndSkillOrderByIdDesc(
-            lessonId, VocabularyTest.Type.EXERCISE, VocabularyTest.Skill.VOCABULARY
+        int order = questions.maxExerciseDisplayOrder(lessonId);
+        for (var input : imported) {
+            var question = new VocabularyTestQuestion();
+            question.setLessonId(lessonId);
+            question.setSkill(VocabularyTestQuestion.Skill.VOCABULARY);
+            question.setExerciseQuestion(true);
+            question.setDisplayOrder(++order);
+            apply(question, input);
+            questions.save(question);
+        }
+        questions.flush();
+        return list(lessonId, authentication);
+    }
+
+    /** Moderator làm thử: chấm trên toàn bộ câu bài tập hiện có, không lưu. */
+    public VocabularyTestResponse.Result preview(
+        Long lessonId,
+        Map<String, String> answers,
+        Authentication authentication
+    ) {
+        vocabulary.checkLesson(lessonId, authentication);
+        var items = questions.findExerciseQuestions(lessonId);
+        if (items.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, NO_EXERCISE);
+        return grade(items, answers);
+    }
+
+    // ===== Học viên =====
+    /** Giống Bài tập Ngữ pháp: mỗi lượt lấy ngẫu nhiên tối đa 5 câu bài tập của bài học. */
+    public StudentVocabularyExercise studentExercise(Long lessonId, Authentication authentication) {
+        vocabulary.checkLesson(lessonId, authentication);
+        List<VocabularyTestQuestion> pool = new ArrayList<>(questions.findExerciseQuestions(lessonId));
+        if (pool.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, NO_EXERCISE);
+        Collections.shuffle(pool);
+        String title = lessons.findById(lessonId).map(Lesson::getTitle).orElse("Bài tập từ vựng");
+        // Bài tập không có đề: id = mã bài học, không có thời gian và điểm đạt.
+        return new StudentVocabularyExercise(lessonId, title, "", 0, null, pool.stream().limit(EXERCISE_SIZE).map(question -> {
+            var data = readAnswer(question);
+            return new StudentVocabularyExercise.Question(
+                question.getId(), question.getQuestionType(), question.getContent(), data.options(),
+                List.copyOf(data.matches().keySet()), data.matches().values().stream().distinct().sorted().toList()
+            );
+        }).toList());
+    }
+
+    /**
+     * Học viên nộp bài tập: chỉ chấm các câu đã được phát (tối đa 5, đều là câu bài tập của bài này), theo đúng thứ
+     * tự đã phát. Nộp là hoàn thành (không xét điểm đạt), giống Bài tập Ngữ pháp.
+     */
+    public VocabularyTestResponse.Result submitExercise(
+        Long lessonId,
+        List<Long> questionIds,
+        Map<String, String> answers,
+        Authentication authentication
+    ) {
+        vocabulary.checkLesson(lessonId, authentication);
+        var pool = questions.findExerciseQuestions(lessonId);
+        if (pool.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, NO_EXERCISE);
+        if (
+            questionIds == null || questionIds.isEmpty() || questionIds.size() > EXERCISE_SIZE ||
+            questionIds.stream().distinct().count() != questionIds.size()
+        ) throw new IllegalArgumentException(FOREIGN_QUESTION);
+        Map<Long, VocabularyTestQuestion> byId = new HashMap<>();
+        pool.forEach(question -> byId.put(question.getId(), question));
+        if (!byId.keySet().containsAll(questionIds)) throw new IllegalStateException(CHANGED);
+        return grade(questionIds.stream().map(byId::get).toList(), answers);
+    }
+
+    /** Chấm đề test chương Từ vựng (VocabularyChapterTestService): đạt khi điểm không thấp hơn điểm đạt của đề. */
+    VocabularyTestResponse.Result grade(
+        VocabularyTest test,
+        List<VocabularyTestQuestion> items,
+        Map<String, String> answers
+    ) {
+        var result = grade(items, answers);
+        return new VocabularyTestResponse.Result(
+            result.score(),
+            result.correctCount(),
+            result.totalQuestions(),
+            result.score().compareTo(test.getPassingScore()) >= 0,
+            result.questions()
         );
-        // The repository orders newest first. Import into the newest exercise without
-        // deleting legacy exercise records or their attempt history.
-        VocabularyTest current = existing.isEmpty() ? null : existing.getFirst();
-        var request = new VocabularyExerciseRequest(
-            current == null ? "Exercise từ vựng" : current.getTitle(),
-            current == null ? "Chọn đáp án đúng cho mỗi câu hỏi." : current.getDescription(),
-            current == null ? 10 : current.getDurationMinutes(),
-            current == null ? BigDecimal.valueOf(70) : current.getPassingScore(),
-            current == null ? VocabularyTest.Status.DRAFT : current.getStatus(),
-            imported
+    }
+
+    /** Thông tin đề test chương Từ vựng (VocabularyChapterTestService). */
+    VocabularyTestResponse response(VocabularyTest test, boolean detail) {
+        List<VocabularyTestResponse.Question> items = detail
+            ? questions.findForTest(test.getId()).stream().map(this::view).toList()
+            : List.of();
+        return new VocabularyTestResponse(
+            test.getId(),
+            test.getLessonId(),
+            test.getChapterId(),
+            test.getTitle(),
+            test.getDescription(),
+            test.getDurationMinutes(),
+            test.getPassingScore(),
+            test.getStatus(),
+            links.countByTestId(test.getId()),
+            tests.countAttempts(test.getId()),
+            items
         );
-        return saveReviewed(lessonId, request, authentication);
+    }
+
+    VocabularyTestResponse.Result grade(List<VocabularyTestQuestion> items, Map<String, String> answers) {
+        if (items.isEmpty()) throw new IllegalStateException(NO_EXERCISE);
+        Set<String> questionIds = new HashSet<>();
+        items.forEach(question -> questionIds.add(question.getId().toString()));
+        Map<String, String> supplied = answers == null ? Map.of() : answers;
+        if (!questionIds.containsAll(supplied.keySet())) {
+            throw new IllegalArgumentException("Câu trả lời không thuộc bài tập.");
+        }
+        var results = new ArrayList<VocabularyTestResponse.QuestionResult>();
+        for (var question : items) {
+            var data = readAnswer(question);
+            boolean correct = matches(question.getQuestionType(), data, supplied.get(question.getId().toString()));
+            results.add(new VocabularyTestResponse.QuestionResult(
+                question.getId(), correct, data.correctAnswer(), data.matches(), question.getExplanation()
+            ));
+        }
+        int correctCount = (int) results.stream().filter(VocabularyTestResponse.QuestionResult::correct).count();
+        BigDecimal score = BigDecimal.valueOf(correctCount * 100L)
+            .divide(BigDecimal.valueOf(items.size()), 2, RoundingMode.HALF_UP);
+        return new VocabularyTestResponse.Result(score, correctCount, items.size(), true, results);
     }
 
     private List<VocabularyExerciseRequest.Question> readVocabularyQuestions(MultipartFile file) {
@@ -361,157 +330,6 @@ public class VocabularyExerciseService {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
 
-    @Transactional
-    public VocabularyTestResponse create(
-        Long lessonId,
-        VocabularyExerciseRequest request,
-        Authentication authentication
-    ) {
-        vocabulary.checkLesson(lessonId, authentication);
-        vocabulary.lockLesson(lessonId, authentication);
-        if (
-            !tests
-                .findByLessonIdAndTestTypeAndSkillOrderByIdDesc(
-                    lessonId,
-                    VocabularyTest.Type.EXERCISE,
-                    VocabularyTest.Skill.VOCABULARY
-                )
-                .isEmpty()
-        ) {
-            throw new IllegalStateException(
-                "Mỗi bài học chỉ có một exercise. Hãy cập nhật exercise hiện có."
-            );
-        }
-        validate(request);
-        var test = new VocabularyTest();
-        test.setLessonId(lessonId);
-        apply(test, request);
-        tests.saveAndFlush(test);
-        saveQuestions(test, request.questions());
-        return response(test, true);
-    }
-
-    @Transactional
-    public VocabularyTestResponse update(Long id, VocabularyExerciseRequest request) {
-        var test = requireTest(id, true);
-        if (tests.countAttempts(id) > 0) {
-            throw new IllegalStateException(
-                "Exercise đã có lượt làm nên không thể tạo lại câu hỏi, để giữ nguyên nội dung và kết quả cũ."
-            );
-        }
-        validate(request);
-        var previousQuestions = questions.findForTest(id);
-        links.removeForTest(id);
-        // Questions shared with another test must keep their original content and status.
-        for (var question : previousQuestions) {
-            if (!links.existsByQuestionId(question.getId()) && !Boolean.TRUE.equals(question.getExerciseQuestion())) {
-                question.setStatus(VocabularyTestQuestion.Status.ARCHIVED);
-                questions.save(question);
-            }
-        }
-        apply(test, request);
-        tests.save(test);
-        saveQuestions(test, request.questions());
-        return response(test, true);
-    }
-
-    @Transactional
-    public void archive(Long id) {
-        var test = requireTest(id, true);
-        if (tests.countActiveAttempts(id) > 0) throw new IllegalStateException(
-            "Có học sinh đang làm bài. Vui lòng chờ hết lượt làm trước khi lưu trữ."
-        );
-        test.setStatus(VocabularyTest.Status.ARCHIVED);
-        tests.save(test);
-    }
-
-    public VocabularyTestResponse.Result preview(Long id, Map<String, String> answers) {
-        var test = requireTest(id, false);
-        var items = questions.findForTest(id);
-        return grade(test, items, answers);
-    }
-
-    public StudentVocabularyExercise studentExercise(Long lessonId, Authentication authentication) {
-        vocabulary.checkLesson(lessonId, authentication);
-        var test = tests.findByLessonIdAndTestTypeAndSkillOrderByIdDesc(
-                lessonId, VocabularyTest.Type.EXERCISE, VocabularyTest.Skill.VOCABULARY
-            ).stream()
-            .filter(item -> item.getStatus() == VocabularyTest.Status.PUBLISHED)
-            .findFirst()
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Bài học chưa có exercise được xuất bản."));
-        var items = questions.findForTest(test.getId()).stream().map(question -> {
-            var data = readAnswer(question);
-            return new StudentVocabularyExercise.Question(
-                question.getId(), question.getQuestionType(), question.getContent(), data.options(),
-                List.copyOf(data.matches().keySet()), data.matches().values().stream().distinct().sorted().toList()
-            );
-        }).toList();
-        return new StudentVocabularyExercise(
-            test.getId(), test.getTitle(), test.getDescription(), test.getDurationMinutes(), test.getPassingScore(), items
-        );
-    }
-
-    public record GradedExercise(Long lessonId, VocabularyTestResponse.Result result) {}
-
-    public GradedExercise submitExercise(
-        Long id, List<Long> questionIds, Map<String, String> answers, Authentication authentication
-    ) {
-        var test = requireTest(id, false);
-        if (test.getStatus() != VocabularyTest.Status.PUBLISHED) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise chưa được xuất bản.");
-        }
-        vocabulary.checkLesson(test.getLessonId(), authentication);
-        var items = questions.findForTest(id);
-        if (!items.stream().map(VocabularyTestQuestion::getId).toList().equals(questionIds)) {
-            throw new IllegalStateException("Exercise đã thay đổi. Vui lòng mở lại bài để làm đề mới.");
-        }
-        return new GradedExercise(test.getLessonId(), grade(test, items, answers));
-    }
-
-    VocabularyTestResponse.Result grade(
-        VocabularyTest test,
-        List<VocabularyTestQuestion> items,
-        Map<String, String> answers
-    ) {
-        if (items.isEmpty()) throw new IllegalStateException("Exercise chưa có câu hỏi.");
-        Set<String> questionIds = new HashSet<>();
-        items.forEach(question -> questionIds.add(question.getId().toString()));
-        if (
-            answers == null || !questionIds.containsAll(answers.keySet())
-        ) throw new IllegalArgumentException("Câu trả lời không thuộc bài kiểm tra.");
-        var results = new ArrayList<VocabularyTestResponse.QuestionResult>();
-        for (var question : items) {
-            var data = readAnswer(question);
-            String supplied = answers.get(question.getId().toString());
-            boolean correct = matches(question.getQuestionType(), data, supplied);
-            results.add(
-                new VocabularyTestResponse.QuestionResult(
-                    question.getId(),
-                    correct,
-                    data.correctAnswer(),
-                    data.matches(),
-                    question.getExplanation()
-                )
-            );
-        }
-        int correctCount = (int) results
-            .stream()
-            .filter(VocabularyTestResponse.QuestionResult::correct)
-            .count();
-        BigDecimal score = BigDecimal.valueOf(correctCount * 100L).divide(
-            BigDecimal.valueOf(items.size()),
-            2,
-            RoundingMode.HALF_UP
-        );
-        return new VocabularyTestResponse.Result(
-            score,
-            correctCount,
-            items.size(),
-            score.compareTo(test.getPassingScore()) >= 0,
-            results
-        );
-    }
-
     boolean matches(VocabularyTestQuestion.Type type, AnswerData data, String supplied) {
         if (supplied == null || supplied.length() > 20000) return false;
         if (type != VocabularyTestQuestion.Type.MATCHING) return normalize(supplied).equals(
@@ -530,15 +348,6 @@ public class VocabularyExerciseService {
         } catch (JsonProcessingException | IllegalArgumentException ex) {
             return false;
         }
-    }
-
-    private void validate(VocabularyExerciseRequest request) {
-        if (
-            request.questions() == null || request.questions().isEmpty()
-        ) throw new IllegalArgumentException(
-            "Exercise phải có ít nhất một câu hỏi."
-        );
-        for (var question : request.questions()) validateAnswer(question);
     }
 
     AnswerData validateAnswer(VocabularyExerciseRequest.Question question) {
@@ -615,106 +424,39 @@ public class VocabularyExerciseService {
         }
     }
 
-    private void apply(VocabularyTest test, VocabularyExerciseRequest request) {
-        test.setTitle(request.title().trim());
-        test.setDescription(request.description() == null ? null : request.description().trim());
-        test.setDurationMinutes(request.durationMinutes());
-        test.setPassingScore(request.passingScore());
-        test.setStatus(request.status());
-    }
-
-    private void apply(VocabularyTest test, VocabularyExerciseQuestionBankRequest request) {
-        test.setTitle(request.title().trim());
-        test.setDescription(request.description() == null ? null : request.description().trim());
-        test.setDurationMinutes(request.durationMinutes());
-        test.setPassingScore(request.passingScore());
-        test.setStatus(request.status());
-    }
-
-    private void linkQuestion(VocabularyTest test, Long questionId) {
-        var link = new VocabularyTestQuestionLink();
-        link.setTestId(test.getId());
-        link.setQuestionId(questionId);
-        links.save(link);
-    }
-
-    private void saveQuestions(
-        VocabularyTest test,
-        List<VocabularyExerciseRequest.Question> inputs
-    ) {
-        for (int index = 0; index < inputs.size(); index++) {
-            var input = inputs.get(index);
-            var question = new VocabularyTestQuestion();
-            question.setLessonId(test.getLessonId());
-            question.setQuestionType(input.questionType());
-            question.setContent(input.content().trim());
-            question.setExplanation(input.explanation() == null ? "" : input.explanation().trim());
-            question.setDifficulty(input.difficulty());
-            question.setDisplayOrder(index + 1);
-            try {
-                question.setAnswerData(json.writeValueAsString(validateAnswer(input)));
-            } catch (JsonProcessingException ex) {
-                throw new IllegalStateException("Không thể lưu đáp án.");
-            }
-            questions.saveAndFlush(question);
-            var link = new VocabularyTestQuestionLink();
-            link.setTestId(test.getId());
-            link.setQuestionId(question.getId());
-            links.save(link);
+    private void apply(VocabularyTestQuestion question, VocabularyExerciseRequest.Question input) {
+        var data = validateAnswer(input);
+        question.setQuestionType(input.questionType());
+        question.setContent(input.content().trim());
+        question.setExplanation(input.explanation() == null ? "" : input.explanation().trim());
+        question.setDifficulty(input.difficulty());
+        try {
+            question.setAnswerData(json.writeValueAsString(data));
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException("Không thể lưu đáp án.");
         }
-        links.flush();
     }
 
-    private VocabularyTest requireTest(Long id, boolean lock) {
-        var test = (lock ? tests.findForUpdate(id) : tests.findById(id)).orElseThrow(() ->
-            new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy exercise.")
+    private VocabularyTestQuestion requireExerciseQuestion(Long id) {
+        var question = questions.findById(id).orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy câu bài tập.")
         );
         if (
-            test.getSkill() != VocabularyTest.Skill.VOCABULARY ||
-            test.getTestType() != VocabularyTest.Type.EXERCISE ||
-            test.getLessonId() == null
+            question.getSkill() != VocabularyTestQuestion.Skill.VOCABULARY ||
+            !Boolean.TRUE.equals(question.getExerciseQuestion()) ||
+            question.getStatus() != VocabularyTestQuestion.Status.ACTIVE ||
+            question.getLessonId() == null
         ) {
-            throw new ResponseStatusException(
-                HttpStatus.NOT_FOUND,
-                "Không tìm thấy exercise Vocab."
-            );
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy câu bài tập Từ vựng.");
         }
-        return test;
+        return question;
     }
 
-    VocabularyTestResponse response(VocabularyTest test, boolean detail) {
-        List<VocabularyTestResponse.Question> items = detail
-            ? questions
-                  .findForTest(test.getId())
-                  .stream()
-                  .map(question -> {
-                      var data = readAnswer(question);
-                      return new VocabularyTestResponse.Question(
-                          question.getId(),
-                          question.getQuestionType(),
-                          question.getContent(),
-                          question.getExplanation(),
-                          question.getDifficulty(),
-                          data.options(),
-                          data.correctAnswer(),
-                          data.matches(),
-                          data.sourceVocabularyId()
-                      );
-                  })
-                  .toList()
-            : List.of();
-        return new VocabularyTestResponse(
-            test.getId(),
-            test.getLessonId(),
-            test.getChapterId(),
-            test.getTitle(),
-            test.getDescription(),
-            test.getDurationMinutes(),
-            test.getPassingScore(),
-            test.getStatus(),
-            links.countByTestId(test.getId()),
-            tests.countAttempts(test.getId()),
-            items
+    VocabularyTestResponse.Question view(VocabularyTestQuestion question) {
+        var data = readAnswer(question);
+        return new VocabularyTestResponse.Question(
+            question.getId(), question.getQuestionType(), question.getContent(), question.getExplanation(),
+            question.getDifficulty(), data.options(), data.correctAnswer(), data.matches(), data.sourceVocabularyId()
         );
     }
 

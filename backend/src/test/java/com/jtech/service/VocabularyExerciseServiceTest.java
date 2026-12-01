@@ -1,80 +1,57 @@
 package com.jtech.service;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.jtech.dto.request.VocabularyExerciseGenerateRequest;
 import com.jtech.dto.request.VocabularyExerciseRequest;
-import com.jtech.entity.Course;
-import com.jtech.entity.Vocabulary;
-import com.jtech.entity.VocabularyTest;
+import com.jtech.entity.Lesson;
 import com.jtech.entity.VocabularyTestQuestion;
-import com.jtech.repository.*;
+import com.jtech.repository.LessonRepository;
+import com.jtech.repository.VocabularyTestQuestionRepository;
 import java.math.BigDecimal;
 import java.util.*;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.server.ResponseStatusException;
 
+/** Bài tập Từ vựng theo thiết kế mới: các câu is_exercise_question = TRUE của bài học, không có đề. */
 class VocabularyExerciseServiceTest {
 
-    private final VocabularyTestRepository tests = mock(VocabularyTestRepository.class);
     private final VocabularyTestQuestionRepository questions = mock(
         VocabularyTestQuestionRepository.class
     );
-    private final VocabularyTestQuestionLinkRepository links = mock(
-        VocabularyTestQuestionLinkRepository.class
-    );
+    private final LessonRepository lessons = mock(LessonRepository.class);
+    private final VocabularyService vocabulary = mock(VocabularyService.class);
     private final ObjectMapper json = new ObjectMapper();
-    private final VocabularyRepository words = mock(VocabularyRepository.class);
+    private final Authentication auth = mock(Authentication.class);
     private final VocabularyExerciseService service = new VocabularyExerciseService(
-        tests,
         questions,
-        links,
-        mock(VocabularyService.class),
+        lessons,
+        vocabulary,
         json,
-        words
+        mock(com.jtech.repository.VocabularyTestRepository.class),
+        mock(com.jtech.repository.VocabularyTestQuestionLinkRepository.class)
     );
 
-    private VocabularyTest test() {
-        var test = new VocabularyTest();
-        test.setId(1L);
-        test.setLessonId(2L);
-        test.setDurationMinutes(10);
-        test.setPassingScore(BigDecimal.valueOf(70));
-        when(tests.findById(1L)).thenReturn(Optional.of(test));
-        when(tests.findForUpdate(1L)).thenReturn(Optional.of(test));
-        return test;
+    private VocabularyTestQuestion fillIn(long id, String answer) throws Exception {
+        var question = new VocabularyTestQuestion();
+        question.setId(id);
+        question.setLessonId(2L);
+        question.setSkill(VocabularyTestQuestion.Skill.VOCABULARY);
+        question.setExerciseQuestion(true);
+        question.setQuestionType(VocabularyTestQuestion.Type.FILL_IN);
+        question.setAnswerData(json.writeValueAsString(
+            new VocabularyExerciseService.AnswerData(List.of(), answer, Map.of())
+        ));
+        return question;
     }
 
     @Test
-    void publishesOnlySelectedWordsIncludingDraftSourcesWithoutPublishingTheWords() {
-        var first = word(10L, "mèo", Course.Status.PUBLISHED);
-        var second = word(11L, "chó", Course.Status.DRAFT);
-        var draft = word(12L, "chim", Course.Status.DRAFT);
-        when(words.findByLessonIdOrderByDisplayOrderAscIdAsc(2L)).thenReturn(List.of(first, second, draft));
-        service.generate(2L, new VocabularyExerciseGenerateRequest(
-            "Exercise", "", 10, BigDecimal.valueOf(70), VocabularyTest.Status.PUBLISHED, List.of(10L, 11L)
-        ), null);
-        var saved = ArgumentCaptor.forClass(VocabularyTestQuestion.class);
-        verify(questions, times(2)).saveAndFlush(saved.capture());
-        assertEquals(List.of(10L, 11L), saved.getAllValues().stream()
-            .map(question -> service.readAnswer(question).sourceVocabularyId()).toList());
-        assertEquals(Course.Status.DRAFT, second.getStatus());
-        verify(words, never()).save(any());
-    }
-
-    @Test
-    void studentReceivesOnlyPublishedQuestionsAndGetsGradedAfterSubmitting() throws Exception {
-        var exercise = test();
-        when(tests.findByLessonIdAndTestTypeAndSkillOrderByIdDesc(
-            2L, VocabularyTest.Type.EXERCISE, VocabularyTest.Skill.VOCABULARY
-        )).thenReturn(List.of(exercise));
-        assertThrows(ResponseStatusException.class, () -> service.studentExercise(2L, null));
-        assertThrows(ResponseStatusException.class, () -> service.submitExercise(1L, List.of(8L), Map.of(), null));
-        exercise.setStatus(VocabularyTest.Status.PUBLISHED);
+    void studentReceivesQuestionsWithoutAnswersAndGetsGradedAfterSubmitting() throws Exception {
+        when(questions.findExerciseQuestions(2L)).thenReturn(List.of());
+        assertThrows(ResponseStatusException.class, () -> service.studentExercise(2L, auth));
         var question = new VocabularyTestQuestion();
         question.setId(8L);
         question.setQuestionType(VocabularyTestQuestion.Type.MCQ);
@@ -83,24 +60,19 @@ class VocabularyExerciseServiceTest {
         question.setAnswerData(json.writeValueAsString(
             new VocabularyExerciseService.AnswerData(List.of("mèo", "chó"), "mèo", Map.of())
         ));
-        when(questions.findForTest(1L)).thenReturn(List.of(question));
-        var payload = json.valueToTree(service.studentExercise(2L, null)).get("questions").get(0);
+        when(questions.findExerciseQuestions(2L)).thenReturn(List.of(question));
+        var lesson = new Lesson();
+        lesson.setTitle("Bài 1");
+        when(lessons.findById(2L)).thenReturn(Optional.of(lesson));
+        var payload = json.valueToTree(service.studentExercise(2L, auth)).get("questions").get(0);
         assertEquals(2, payload.get("options").size());
         assertFalse(payload.has("correctAnswer"));
         assertFalse(payload.has("explanation"));
         assertFalse(payload.has("matches"));
-        assertThrows(IllegalStateException.class, () -> service.submitExercise(1L, List.of(7L), Map.of(), null));
-        assertEquals(new BigDecimal("100.00"), service.submitExercise(1L, List.of(8L), Map.of("8", "mèo"), null).result().score());
-        assertFalse(service.submitExercise(1L, List.of(8L), Map.of("8", "chó"), null).result().questions().getFirst().correct());
-    }
-
-    private Vocabulary word(Long id, String meaning, Course.Status status) {
-        var word = new Vocabulary();
-        word.setId(id);
-        word.setWord("word " + id);
-        word.setMeaningVi(meaning);
-        word.setStatus(status);
-        return word;
+        assertThrows(IllegalStateException.class, () -> service.submitExercise(2L, List.of(7L), Map.of(), auth));
+        assertThrows(IllegalArgumentException.class, () -> service.submitExercise(2L, List.of(8L, 8L), Map.of(), auth));
+        assertEquals(new BigDecimal("100.00"), service.submitExercise(2L, List.of(8L), Map.of("8", "mèo"), auth).score());
+        assertFalse(service.submitExercise(2L, List.of(8L), Map.of("8", "chó"), auth).questions().getFirst().correct());
     }
 
     private VocabularyExerciseRequest.Question input(
@@ -193,63 +165,43 @@ class VocabularyExerciseServiceTest {
 
     @Test
     void calculatesScoreOnServerAndTreatsMissingAnswersAsWrong() throws Exception {
-        test();
-        var data = json.writeValueAsString(
-            new VocabularyExerciseService.AnswerData(List.of(), "正解", Map.of())
-        );
         List<VocabularyTestQuestion> items = new ArrayList<>();
-        for (long id = 1; id <= 5; id++) {
-            var question = new VocabularyTestQuestion();
-            question.setId(id);
-            question.setQuestionType(VocabularyTestQuestion.Type.FILL_IN);
-            question.setAnswerData(data);
-            items.add(question);
-        }
-        when(questions.findForTest(1L)).thenReturn(items);
+        for (long id = 1; id <= 5; id++) items.add(fillIn(id, "正解"));
+        when(questions.findExerciseQuestions(2L)).thenReturn(items);
         var result = service.preview(
-            1L,
-            Map.of("1", "正解", "2", "正解", "3", "正解", "4", "正解")
+            2L,
+            Map.of("1", "正解", "2", "正解", "3", "正解", "4", "正解"),
+            auth
         );
         assertEquals(new BigDecimal("80.00"), result.score());
         assertEquals(4, result.correctCount());
         assertTrue(result.passed());
         assertThrows(IllegalArgumentException.class, () ->
-            service.preview(1L, Map.of("999", "正解"))
+            service.preview(2L, Map.of("999", "正解"), auth)
         );
     }
 
     @Test
-    void refusesChangesAfterAttemptsAndKeepsHistory() {
-        test();
-        when(tests.countAttempts(1L)).thenReturn(1L);
-        assertThrows(IllegalStateException.class, () -> service.update(1L, null));
-        verifyNoInteractions(links);
+    void archiveOnlyChangesTheQuestionStatus() throws Exception {
+        var question = fillIn(5L, "正解");
+        question.setStatus(VocabularyTestQuestion.Status.ACTIVE);
+        when(questions.findById(5L)).thenReturn(Optional.of(question));
+        service.archive(5L, auth);
+        assertEquals(VocabularyTestQuestion.Status.ARCHIVED, question.getStatus());
+        verify(questions).save(question);
+        verify(questions, never()).delete(any());
+    }
+
+    @Test
+    void cannotChangeAQuestionThatIsNotAVocabularyExerciseQuestion() throws Exception {
+        var testQuestion = fillIn(6L, "正解");
+        testQuestion.setExerciseQuestion(false);
+        var kanji = fillIn(7L, "正解");
+        kanji.setSkill(VocabularyTestQuestion.Skill.KANJI);
+        when(questions.findById(6L)).thenReturn(Optional.of(testQuestion));
+        when(questions.findById(7L)).thenReturn(Optional.of(kanji));
+        assertThrows(ResponseStatusException.class, () -> service.archive(6L, auth));
+        assertThrows(ResponseStatusException.class, () -> service.archive(7L, auth));
         verify(questions, never()).save(any());
-    }
-
-    @Test
-    void archiveRejectsActiveAttemptsThenSoftDeletesWithoutRemovingQuestions() {
-        var test = test();
-        when(tests.countActiveAttempts(1L)).thenReturn(1L);
-        assertThrows(IllegalStateException.class, () -> service.archive(1L));
-        when(tests.countActiveAttempts(1L)).thenReturn(0L);
-        service.archive(1L);
-        assertEquals(VocabularyTest.Status.ARCHIVED, test.getStatus());
-        verify(tests).save(test);
-        verifyNoInteractions(links, questions);
-    }
-
-    @Test
-    void cannotAccessAnotherSkillOrComprehensiveTestThroughVocabRoutes() {
-        var test = test();
-        test.setSkill(VocabularyTest.Skill.KANJI);
-        assertThrows(org.springframework.web.server.ResponseStatusException.class, () ->
-            service.get(1L)
-        );
-        test.setSkill(VocabularyTest.Skill.VOCABULARY);
-        test.setTestType(VocabularyTest.Type.LESSON_TEST);
-        assertThrows(org.springframework.web.server.ResponseStatusException.class, () ->
-            service.get(1L)
-        );
     }
 }

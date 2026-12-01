@@ -6,5 +6,5 @@ public record CourseSummary(
     String name,
     String description,
     String thumbnailUrl,
-    long chapterCount
+    long chapterCount, com.jtech.entity.Course.JlptLevel jlptLevel
 ) {}

@@ -65,7 +65,10 @@ export function ModeratorGrammarListPage({
     try {
       setLoading(true);
       setError(null);
-      const data = await getGrammarsByLesson(lesson.id, readOnly ? "PUBLISHED" : statusFilter);
+      const data = await getGrammarsByLesson(
+        lesson.id,
+        readOnly ? "PUBLISHED" : statusFilter,
+      );
       setGrammars(data);
     } catch (err: unknown) {
       console.error("Lỗi khi tải danh sách ngữ pháp:", err);
@@ -126,10 +129,14 @@ export function ModeratorGrammarListPage({
       setSubmitting(true);
       if (editingItem) {
         await updateGrammar(editingItem.id, formData);
-        showNotification(`Đã cập nhật mẫu ngữ pháp "${formData.structureName}" thành công!`);
+        showNotification(
+          `Đã cập nhật mẫu ngữ pháp "${formData.structureName}" thành công!`,
+        );
       } else {
         await createGrammar(lesson.id, formData);
-        showNotification(`Đã thêm mẫu ngữ pháp "${formData.structureName}" thành công!`);
+        showNotification(
+          `Đã thêm mẫu ngữ pháp "${formData.structureName}" thành công!`,
+        );
       }
       setIsModalOpen(false);
       setEditingItem(null);
@@ -148,7 +155,9 @@ export function ModeratorGrammarListPage({
     try {
       setSubmitting(true);
       await deleteGrammar(deletingItem.id);
-      showNotification(`Đã xóa mẫu ngữ pháp "${deletingItem.structureName}" thành công!`);
+      showNotification(
+        `Đã xóa mẫu ngữ pháp "${deletingItem.structureName}" thành công!`,
+      );
       setDeletingItem(null);
       await fetchGrammars();
     } catch (err: unknown) {
@@ -200,24 +209,18 @@ export function ModeratorGrammarListPage({
 
       {/* Top Breadcrumb Row */}
       <div className="mod-chapter-back-row">
-        <button
-          type="button"
-          className="mod-btn-back"
-          onClick={onBack}
-        >
+        <button type="button" className="mod-btn-back" onClick={onBack}>
           <span>←</span> Quay lại danh sách bài học
         </button>
         <span className="mod-chapter-breadcrumb-pill">
-          {courseName} / Chương {chapterNo} / Ngữ pháp / Bài {lesson.lessonNo}: {lesson.title}
+          {courseName} / Chương {chapterNo} / Ngữ pháp / Bài {lesson.lessonNo}:{" "}
+          {lesson.title}
         </span>
       </div>
 
       {/* Page Header */}
       <div className="admin-page-header">
-        <div
-          className="mod-header-action-row"
-          style={{ width: "100%" }}
-        >
+        <div className="mod-header-action-row" style={{ width: "100%" }}>
           <div className="admin-header-titles">
             <h2
               className="admin-main-title"
@@ -332,9 +335,15 @@ export function ModeratorGrammarListPage({
                   <th style={{ width: "180px" }}>Cấu trúc ngữ pháp</th>
                   <th style={{ width: "200px" }}>Ý nghĩa tiếng Việt</th>
                   <th>Giải thích &amp; Ví dụ</th>
-                  <th style={{ width: "100px", textAlign: "center" }}>Thứ tự</th>
+                  <th style={{ width: "100px", textAlign: "center" }}>
+                    Thứ tự
+                  </th>
                   <th style={{ width: "140px" }}>Trạng thái</th>
-                  {!readOnly && <th style={{ width: "120px", textAlign: "right" }}>Thao tác</th>}
+                  {!readOnly && (
+                    <th style={{ width: "120px", textAlign: "right" }}>
+                      Thao tác
+                    </th>
+                  )}
                   {readOnly && <th>Học tập</th>}
                 </tr>
               </thead>
@@ -361,7 +370,13 @@ export function ModeratorGrammarListPage({
                       </span>
                     </td>
                     <td>
-                      <span style={{ fontWeight: 600, color: "#0f172a", fontSize: "0.9rem" }}>
+                      <span
+                        style={{
+                          fontWeight: 600,
+                          color: "#0f172a",
+                          fontSize: "0.9rem",
+                        }}
+                      >
                         {item.meaningVi}
                       </span>
                     </td>
@@ -394,10 +409,18 @@ export function ModeratorGrammarListPage({
                               marginTop: "4px",
                             }}
                           >
-                            <div style={{ fontSize: "0.85rem", fontWeight: 700, color: "#1e293b" }}>
+                            <div
+                              style={{
+                                fontSize: "0.85rem",
+                                fontWeight: 700,
+                                color: "#1e293b",
+                              }}
+                            >
                               {item.exampleJp}
                             </div>
-                            <div style={{ fontSize: "0.78rem", color: "#64748b" }}>
+                            <div
+                              style={{ fontSize: "0.78rem", color: "#64748b" }}
+                            >
                               {item.exampleVi}
                             </div>
                           </div>
@@ -437,7 +460,15 @@ export function ModeratorGrammarListPage({
                         </span>
                       )}
                     </td>
-                    {readOnly && <td><LearningCompletionButton key={item.id} contentType="GRAMMAR" contentId={item.id} /></td>}
+                    {readOnly && (
+                      <td>
+                        <LearningCompletionButton
+                          key={item.id}
+                          contentType="GRAMMAR"
+                          contentId={item.id}
+                        />
+                      </td>
+                    )}
                     {!readOnly && (
                       <td>
                         <div
@@ -484,7 +515,9 @@ export function ModeratorGrammarListPage({
           >
             <div className="modal-header">
               <h3 className="modal-title">
-                {editingItem ? "✏️ Chỉnh sửa mẫu ngữ pháp" : "➕ Thêm mẫu ngữ pháp mới"}
+                {editingItem
+                  ? "✏️ Chỉnh sửa mẫu ngữ pháp"
+                  : "➕ Thêm mẫu ngữ pháp mới"}
               </h3>
               <button
                 type="button"
@@ -494,34 +527,40 @@ export function ModeratorGrammarListPage({
                 ✕
               </button>
             </div>
-            <form
-              onSubmit={handleSubmitForm}
-              className="modal-form-body"
-            >
+            <form onSubmit={handleSubmitForm} className="modal-form-body">
               <div className="modal-grid-2">
                 <div className="modal-field-group">
                   <label className="modal-label">
-                    Cấu trúc ngữ pháp <span style={{ color: "#ef4444" }}>*</span>
+                    Cấu trúc ngữ pháp{" "}
+                    <span style={{ color: "#ef4444" }}>*</span>
                   </label>
                   <input
                     type="text"
                     className="modal-input"
                     placeholder="Ví dụ: ～から～まで"
                     value={formData.structureName}
-                    onChange={(e) => setFormData({ ...formData, structureName: e.target.value })}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        structureName: e.target.value,
+                      })
+                    }
                     required
                   />
                 </div>
                 <div className="modal-field-group">
                   <label className="modal-label">
-                    Ý nghĩa tiếng Việt <span style={{ color: "#ef4444" }}>*</span>
+                    Ý nghĩa tiếng Việt{" "}
+                    <span style={{ color: "#ef4444" }}>*</span>
                   </label>
                   <input
                     type="text"
                     className="modal-input"
                     placeholder="Ví dụ: Từ... đến..."
                     value={formData.meaningVi}
-                    onChange={(e) => setFormData({ ...formData, meaningVi: e.target.value })}
+                    onChange={(e) =>
+                      setFormData({ ...formData, meaningVi: e.target.value })
+                    }
                     required
                   />
                 </div>
@@ -529,14 +568,20 @@ export function ModeratorGrammarListPage({
 
               <div className="modal-field-group">
                 <label className="modal-label">
-                  Giải thích cách dùng <span style={{ color: "#ef4444" }}>*</span>
+                  Giải thích cách dùng{" "}
+                  <span style={{ color: "#ef4444" }}>*</span>
                 </label>
                 <textarea
                   className="modal-textarea"
                   placeholder="Giải thích chi tiết cách kết hợp và ngữ cảnh sử dụng..."
                   rows={3}
                   value={formData.usageExplanation}
-                  onChange={(e) => setFormData({ ...formData, usageExplanation: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      usageExplanation: e.target.value,
+                    })
+                  }
                   required
                 />
               </div>
@@ -551,7 +596,9 @@ export function ModeratorGrammarListPage({
                     className="modal-input"
                     placeholder="Ví dụ: 9時から5時まで働きます。"
                     value={formData.exampleJp}
-                    onChange={(e) => setFormData({ ...formData, exampleJp: e.target.value })}
+                    onChange={(e) =>
+                      setFormData({ ...formData, exampleJp: e.target.value })
+                    }
                     required
                   />
                 </div>
@@ -564,7 +611,9 @@ export function ModeratorGrammarListPage({
                     className="modal-input"
                     placeholder="Ví dụ: Tôi làm việc từ 9 giờ đến 5 giờ."
                     value={formData.exampleVi}
-                    onChange={(e) => setFormData({ ...formData, exampleVi: e.target.value })}
+                    onChange={(e) =>
+                      setFormData({ ...formData, exampleVi: e.target.value })
+                    }
                     required
                   />
                 </div>
@@ -579,7 +628,11 @@ export function ModeratorGrammarListPage({
                     onChange={(e) =>
                       setFormData({
                         ...formData,
-                        status: e.target.value as "DRAFT" | "PUBLISHED" | "HIDDEN" | "ARCHIVED",
+                        status: e.target.value as
+                          | "DRAFT"
+                          | "PUBLISHED"
+                          | "HIDDEN"
+                          | "ARCHIVED",
                       })
                     }
                   >
@@ -605,7 +658,11 @@ export function ModeratorGrammarListPage({
                   style={{ backgroundColor: "#2563eb" }}
                   disabled={submitting}
                 >
-                  {submitting ? "Đang lưu..." : editingItem ? "Lưu thay đổi" : "Tạo mẫu ngữ pháp"}
+                  {submitting
+                    ? "Đang lưu..."
+                    : editingItem
+                      ? "Lưu thay đổi"
+                      : "Tạo mẫu ngữ pháp"}
                 </button>
               </div>
             </form>
@@ -636,8 +693,9 @@ export function ModeratorGrammarListPage({
             </div>
             <div className="modal-form-body">
               <p className="modal-description">
-                Bạn có chắc chắn muốn xóa mẫu ngữ pháp <strong>{deletingItem.structureName}</strong>{" "}
-                khỏi bài học này không? Hành động này sẽ xóa dữ liệu vĩnh viễn.
+                Bạn có chắc chắn muốn xóa mẫu ngữ pháp{" "}
+                <strong>{deletingItem.structureName}</strong> khỏi bài học này
+                không? Hành động này sẽ xóa dữ liệu vĩnh viễn.
               </p>
               <div className="modal-actions-row">
                 <button

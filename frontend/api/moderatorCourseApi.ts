@@ -1,5 +1,5 @@
 ﻿import { apiClient } from "../services/api";
-import type { CourseSummary, CourseDetail } from "./courseApi";
+import type { CourseSummary, CourseDetail, JlptLevel } from "./courseApi";
 export type CourseStatus = "DRAFT" | "PUBLISHED" | "HIDDEN" | "ARCHIVED";
 export interface ModeratorCourse extends CourseSummary { status: CourseStatus; lessonCount: number; }
 export interface CoursePage { content: ModeratorCourse[]; totalElements: number; totalPages: number; }
@@ -12,7 +12,7 @@ export async function courseDetail(id: number, signal: AbortSignal) {
   return data;
 }
 
-export interface CourseInput { code: string; name: string; description: string; thumbnailUrl: string; displayOrder: number; status: CourseStatus; }
+export interface CourseInput { jlptLevel: JlptLevel | null; code: string; name: string; description: string; thumbnailUrl: string; displayOrder: number; status: CourseStatus; }
 export async function getCourseForEdit(id: number): Promise<CourseInput> {
   return (await apiClient.get(`/moderator/courses/${id}/edit`)).data;
 }

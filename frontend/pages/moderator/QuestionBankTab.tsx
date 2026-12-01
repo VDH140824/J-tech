@@ -444,6 +444,8 @@ export function QuestionBankTab() {
             }}
           >
             <option value="">Tất cả bài test</option>
+            {/* 0 = câu chưa nằm trong bài kiểm tra nào */}
+            <option value="0">Chưa dùng trong bài kiểm tra nào</option>
             {tests.map((t) => (
               <option key={t.id} value={t.id}>
                 {TEST_KIND_LABEL[t.testType]}: {t.title}

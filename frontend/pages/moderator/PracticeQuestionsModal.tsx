@@ -184,7 +184,7 @@ export function PracticeQuestionsModal({ form, onClose, onSaved }: Props) {
                 {DIFFICULTIES.map((d) => (
                   <th key={d.value} style={{ textAlign: "center" }}>{d.label.toUpperCase()}</th>
                 ))}
-                <th style={{ textAlign: "center" }}>CỘNG</th>
+                <th style={{ textAlign: "center" }}>TỔNG</th>
               </tr>
             </thead>
             <tbody>

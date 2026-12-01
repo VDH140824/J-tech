@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import type { JlptLevel } from "../../api/courseApi";
 import { isAxiosError } from "axios";
 import { getCourseForEdit, saveCourse, type CourseInput, type CourseStatus } from "../../api/moderatorCourseApi";
 export function courseError(error: unknown) {
@@ -7,7 +8,7 @@ export function courseError(error: unknown) {
 }
 export function CourseFormModal({ id, onClose, onSaved }: { id: number | null; onClose: () => void; onSaved: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [form, setForm] = useState<CourseInput>({ code: "", name: "", description: "", thumbnailUrl: "", displayOrder: 0, status: "DRAFT" });
+  const [form, setForm] = useState<CourseInput>({ jlptLevel: null, code: "", name: "", description: "", thumbnailUrl: "", displayOrder: 0, status: "DRAFT" });
   const [loading, setLoading] = useState(id !== null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -17,7 +18,7 @@ export function CourseFormModal({ id, onClose, onSaved }: { id: number | null; o
     if (id === null) return;
     let active = true;
     setLoading(true); setError("");
-    getCourseForEdit(id).then(data => { if (active) setForm({ ...data, description: data.description || "", thumbnailUrl: data.thumbnailUrl || "" }); })
+    getCourseForEdit(id).then(data => { if (active) setForm({ ...data, jlptLevel: data.jlptLevel ?? null, description: data.description || "", thumbnailUrl: data.thumbnailUrl || "" }); })
       .catch(e => { if (active) setError(courseError(e)); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [id, retry]);
@@ -34,6 +35,8 @@ export function CourseFormModal({ id, onClose, onSaved }: { id: number | null; o
       {loading ? <p role="status">Đang tải khóa học…</p> : <fieldset disabled={saving || (id !== null && !form.code)}>
         <label>Mã khóa học<input autoFocus required maxLength={20} value={form.code} onChange={e => setForm({ ...form, code: e.target.value })} /></label>
         <label>Tên khóa học<input required maxLength={150} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
+        <label>Cấp JLPT<select value={form.jlptLevel ?? ""} onChange={e => setForm({ ...form, jlptLevel: (e.target.value || null) as JlptLevel | null })}><option value="">Chưa gán cấp tham chiếu</option>{["N5", "N4", "N3", "N2", "N1"].map(level => <option key={level} value={level}>{level}</option>)}</select></label>
+        <small>Cấp mục tiêu của khóa học; hoàn thành khóa không đồng nghĩa đạt JLPT.</small>
         <label>Mô tả<textarea rows={4} maxLength={10000} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></label>
         <label>Đường dẫn ảnh<input type="url" pattern="https?://.*" maxLength={500} value={form.thumbnailUrl} onChange={e => setForm({ ...form, thumbnailUrl: e.target.value })} /></label>
         <label>Thứ tự hiển thị<input type="number" min={0} max={2147483647} required value={form.displayOrder} onChange={e => setForm({ ...form, displayOrder: Number(e.target.value) })} /></label>

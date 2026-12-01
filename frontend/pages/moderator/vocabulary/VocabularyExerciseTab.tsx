@@ -1,160 +1,67 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
-  saveExercise,
-  addQuestionBankItemsToExercise,
-  importExerciseQuestions,
-  getExercise,
-  getExercises,
+  archiveExerciseQuestion,
+  createExerciseQuestion,
   exerciseError,
-  type ExerciseInput,
+  getExerciseQuestions,
+  gradeExercisePreview,
+  importExerciseQuestions,
+  updateExerciseQuestion,
+  type ExerciseQuestion,
   type ExerciseQuestionInput,
-  type VocabularyExercise,
+  type ExerciseResult,
+  type ExerciseSheet,
 } from "../../../api/vocabularyExerciseApi";
-import { getQuestionBank, type QuestionBankSummary } from "../../../api/questionBankApi";
 import "./VocabularyExercises.css";
 
-type Settings = Omit<ExerciseInput, "questions">;
-const statusNames = { DRAFT: "Bản nháp", PUBLISHED: "Đã xuất bản", ARCHIVED: "Đã lưu trữ" };
 const templateUrl = "/Form_question.xlsx";
+const typeName = (type: ExerciseQuestionInput["questionType"]) =>
+  type === "MCQ" ? "Trắc nghiệm" : type === "FILL_IN" ? "Điền đáp án" : "Nối nghĩa";
+const difficultyName = (value: ExerciseQuestionInput["difficulty"]) =>
+  value === "EASY" ? "Dễ" : value === "MEDIUM" ? "Trung bình" : "Khó";
 
+/**
+ * Bài tập Từ vựng của bài học (giống Bài tập Ngữ pháp): danh sách câu bài tập, không có đề,
+ * thời gian hay điểm đạt. Học viên thấy ngay các câu đang dùng khi bài học đã xuất bản.
+ * Câu kiểm tra cho Mini test / Test chương tạo ở Ngân hàng câu hỏi.
+ */
 export function VocabularyExerciseTab({ lessonId, onBack }: {
   lessonId: number;
   onBack: () => void;
 }) {
-  const [test, setTest] = useState<VocabularyExercise | null>(null);
-  const [questions, setQuestions] = useState<ExerciseQuestionInput[]>([]);
+  const [questions, setQuestions] = useState<ExerciseQuestion[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [editingIndex, setEditingIndex] = useState<number | null>(null);
-  const [questionDraft, setQuestionDraft] = useState<ExerciseQuestionInput | null>(null);
-  const [showQuestionBank, setShowQuestionBank] = useState(false);
-  const [bankQuestions, setBankQuestions] = useState<QuestionBankSummary[]>([]);
-  const [selectedBankIds, setSelectedBankIds] = useState<number[]>([]);
-  const [bankLoading, setBankLoading] = useState(false);
+  const [editing, setEditing] = useState<ExerciseQuestion | "new" | null>(null);
+  const [draft, setDraft] = useState<ExerciseQuestionInput | null>(null);
+  const [previewing, setPreviewing] = useState(false);
   const importInputRef = useRef<HTMLInputElement>(null);
-  const [settings, setSettings] = useState<Settings>({
-    title: "Exercise từ vựng",
-    description: "Chọn đáp án đúng cho mỗi câu hỏi.",
-    durationMinutes: 10,
-    passingScore: 70,
-    status: "DRAFT",
-  });
+
   useEffect(() => {
-    let active = true;
     const controller = new AbortController();
-    setBankQuestions([]);
-    setSelectedBankIds([]);
-    setShowQuestionBank(false);
     setLoading(true);
     setError("");
-    getExercises(lessonId, controller.signal)
-      .then(async (tests) => {
-        if (!active) return;
-        // The API sorts newest first. Keep legacy exercises and manage the newest one.
-        const existing = tests[0] ? await getExercise(tests[0].id) : null;
-        if (!active) return;
-        setTest(existing);
-        setQuestions(existing?.questions ?? []);
-        if (existing)
-          setSettings({
-            title: existing.title,
-            description: existing.description || "",
-            durationMinutes: existing.durationMinutes,
-            passingScore: existing.passingScore,
-            status: existing.status,
-          });
-      })
+    getExerciseQuestions(lessonId, controller.signal)
+      .then(setQuestions)
       .catch((failure) => {
-        if (active) setError(exerciseError(failure));
+        if (!controller.signal.aborted) setError(exerciseError(failure));
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
-    return () => {
-      active = false;
-      controller.abort();
-    };
+    return () => controller.abort();
   }, [lessonId, reload]);
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      const saved = await saveExercise(lessonId, { ...settings, questions });
-      setTest(saved);
-      setNotice(
-        saved.status === "PUBLISHED"
-          ? `Đã xuất bản exercise với ${saved.questionCount} câu.`
-          : `Đã lưu exercise với ${saved.questionCount} câu ở trạng thái ${statusNames[saved.status].toLowerCase()}.`,
-      );
-    } catch (failure) {
-      setError(exerciseError(failure));
-    } finally {
-      setBusy(false);
-    }
-  };
-  if (loading)
-    return (
-      <div
-        className="admin-loading-state"
-        role="status"
-      >
-        <div className="admin-loading-spinner" />
-        <p>Đang tải câu hỏi exercise của bài...</p>
-      </div>
-    );
-  const hasHistory = !!test && test.attemptCount > 0;
-  const canSave = questions.length > 0 && questions.every((question) => {
-    if (!question.content.trim()) return false;
-    if (question.questionType === "MCQ") return question.options.length >= 2
-      && question.options.every((option) => option.trim().length > 0)
-      && question.options.includes(question.correctAnswer);
-    if (question.questionType === "FILL_IN") return !!question.correctAnswer.trim();
-    const pairs = Object.entries(question.matches);
-    return pairs.length >= 2 && pairs.every(([left, right]) => !!left.trim() && !!right.trim());
-  });
-  const openQuestionEditor = (index?: number) => {
-    if (busy) return;
-    const source = index === undefined ? null : questions[index];
-    setEditingIndex(index ?? -1);
-    setQuestionDraft(source ? { ...source, options: [...source.options], matches: { ...source.matches } } : {
-      sourceVocabularyId: null,
-      questionType: "MCQ",
-      content: "",
-      explanation: "",
-      difficulty: "EASY",
-      options: ["", "", "", ""],
-      correctAnswer: "",
-      matches: {},
-    });
-  };
-  const closeQuestionEditor = () => {
-    if (busy) return;
-    setEditingIndex(null);
-    setQuestionDraft(null);
-  };
-  const persistQuestions = async (nextQuestions: ExerciseQuestionInput[], successText: string) => {
+
+  const run = async (action: () => Promise<void>) => {
     if (busy) return false;
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      const saved = await saveExercise(lessonId, { ...settings, questions: nextQuestions });
-      setTest(saved);
-      setQuestions(saved.questions);
-      setSettings({
-        title: saved.title,
-        description: saved.description || "",
-        durationMinutes: saved.durationMinutes,
-        passingScore: saved.passingScore,
-        status: saved.status,
-      });
-      setNotice(`${successText} Exercise hiện có ${saved.questionCount} câu.`);
+      await action();
       return true;
     } catch (failure) {
       setError(exerciseError(failure));
@@ -163,93 +70,70 @@ export function VocabularyExerciseTab({ lessonId, onBack }: {
       setBusy(false);
     }
   };
-  const saveQuestionDraft = async (event: FormEvent) => {
+
+  const openEditor = (question?: ExerciseQuestion) => {
+    if (busy) return;
+    setEditing(question ?? "new");
+    setDraft(question
+      ? { ...question, options: [...question.options], matches: { ...question.matches } }
+      : {
+          sourceVocabularyId: null,
+          questionType: "MCQ",
+          content: "",
+          explanation: "",
+          difficulty: "EASY",
+          options: ["", "", "", ""],
+          correctAnswer: "",
+          matches: {},
+        });
+  };
+  const closeEditor = () => {
+    if (busy) return;
+    setEditing(null);
+    setDraft(null);
+  };
+  const saveDraft = async (event: FormEvent) => {
     event.preventDefault();
-    if (!questionDraft || editingIndex === null || busy) return;
-    if (!questionDraft.content.trim() || questionDraft.options.length < 2
-      || questionDraft.options.some((option) => !option.trim())
-      || !questionDraft.options.includes(questionDraft.correctAnswer)) {
+    if (!draft || !editing) return;
+    if (!draft.content.trim() || draft.options.length < 2 || draft.options.some((option) => !option.trim())
+      || !draft.options.includes(draft.correctAnswer)) {
       setError("Nhập nội dung câu hỏi, đủ các đáp án và chọn đáp án đúng.");
       return;
     }
-    const next = editingIndex < 0
-      ? [...questions, questionDraft]
-      : questions.map((question, index) => index === editingIndex ? questionDraft : question);
-    const saved = await persistQuestions(next, editingIndex < 0 ? "Đã thêm câu hỏi." : "Đã cập nhật câu hỏi.");
+    const saved = await run(async () => {
+      if (editing === "new") {
+        const created = await createExerciseQuestion(lessonId, draft);
+        setQuestions((current) => [...current, created]);
+        setNotice("Đã thêm câu hỏi vào bài tập.");
+      } else {
+        const updated = await updateExerciseQuestion(editing.id, draft);
+        setQuestions((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+        setNotice("Đã cập nhật câu hỏi.");
+      }
+    });
     if (saved) {
-      setEditingIndex(null);
-      setQuestionDraft(null);
+      setEditing(null);
+      setDraft(null);
     }
   };
-  const importQuestionsFromExcel = async (file?: File) => {
-    if (!file || busy) return;
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      const saved = await importExerciseQuestions(lessonId, file);
-      setTest(saved);
-      setQuestions(saved.questions);
-      setSettings({
-        title: saved.title,
-        description: saved.description || "",
-        durationMinutes: saved.durationMinutes,
-        passingScore: saved.passingScore,
-        status: saved.status,
-      });
-      setNotice(`Đã nhập ${saved.questionCount} câu hỏi từ Excel.`);
-    } catch (failure) {
-      setError(exerciseError(failure));
-    } finally {
-      setBusy(false);
+  const remove = (question: ExerciseQuestion) => {
+    if (!window.confirm("Xóa câu hỏi này khỏi bài tập?")) return;
+    void run(async () => {
+      await archiveExerciseQuestion(question.id);
+      setQuestions((current) => current.filter((item) => item.id !== question.id));
+      setNotice("Đã xóa câu hỏi khỏi bài tập.");
+    });
+  };
+  const importFromExcel = (file?: File) => {
+    if (!file) return;
+    void run(async () => {
+      const before = questions.length;
+      const all = await importExerciseQuestions(lessonId, file);
+      setQuestions(all);
+      setNotice(`Đã nhập ${all.length - before} câu hỏi từ Excel.`);
+    }).finally(() => {
       if (importInputRef.current) importInputRef.current.value = "";
-    }
-  };
-  const openQuestionBank = async () => {
-    setShowQuestionBank(true);
-    if (bankQuestions.length || bankLoading) return;
-    setBankLoading(true);
-    setError("");
-    try {
-      const firstPage = await getQuestionBank({ skill: "VOCABULARY", status: "ACTIVE", lessonId, page: 0, size: 100 });
-      const pages = await Promise.all(Array.from({ length: Math.max(0, firstPage.totalPages - 1) }, (_, index) =>
-        getQuestionBank({ skill: "VOCABULARY", status: "ACTIVE", lessonId, page: index + 1, size: 100 }),
-      ));
-      const eligible = [firstPage, ...pages].flatMap((page) => page.content).filter((question) => question.exerciseQuestion);
-      setBankQuestions(eligible);
-      setSelectedBankIds(eligible.slice(0, 7).map((question) => question.id));
-    } catch (failure) {
-      setError(exerciseError(failure));
-    } finally {
-      setBankLoading(false);
-    }
-  };
-  const addSelectedBankQuestions = async () => {
-    if (!selectedBankIds.length || busy) return;
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      const saved = await addQuestionBankItemsToExercise(lessonId, {
-        ...settings,
-        questionIds: selectedBankIds,
-      });
-      setTest(saved);
-      setQuestions(saved.questions);
-      setSettings({
-        title: saved.title,
-        description: saved.description || "",
-        durationMinutes: saved.durationMinutes,
-        passingScore: saved.passingScore,
-        status: saved.status,
-      });
-      setNotice(`Đã cập nhật exercise với ${saved.questionCount} câu.`);
-      setShowQuestionBank(false);
-    } catch (failure) {
-      setError(exerciseError(failure));
-    } finally {
-      setBusy(false);
-    }
+    });
   };
   const answerSummary = (question: ExerciseQuestionInput) => question.questionType === "MCQ"
     ? question.options.map((option, index) =>
@@ -258,6 +142,23 @@ export function VocabularyExerciseTab({ lessonId, onBack }: {
     : question.questionType === "MATCHING"
       ? Object.entries(question.matches).map(([left, right]) => `${left} → ${right}`).join("\n") || "—"
       : question.correctAnswer || "—";
+
+  if (loading)
+    return (
+      <div className="admin-loading-state" role="status">
+        <div className="admin-loading-spinner" />
+        <p>Đang tải câu hỏi bài tập của bài...</p>
+      </div>
+    );
+  if (previewing)
+    return (
+      <VocabularyExerciseSheet
+        sheet={{ lessonId, title: "Làm thử", questions }}
+        onBack={() => setPreviewing(false)}
+        grade={(answers) => gradeExercisePreview(lessonId, answers)}
+      />
+    );
+
   return (
     <div className="mod-assessment-tab">
       <div className="mod-chapter-back-row">
@@ -265,112 +166,42 @@ export function VocabularyExerciseTab({ lessonId, onBack }: {
       </div>
       <div className="mod-assessment-heading mod-vocab-question-header">
         <div>
-          <h3>Danh sách câu hỏi từ vựng</h3>
-          <p>Câu hỏi thuộc exercise của bài học này.</p>
+          <h3>Bài tập từ vựng</h3>
+          <p>
+            Các câu dưới đây là bài tập của bài học. Học viên làm không giới hạn thời gian, nộp bài là xem đáp án
+            và giải thích. Câu cho Mini test và Test chương tạo ở Ngân hàng câu hỏi.
+          </p>
         </div>
       </div>
       <div className="modal-actions-row mod-vocab-question-toolbar">
-        <button type="button" className="mod-btn-add mod-question-btn--secondary" disabled={busy || bankLoading}
-          onClick={() => void openQuestionBank()}>
-          {bankLoading ? "Đang tải Question Bank…" : "Thêm từ Question Bank"}
-        </button>
         <a className="mod-btn-add mod-question-btn--secondary" href={templateUrl} download="Form_question.xlsx">
           Tải form Excel
         </a>
         <input ref={importInputRef} type="file" accept=".xlsx" hidden
-          onChange={(event) => void importQuestionsFromExcel(event.target.files?.[0])} />
+          onChange={(event) => importFromExcel(event.target.files?.[0])} />
         <button type="button" className="mod-btn-add mod-question-btn--secondary" disabled={busy}
           onClick={() => importInputRef.current?.click()}>
           Nhập từ Excel
         </button>
-        <button type="button" className="mod-btn-add mod-question-btn--primary" disabled={busy} onClick={() => openQuestionEditor()}>
+        <button type="button" className="mod-btn-add mod-question-btn--secondary" disabled={busy || !questions.length}
+          onClick={() => setPreviewing(true)}>
+          Làm thử
+        </button>
+        <button type="button" className="mod-btn-add mod-question-btn--primary" disabled={busy} onClick={() => openEditor()}>
           Thêm câu hỏi
         </button>
       </div>
-      {showQuestionBank && (
-        <section className="admin-table-card mod-vocab-question-list" aria-label="Chọn câu hỏi từ Question Bank">
-          <div className="mod-assessment-heading">
-            <div>
-              <h3>Chọn câu hỏi từ Question Bank</h3>
-              <p>Hiển thị câu Từ vựng đang dùng, được đánh dấu Exercise và thuộc bài học này. Mỗi lần tạo nên chọn khoảng 5–7 câu; có thể thêm nhiều câu hơn.</p>
-            </div>
-          </div>
-          {bankLoading ? <p className="mod-assessment-list-note">Đang tải câu hỏi…</p> : bankQuestions.length ? (
-            <div className="admin-table-responsive">
-              <table className="admin-dekiru-table">
-                <thead><tr><th>Chọn</th><th>Loại câu hỏi</th><th>Độ khó</th><th>Nội dung</th></tr></thead>
-                <tbody>{bankQuestions.map((question) => (
-                  <tr key={question.id}>
-                    <td><input type="checkbox" checked={selectedBankIds.includes(question.id)} disabled={busy}
-                      onChange={(event) => setSelectedBankIds((ids) => event.target.checked
-                        ? [...ids, question.id]
-                        : ids.filter((id) => id !== question.id))} /></td>
-                    <td>{question.questionType === "MCQ" ? "Trắc nghiệm" : question.questionType === "FILL_IN" ? "Điền đáp án" : "Nối nghĩa"}</td>
-                    <td>{question.difficulty === "EASY" ? "Dễ" : question.difficulty === "MEDIUM" ? "Trung bình" : "Khó"}</td>
-                    <td>{question.content}</td>
-                  </tr>
-                ))}</tbody>
-              </table>
-            </div>
-          ) : <p className="mod-assessment-list-note">Bài học chưa có câu Từ vựng nào được đánh dấu Exercise trong Question Bank.</p>}
-          <div className="modal-actions-row">
-            <span>{selectedBankIds.length} câu được chọn</span>
-            <button type="button" className="btn-modal-cancel" disabled={busy} onClick={() => setShowQuestionBank(false)}>Đóng</button>
-            <button type="button" className="btn-modal-submit" disabled={busy || bankLoading || !selectedBankIds.length}
-              onClick={() => void addSelectedBankQuestions()}>{busy ? "Đang thêm…" : "Thêm câu đã chọn vào bài tập"}</button>
-          </div>
-        </section>
-      )}
       {error && (
-        <div
-          className="mod-assessment-error"
-          role="alert"
-        >
+        <div className="mod-assessment-error" role="alert">
           {error}
-          <button
-            type="button"
-            className="btn-modal-cancel"
-            disabled={busy}
-            onClick={() => setReload((value) => value + 1)}
-          >
+          <button type="button" className="btn-modal-cancel" disabled={busy} onClick={() => setReload((value) => value + 1)}>
             Tải lại
           </button>
         </div>
       )}
-      {notice && (
-        <div
-          className="mod-assessment-success"
-          role="status"
-        >
-          ✓ {notice}
-        </div>
-      )}
-      {test && (
-        <div className="mod-assessment-info">
-          <span>{statusNames[test.status]}</span>
-          <span>{test.questionCount} câu</span>
-          <span>{test.attemptCount} lượt làm</span>
-        </div>
-      )}
-      {hasHistory && (
-        <p className="mod-assessment-list-note">
-          Exercise này đã có lượt làm. Khi lưu thay đổi, hệ thống tạo phiên bản mới và giữ nguyên lịch sử cũ.
-        </p>
-      )}
-      <div className="mod-vocab-exercise-status">
-        <label htmlFor="generated-mini-status">Trạng thái exercise</label>
-        <select
-          id="generated-mini-status"
-          className="modal-input"
-          value={settings.status}
-          disabled={busy}
-          onChange={(event) => setSettings({ ...settings, status: event.target.value as Settings["status"] })}
-        >
-          {Object.entries(statusNames).map(([value, label]) => (
-            <option key={value} value={value}>{label}</option>
-          ))}
-        </select>
-        <span>Chọn “Đã xuất bản” rồi lưu để học sinh làm exercise.</span>
+      {notice && <div className="mod-assessment-success" role="status">✓ {notice}</div>}
+      <div className="mod-assessment-info">
+        <span>{questions.length} câu bài tập</span>
       </div>
       <div className="admin-table-card mod-vocab-question-list">
         <div className="admin-table-responsive">
@@ -378,32 +209,27 @@ export function VocabularyExerciseTab({ lessonId, onBack }: {
             <thead>
               <tr>
                 <th>Loại câu hỏi</th><th>Độ khó</th><th>Nội dung</th><th>Giải thích</th>
-                <th>Đáp án</th><th>Thứ tự hiển thị</th><th>Trạng thái</th><th>Thao tác</th>
+                <th>Đáp án</th><th>Thứ tự hiển thị</th><th>Thao tác</th>
               </tr>
             </thead>
             <tbody>
-              {questions.map((question, questionIndex) => (
-                <tr key={question.sourceVocabularyId ?? questionIndex}>
-                  <td>{question.questionType === "MCQ" ? "Trắc nghiệm" : question.questionType === "FILL_IN" ? "Điền đáp án" : "Nối nghĩa"}</td>
-                  <td>{question.difficulty === "EASY" ? "Dễ" : question.difficulty === "MEDIUM" ? "Trung bình" : "Khó"}</td>
+              {questions.map((question, index) => (
+                <tr key={question.id}>
+                  <td>{typeName(question.questionType)}</td>
+                  <td>{difficultyName(question.difficulty)}</td>
                   <td>{question.content || "—"}</td>
                   <td>{question.explanation || "—"}</td>
                   <td>{answerSummary(question)}</td>
-                  <td>{questionIndex + 1}</td>
-                  <td>{statusNames[settings.status]}</td>
+                  <td>{index + 1}</td>
                   <td>
                     <div className="mod-vocab-question-actions">
                       <button type="button" className="mod-btn-add mod-question-btn--secondary"
                         disabled={busy || question.questionType !== "MCQ"}
-                        title={question.questionType !== "MCQ" ? "Chỉnh sửa câu dạng này trong Question Bank." : undefined}
-                        onClick={() => openQuestionEditor(questionIndex)}>
+                        title={question.questionType !== "MCQ" ? "Chỉ sửa được câu trắc nghiệm ở màn này." : undefined}
+                        onClick={() => openEditor(question)}>
                         Chỉnh sửa
                       </button>
-                      <button type="button" className="btn-modal-delete" disabled={busy || questions.length <= 1}
-                        onClick={() => {
-                          if (window.confirm("Xóa câu hỏi này khỏi exercise? Lịch sử làm bài cũ sẽ được giữ nguyên."))
-                            void persistQuestions(questions.filter((item) => item !== question), "Đã xóa câu hỏi.");
-                        }}>
+                      <button type="button" className="btn-modal-delete" disabled={busy} onClick={() => remove(question)}>
                         Xóa
                       </button>
                     </div>
@@ -412,50 +238,55 @@ export function VocabularyExerciseTab({ lessonId, onBack }: {
               ))}
             </tbody>
           </table>
-          {!questions.length && <p className="mod-assessment-list-note">Chưa có câu hỏi trong exercise.</p>}
+          {!questions.length && (
+            <p className="mod-assessment-list-note">
+              Bài học chưa có câu bài tập. Thêm câu hỏi hoặc nhập từ Excel.
+            </p>
+          )}
         </div>
       </div>
-      {questionDraft && editingIndex !== null && (
+      {draft && editing && (
         <div className="mod-vocab-question-modal-backdrop" onMouseDown={(event) => {
-          if (event.target === event.currentTarget) closeQuestionEditor();
+          if (event.target === event.currentTarget) closeEditor();
         }}>
           <form className="mod-vocab-question-modal" role="dialog" aria-modal="true"
-            aria-labelledby="vocab-question-modal-title" onSubmit={(event) => void saveQuestionDraft(event)}>
+            aria-labelledby="vocab-question-modal-title" onSubmit={(event) => void saveDraft(event)}>
             <header className="mod-vocab-question-modal-header">
-              <h3 id="vocab-question-modal-title">{editingIndex < 0 ? "Thêm câu hỏi từ vựng" : `Chỉnh sửa câu hỏi #${editingIndex + 1}`}</h3>
-              <button type="button" className="mod-btn-back" aria-label="Đóng" disabled={busy} onClick={closeQuestionEditor}>×</button>
+              <h3 id="vocab-question-modal-title">
+                {editing === "new" ? "Thêm câu hỏi bài tập" : "Chỉnh sửa câu hỏi bài tập"}
+              </h3>
+              <button type="button" className="mod-btn-back" aria-label="Đóng" disabled={busy} onClick={closeEditor}>×</button>
             </header>
             <div className="mod-vocab-question-modal-body">
-              <p>Nội dung, giải thích và đáp án đều được lưu vào exercise.</p>
               <div className="modal-grid-2">
                 <label className="modal-field-group">Loại câu hỏi *
                   <select className="modal-input" value="MCQ" disabled><option value="MCQ">Trắc nghiệm</option></select>
                 </label>
                 <label className="modal-field-group">Độ khó *
-                  <select className="modal-input" value={questionDraft.difficulty}
-                    onChange={(event) => setQuestionDraft({ ...questionDraft, difficulty: event.target.value as ExerciseQuestionInput["difficulty"] })}>
+                  <select className="modal-input" value={draft.difficulty}
+                    onChange={(event) => setDraft({ ...draft, difficulty: event.target.value as ExerciseQuestionInput["difficulty"] })}>
                     <option value="EASY">Dễ</option><option value="MEDIUM">Trung bình</option><option value="HARD">Khó</option>
                   </select>
                 </label>
               </div>
               <label className="modal-field-group">Nội dung *
-                <textarea className="modal-textarea" required maxLength={10000} value={questionDraft.content}
-                  onChange={(event) => setQuestionDraft({ ...questionDraft, content: event.target.value })} />
+                <textarea className="modal-textarea" required maxLength={10000} value={draft.content}
+                  onChange={(event) => setDraft({ ...draft, content: event.target.value })} />
               </label>
               <label className="modal-field-group">Giải thích
-                <textarea className="modal-textarea" maxLength={10000} value={questionDraft.explanation}
-                  onChange={(event) => setQuestionDraft({ ...questionDraft, explanation: event.target.value })} />
+                <textarea className="modal-textarea" maxLength={10000} value={draft.explanation}
+                  onChange={(event) => setDraft({ ...draft, explanation: event.target.value })} />
               </label>
               <div className="mod-vocab-question-modal-answers">
                 <strong>Các lựa chọn và đáp án đúng *</strong>
-                {questionDraft.options.map((option, optionIndex) => (
+                {draft.options.map((option, optionIndex) => (
                   <label className="mod-assessment-option" key={optionIndex}>
                     <span>Đáp án {String.fromCharCode(65 + optionIndex)} *</span>
                     <input type="radio" name="vocab-question-correct" aria-label={`Đáp án ${String.fromCharCode(65 + optionIndex)} là đúng`}
-                      checked={questionDraft.correctAnswer === option && !!option}
-                      onChange={() => setQuestionDraft({ ...questionDraft, correctAnswer: option })} />
+                      checked={draft.correctAnswer === option && !!option}
+                      onChange={() => setDraft({ ...draft, correctAnswer: option })} />
                     <input className="modal-input" required maxLength={1000} value={option}
-                      onChange={(event) => setQuestionDraft((current) => current ? {
+                      onChange={(event) => setDraft((current) => current ? {
                         ...current,
                         options: current.options.map((value, index) => index === optionIndex ? event.target.value : value),
                         correctAnswer: current.correctAnswer === option ? event.target.value : current.correctAnswer,
@@ -465,120 +296,248 @@ export function VocabularyExerciseTab({ lessonId, onBack }: {
               </div>
             </div>
             <footer className="modal-actions-row">
-              <button type="button" className="btn-modal-cancel" disabled={busy} onClick={closeQuestionEditor}>Hủy</button>
+              <button type="button" className="btn-modal-cancel" disabled={busy} onClick={closeEditor}>Hủy</button>
               <button type="submit" className="btn-modal-submit" disabled={busy}>{busy ? "Đang lưu…" : "Lưu câu hỏi"}</button>
             </footer>
           </form>
         </div>
       )}
-      {!canSave && (
-        <p className="mod-assessment-error">
-          Thêm ít nhất một câu hỏi, nội dung và đáp án hợp lệ trước khi lưu exercise.
-        </p>
-      )}
-      <form
-        onSubmit={save}
-        className="mod-assessment-form mod-assessment-generated-form"
-      >
-        <fieldset
-          className="mod-content-fieldset"
-          disabled={busy}
-        >
-          <div className="modal-grid-2">
-            <div className="modal-field-group mod-content-wide">
-              <label
-                className="modal-label"
-                htmlFor="generated-mini-title"
-              >
-                Tên exercise *
-              </label>
-              <input
-                id="generated-mini-title"
-                className="modal-input"
-                required
-                maxLength={200}
-                value={settings.title}
-                onChange={(event) => setSettings({ ...settings, title: event.target.value })}
-              />
-            </div>
-            <div className="modal-field-group">
-              <label
-                className="modal-label"
-                htmlFor="generated-mini-duration"
-              >
-                Thời gian (phút)
-              </label>
-              <input
-                id="generated-mini-duration"
-                className="modal-input"
-                type="number"
-                min={5}
-                max={30}
-                required
-                value={settings.durationMinutes}
-                onChange={(event) =>
-                  setSettings({ ...settings, durationMinutes: Number(event.target.value) })
-                }
-              />
-            </div>
-            <div className="modal-field-group">
-              <label
-                className="modal-label"
-                htmlFor="generated-mini-score"
-              >
-                Điểm đạt / 100
-              </label>
-              <input
-                id="generated-mini-score"
-                className="modal-input"
-                type="number"
-                min={0}
-                max={100}
-                step="0.01"
-                required
-                value={settings.passingScore}
-                onChange={(event) =>
-                  setSettings({ ...settings, passingScore: Number(event.target.value) })
-                }
-              />
-            </div>
-            <div className="modal-field-group">
-              <label
-                className="modal-label"
-                htmlFor="generated-mini-instructions"
-              >
-                Hướng dẫn
-              </label>
-              <textarea
-                id="generated-mini-instructions"
-                className="modal-textarea"
-                maxLength={10000}
-                rows={2}
-                value={settings.description}
-                onChange={(event) => setSettings({ ...settings, description: event.target.value })}
-              />
-            </div>
-          </div>
-        </fieldset>
-        <p className="mod-assessment-list-note">
-          Chọn trạng thái Đã xuất bản rồi bấm Xuất bản exercise để học sinh làm bài.
-        </p>
-        <div className="modal-actions-row">
-          <button
-            type="submit"
-            className="btn-modal-submit"
-            disabled={busy || !canSave}
-          >
-            {busy
-              ? "Đang lưu..."
-              : settings.status === "PUBLISHED"
-                ? "Xuất bản exercise"
-                : test
-                  ? "Cập nhật exercise"
-                  : `Tạo exercise từ ${questions.length} câu hỏi`}
+    </div>
+  );
+}
+
+/**
+ * Màn làm Bài tập Từ vựng (học viên) / làm thử (Moderator).
+ * Giống Bài tập Ngữ pháp: không giới hạn thời gian, không có điểm đạt; nộp bài là xem đáp án và giải thích.
+ */
+export function VocabularyExerciseSheet({
+  sheet,
+  onBack,
+  grade,
+  student = false,
+  backLabel,
+  onRestart,
+}: {
+  sheet: ExerciseSheet;
+  onBack: () => void;
+  grade: (answers: Record<string, string>) => Promise<ExerciseResult>;
+  student?: boolean;
+  backLabel?: string;
+  /** Học viên bấm "Làm lại": tải bộ câu ngẫu nhiên mới (giống Bài tập Ngữ pháp). */
+  onRestart?: () => void;
+}) {
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [result, setResult] = useState<ExerciseResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [confirmSubmit, setConfirmSubmit] = useState(false);
+  const [round, setRound] = useState(0);
+  const submitting = useRef(false);
+  const shuffled = (values: string[]) => {
+    const copy = [...values];
+    for (let index = copy.length - 1; index > 0; index--) {
+      const position = Math.floor(Math.random() * (index + 1));
+      [copy[index], copy[position]] = [copy[position], copy[index]];
+    }
+    return copy;
+  };
+  const choiceOrders = useMemo(
+    () => Object.fromEntries(sheet.questions.map((question) => [question.id, shuffled(question.options)])),
+    [sheet, round],
+  );
+  const matchingChoices = useMemo(
+    () =>
+      Object.fromEntries(
+        sheet.questions
+          .filter((question) => question.questionType === "MATCHING")
+          .map((question) => [
+            question.id,
+            shuffled("matches" in question ? Object.values(question.matches) : question.matchingOptions),
+          ]),
+      ),
+    [sheet, round],
+  );
+  const prompts = (question: ExerciseSheet["questions"][number]) =>
+    "matches" in question ? Object.keys(question.matches) : question.matchingPrompts;
+
+  const submit = async () => {
+    if (submitting.current || result) return;
+    submitting.current = true;
+    setBusy(true);
+    setError("");
+    setConfirmSubmit(false);
+    try {
+      setResult(await grade(answers));
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (failure) {
+      setError(exerciseError(failure));
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  };
+  const restart = () => {
+    if (onRestart) return onRestart();
+    setRound((value) => value + 1);
+    setAnswers({});
+    setResult(null);
+    setError("");
+    setConfirmSubmit(false);
+  };
+  const completed = sheet.questions.filter((question) => {
+    const answer = answers[question.id];
+    if (question.questionType !== "MATCHING") return !!answer?.trim();
+    try {
+      return Object.values(JSON.parse(answer || "{}")).filter(Boolean).length === prompts(question).length;
+    } catch {
+      return false;
+    }
+  }).length;
+  const locked = busy || !!result;
+
+  return (
+    <div className="mod-assessment-preview">
+      <div className="mod-assessment-heading">
+        <div>
+          <h3>Bài tập · {sheet.title}</h3>
+          {!student && <p>Chế độ làm thử dành cho moderator, không ghi vào lịch sử học sinh.</p>}
+        </div>
+        <button type="button" className="btn-modal-cancel" disabled={busy} onClick={onBack}>
+          {backLabel || (student ? "Về bài học" : "Về danh sách")}
+        </button>
+      </div>
+      <div className="mod-assessment-timer">
+        <span>
+          Đã trả lời {completed}/{sheet.questions.length} câu
+        </span>
+        <strong>{result ? "Đã nộp bài" : "Nộp bài để xem kết quả và lời giải"}</strong>
+      </div>
+      {error && (
+        <div className="mod-assessment-error" role="alert">
+          {error}
+          <button className="btn-modal-cancel" disabled={busy} onClick={() => void submit()}>
+            Thử nộp lại
           </button>
         </div>
-      </form>
+      )}
+      {result && (
+        <div className="mod-assessment-result passed" role="status">
+          <strong>
+            Đúng {result.correctCount}/{result.totalQuestions} câu
+          </strong>
+          <span>{student ? "Bạn đã hoàn thành bài tập. Xem lại đáp án và giải thích bên dưới." : `Điểm ${result.score}/100`}</span>
+        </div>
+      )}
+      {sheet.questions.map((question, index) => {
+        const review = result?.questions.find((item) => item.questionId === question.id);
+        const currentPairs: Record<string, string> =
+          question.questionType === "MATCHING" ? JSON.parse(answers[question.id] || "{}") : {};
+        return (
+          <article className="mod-assessment-question" key={question.id}>
+            <h4>
+              Câu {index + 1}
+              {review && (
+                <span className={`mod-assessment-review-status ${review.correct ? "correct" : "incorrect"}`}>
+                  {review.correct ? "Đúng" : "Sai / Chưa trả lời"}
+                </span>
+              )}
+            </h4>
+            <p className="mod-assessment-prompt">{question.content}</p>
+            <fieldset disabled={locked} className="mod-content-fieldset">
+              {question.questionType === "MCQ" && (
+                <div className="mod-assessment-answer-options">
+                  {choiceOrders[question.id].map((option, position) => (
+                    <label key={position}>
+                      <input
+                        type="radio"
+                        name={`answer-${question.id}`}
+                        checked={answers[question.id] === option}
+                        onChange={() => setAnswers((current) => ({ ...current, [question.id]: option }))}
+                      />
+                      <span>{option}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
+              {question.questionType === "FILL_IN" && (
+                <input
+                  className="modal-input"
+                  aria-label={`Trả lời câu ${index + 1}`}
+                  maxLength={1000}
+                  placeholder="Nhập câu trả lời..."
+                  value={answers[question.id] || ""}
+                  onChange={(event) => setAnswers((current) => ({ ...current, [question.id]: event.target.value }))}
+                />
+              )}
+              {question.questionType === "MATCHING" && (
+                <div className="mod-assessment-matching">
+                  {prompts(question).map((left) => (
+                    <label key={left}>
+                      <span>{left}</span>
+                      <select
+                        aria-label={`Nối ${left}`}
+                        className="modal-input"
+                        value={currentPairs[left] || ""}
+                        onChange={(event) =>
+                          setAnswers((current) => ({
+                            ...current,
+                            [question.id]: JSON.stringify({
+                              ...JSON.parse(current[question.id] || "{}"),
+                              [left]: event.target.value,
+                            }),
+                          }))
+                        }
+                      >
+                        <option value="">Chọn vế tương ứng</option>
+                        {matchingChoices[question.id].map((right) => (
+                          <option key={right} value={right}>
+                            {right}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </fieldset>
+            {review && (
+              <div className="mod-assessment-review">
+                <strong>Đáp án đúng: </strong>
+                {question.questionType === "MATCHING"
+                  ? Object.entries(review.matches)
+                      .map(([left, right]) => `${left} → ${right}`)
+                      .join("; ")
+                  : review.correctAnswer}
+                {review.explanation && <p>{review.explanation}</p>}
+              </div>
+            )}
+          </article>
+        );
+      })}
+      <div className="modal-actions-row">
+        {result ? (
+          <button className="btn-modal-submit" onClick={restart}>
+            {student ? "Làm lại" : "Làm thử lại"}
+          </button>
+        ) : (
+          <>
+            {confirmSubmit && (
+              <span role="status">
+                Còn {sheet.questions.length - completed} câu chưa trả lời. Bạn vẫn muốn nộp?
+              </span>
+            )}
+            <button
+              className="btn-modal-submit"
+              disabled={busy}
+              onClick={() =>
+                completed < sheet.questions.length && !confirmSubmit ? setConfirmSubmit(true) : void submit()
+              }
+            >
+              {busy ? "Đang chấm điểm..." : confirmSubmit ? "Xác nhận nộp bài" : "Nộp bài"}
+            </button>
+          </>
+        )}
+      </div>
     </div>
   );
 }

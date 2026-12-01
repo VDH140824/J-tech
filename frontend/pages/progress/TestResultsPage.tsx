@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { getCourses } from "../../api/courseApi";
 import { getCourseTestResults, type TestResult } from "../../api/studentHomeApi";
 import { useAuthStore } from "../../store/authStore";
+import { formatChapterLabel } from "../../utils/chapterLabel";
 import "./TestResultsPage.css";
 
 /**
@@ -24,7 +25,6 @@ const SKILL_NAME: Record<string, string> = {
 const TYPE_TABS: ReadonlyArray<{ value: TypeFilter; label: string }> = [
   { value: "ALL", label: "Tất cả" },
   { value: "MINI_TEST", label: "Mini test" },
-  { value: "CHAPTER_TEST", label: "Test chương" },
 ];
 
 const STATUS_TABS: ReadonlyArray<{ value: StatusFilter; label: string }> = [
@@ -50,6 +50,7 @@ function testLink(courseId: number, t: TestResult) {
     if (t.skill === "VOCABULARY") return `${base}?skill=VOCABULARY&vocabChapterView=test`;
     return base;
   }
+  if (t.lessonSkill === "VOCABULARY") return `${base}?skill=VOCABULARY&lessonNo=${t.lessonNo}&vocabMiniTest=${t.lessonId}`;
   if (t.lessonSkill === "GRAMMAR") return `${base}?skill=GRAMMAR&lessonNo=${t.lessonNo}&grammarView=test`;
   return `${base}?skill=${encodeURIComponent(t.lessonSkill ?? t.skill)}&lessonId=${t.lessonId}`;
 }
@@ -97,11 +98,12 @@ export function TestResultsPage() {
     enabled: courseId > 0,
   });
 
-  const all = results.data ?? [];
+  // Chưa có Test chương nên chỉ hiển thị và đếm Mini test
+  const all = useMemo(() => (results.data ?? []).filter((t) => t.testType === "MINI_TEST"), [results.data]);
   const totalAttempts = all.reduce((sum, t) => sum + t.attempts, 0);
 
   const groups = useMemo(() => {
-    const filtered = (results.data ?? []).filter(
+    const filtered = all.filter(
       (t) =>
         (typeFilter === "ALL" || t.testType === typeFilter) &&
         (statusFilter === "ALL" || statusOf(t) === statusFilter),
@@ -113,7 +115,7 @@ export function TestResultsPage() {
       map.set(t.chapterId, g);
     });
     return [...map.values()];
-  }, [results.data, typeFilter, statusFilter]);
+  }, [all, typeFilter, statusFilter]);
 
   return (
     <div className="tr-page">
@@ -126,7 +128,7 @@ export function TestResultsPage() {
         <div>
           <span className="tr-eyebrow">TIẾN ĐỘ HỌC TẬP</span>
           <h1>Kết quả bài kiểm tra</h1>
-          <p className="tr-muted">Mini test và Test chương của khóa học. Số "đã đạt" tính theo lần làm tốt nhất.</p>
+          <p className="tr-muted">Mini test của khóa học. Số "đã đạt" tính theo lần làm tốt nhất.</p>
         </div>
         {!!courses.data?.length && (
           <label className="tr-select">
@@ -159,7 +161,6 @@ export function TestResultsPage() {
         <>
           <section className="tr-stats" aria-label="Tổng quan">
             <Summary label="Mini test" list={all.filter((t) => t.testType === "MINI_TEST")} tone="violet" />
-            <Summary label="Test chương" list={all.filter((t) => t.testType === "CHAPTER_TEST")} tone="slate" />
             <article className="tr-stat tr-tone--teal">
               <span className="tr-stat-label">Lượt làm bài</span>
               <strong>
@@ -192,7 +193,7 @@ export function TestResultsPage() {
           </div>
 
           {!all.length ? (
-            <p className="tr-state">Khóa học này chưa có Mini test hoặc Test chương.</p>
+            <p className="tr-state">Khóa học này chưa có Mini test.</p>
           ) : !groups.length ? (
             <p className="tr-state">Không có bài nào khớp bộ lọc.</p>
           ) : (
@@ -200,7 +201,7 @@ export function TestResultsPage() {
               <section key={g.chapterId} className="tr-chapter" aria-labelledby={`tr-ch-${g.chapterId}`}>
                 <h2 id={`tr-ch-${g.chapterId}`}>
                   <span className="tr-chapter-no">{String(g.chapterNo).padStart(2, "0")}</span>
-                  Chương {g.chapterNo}: {g.chapterTitle}
+                  {formatChapterLabel(g.chapterNo, g.chapterTitle)}
                 </h2>
                 <ul className="tr-list">
                   {g.items.map((t) => {

@@ -80,12 +80,30 @@ public class VocabularyChapterTestService {
         return new Setup(test == null ? null : exercises.response(test, true), bank);
     }
 
-    public StudentVocabularyExercise studentTest(Long chapterId) {
+    public StudentVocabularyExercise studentTest(Long chapterId, Integer lessonNo) {
         var published = requirePublishedTest(chapterId, null);
         var items = published.questions();
+        if (lessonNo != null) {
+            var lessonIds = lessons
+                .findByChapterIdAndSkillTypeOrderByDisplayOrderAscLessonNoAscIdAsc(
+                    chapterId,
+                    Lesson.SkillType.VOCABULARY
+                )
+                .stream()
+                .filter(lesson -> lesson.getStatus() == Course.Status.PUBLISHED)
+                .filter(lesson -> Objects.equals(lesson.getLessonNo(), lessonNo))
+                .map(Lesson::getId)
+                .collect(Collectors.toSet());
+            if (lessonIds.isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bài từ vựng trong chương.");
+            }
+            items = items.stream()
+                .filter(question -> lessonIds.contains(question.getLessonId()))
+                .toList();
+        }
         return new StudentVocabularyExercise(
             published.test().getId(),
-            published.test().getTitle(),
+            lessonNo == null ? published.test().getTitle() : "Mini test từ vựng bài " + lessonNo,
             published.test().getDescription(),
             published.test().getDurationMinutes(),
             published.test().getPassingScore(),
