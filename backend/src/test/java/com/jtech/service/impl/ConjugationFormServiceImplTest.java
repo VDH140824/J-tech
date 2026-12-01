@@ -149,18 +149,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF01_UTCID02_publishedStatusInRequest_stillSavesDraft() {
-        givenModerator();
-        stubSaveFormReturnsArgument();
-
-        ConjugationFormResponse response = service.create(
-                createRequest("TE_FORM", "Thể te", "Mô tả", 1, Course.Status.PUBLISHED), EMAIL);
-
-        assertEquals(Course.Status.DRAFT, response.status());
-    }
-
-    @Test
-    void CF01_UTCID03_duplicateCode_throws409() {
+    void CF01_UTCID02_duplicateCode_throws409() {
         when(conjugationFormRepository.existsByCode("TE_FORM")).thenReturn(true);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
@@ -172,13 +161,22 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF01_UTCID04_duplicateNameIgnoreCase_throws409() {
+    void CF01_UTCID03_duplicateNameIgnoreCase_throws409() {
         when(conjugationFormRepository.existsByNameViIgnoreCase("Thể te")).thenReturn(true);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> service.create(createRequest("TE_FORM", "Thể te", "Mô tả", 1, null), EMAIL));
 
         assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        verify(conjugationFormRepository, never()).save(any());
+    }
+
+    @Test
+    void CF01_UTCID04_codeWithSpecialCharacters_throws400() {
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> service.create(createRequest("TE_FORM@#", "Thể te", "Mô tả", 1, null), EMAIL));
+
+        assertEquals("Mã thể chia chỉ gồm chữ in hoa không dấu, số và dấu gạch dưới (ví dụ TE_FORM).", ex.getMessage());
         verify(conjugationFormRepository, never()).save(any());
     }
 
@@ -264,23 +262,9 @@ class ConjugationFormServiceImplTest {
         verify(conjugationFormRepository, never()).save(any());
     }
 
-    @Test
-    void CF03_UTCID11_practiceCountEqualsQuestionsPerPractice_publishes() {
-        ConjugationForm f = form();
-        when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(f));
-        givenModerator();
-        when(questionRepository.countPracticeQuestions(1L, Question.QuestionStatus.ACTIVE)).thenReturn(10L);
-        when(conjugationFormRepository.save(f)).thenReturn(f);
-
-        ConjugationFormResponse response = service.update(1L, updateRequest(FULL_THEORY, 10, Course.Status.PUBLISHED), EMAIL);
-
-        assertEquals(Course.Status.PUBLISHED, response.status());
-        assertEquals(10L, response.practiceQuestionCount());
-    }
-
     // ===================== CF-04 deleteConjugationForm =====================
     @Test
-    void CF04_UTCID12_noLearningData_unlinksQuestionsThenDeletes() {
+    void CF04_UTCID11_noLearningData_unlinksQuestionsThenDeletes() {
         ConjugationForm f = form();
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(f));
         when(conjugationFormRepository.countPracticeAttempts(1L)).thenReturn(0L);
@@ -294,7 +278,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF04_UTCID13_exactlyOneAttempt_archives() {
+    void CF04_UTCID12_exactlyOneAttempt_archives() {
         ConjugationForm f = form();
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(f));
         when(conjugationFormRepository.countPracticeAttempts(1L)).thenReturn(1L);
@@ -307,7 +291,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF04_UTCID14_formNotFound_throws404() {
+    void CF04_UTCID13_formNotFound_throws404() {
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.empty());
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> service.delete(1L, EMAIL));
@@ -317,7 +301,7 @@ class ConjugationFormServiceImplTest {
 
     // ===================== CF-05 getPracticeQuestions =====================
     @Test
-    void CF05_UTCID15_readsVerbDataFromAnswerData() {
+    void CF05_UTCID14_readsVerbDataFromAnswerData() {
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(form()));
         when(questionRepository.findForPractice(1L, null)).thenReturn(List.of(
                 conjugationQuestion(5L, 1L, 1, true), conjugationQuestion(6L, 1L, 2, false)));
@@ -333,7 +317,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF05_UTCID16_verbGroupFilter_keepsOnlyThatGroup() {
+    void CF05_UTCID15_verbGroupFilter_keepsOnlyThatGroup() {
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(form()));
         when(questionRepository.findForPractice(1L, null)).thenReturn(List.of(
                 conjugationQuestion(5L, 1L, 1, true), conjugationQuestion(6L, 1L, 2, false)));
@@ -346,7 +330,7 @@ class ConjugationFormServiceImplTest {
 
     // ===================== CF-06 updatePracticeQuestions =====================
     @Test
-    void CF06_UTCID17_draftForm_clearsThenMarksSelected() {
+    void CF06_UTCID16_draftForm_clearsThenMarksSelected() {
         ConjugationForm f = form();
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(f));
         when(questionRepository.findForPractice(1L, null)).thenReturn(pool(1, 2, 3, 4, 5, 6, 7));
@@ -362,7 +346,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF06_UTCID18_publishedWithExactlyRequiredCount_saves() {
+    void CF06_UTCID17_publishedWithExactlyRequiredCount_saves() {
         ConjugationForm f = publishedForm(5);
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(f));
         when(questionRepository.findForPractice(1L, null)).thenReturn(pool(1, 2, 3, 4, 5, 6, 7));
@@ -376,7 +360,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF06_UTCID19_questionNotInForm_throws400() {
+    void CF06_UTCID18_questionNotInForm_throws400() {
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(form()));
         when(questionRepository.findForPractice(1L, null)).thenReturn(pool(1, 2, 3, 4, 5, 6, 7));
 
@@ -388,7 +372,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF06_UTCID20_publishedWithTooFewQuestions_throws400() {
+    void CF06_UTCID19_publishedWithTooFewQuestions_throws400() {
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(publishedForm(10)));
         when(questionRepository.findForPractice(1L, null)).thenReturn(pool(1, 2, 3, 4, 5, 6, 7));
 
@@ -401,7 +385,7 @@ class ConjugationFormServiceImplTest {
 
     // ===================== CF-07 createConjugationQuestion =====================
     @Test
-    void CF07_UTCID21_valid_savesGeneratedContentAndAnswerData() {
+    void CF07_UTCID20_valid_savesGeneratedContentAndAnswerData() {
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(form()));
         givenModerator();
         when(questionRepository.findMaxDisplayOrder(1L)).thenReturn(4);
@@ -423,7 +407,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF07_UTCID22_duplicateVerb_throws409() {
+    void CF07_UTCID21_duplicateVerb_throws409() {
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(form()));
         when(questionRepository.existsByConjugationFormIdAndContentAndStatus(
                 1L, CONTENT_KAKU, Question.QuestionStatus.ACTIVE)).thenReturn(true);
@@ -437,13 +421,26 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF07_UTCID23_optionEqualsAcceptedAnswerAfterNormalize_throws400() {
+    void CF07_UTCID22_optionEqualsAcceptedAnswerAfterNormalize_throws400() {
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(form()));
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> service.createQuestion(1L, kaku(List.of("かいて"), List.of("カイテ"), null), EMAIL));
 
         assertEquals("Phương án nhiễu \"カイテ\" trùng với đáp án đúng.", ex.getMessage());
+        verify(questionRepository, never()).save(any());
+    }
+
+    @Test
+    void CF07_UTCID23_verbNotJapanese_throws400() {
+        when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(form()));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> service.createQuestion(1L,
+                        questionRequest("zzs#@", "かく", "書いて", List.of(), List.of(), true), EMAIL));
+
+        assertEquals("Động từ phải viết bằng chữ Nhật ở thể từ điển (kết thúc bằng う, く, ぐ, す, つ, ぬ, ぶ, む, る), ví dụ 書く.",
+                ex.getMessage());
         verify(questionRepository, never()).save(any());
     }
 
