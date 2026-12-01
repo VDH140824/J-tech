@@ -21,7 +21,7 @@ import {
 } from "../../api/questionBankApi";
 import "./QuestionBank.css";
 
-// UC-39 Manage Question Bank — bước 3–11 (tạo), A3/A4 (sửa, BR-29), A7 (hủy), E1 (lỗi dữ liệu).
+// UC-39 Manage Question Bank — bước 3–11 (tạo), A3/A4 , A7 (hủy), E1 (lỗi dữ liệu).
 
 const MOD_COLOR = "#0d9488";
 const SKILLS: QuestionSkill[] = ["VOCABULARY", "KANJI", "GRAMMAR"];
@@ -165,11 +165,6 @@ export function QuestionBankFormModal({
     setSkill(next);
     setLessonId("");
     setGrammarId("");
-    if (next === "GRAMMAR") {
-      // Ngữ pháp trắc nghiệm luôn đủ 4 lựa chọn A–D (định dạng phần Ngữ pháp đang đọc)
-      setOptions((prev) => [...prev, "", "", "", ""].slice(0, 4));
-      setCorrectIndex((c) => (c !== null && c < 4 ? c : null));
-    }
   };
 
   // A7: hủy, không lưu thay đổi
@@ -191,8 +186,6 @@ export function QuestionBankFormModal({
     if (locked) return null;
     if (questionType === "MCQ") {
       const filled = options.map((o) => o.trim());
-      if (skill === "GRAMMAR" && filled.length !== 4)
-        return "Câu trắc nghiệm Ngữ pháp cần đủ 4 lựa chọn A–D.";
       if (filled.some((o) => !o)) return "Lựa chọn không được để trống.";
       if (correctIndex === null) return "Vui lòng chọn đáp án đúng.";
     }
@@ -505,7 +498,7 @@ export function QuestionBankFormModal({
                         placeholder={`Lựa chọn ${LETTERS[index]}`}
                         onChange={(e) => setOption(index, e.target.value)}
                       />
-                      {skill !== "GRAMMAR" && options.length > 2 && (
+                      {options.length > 2 && (
                         <button
                           type="button"
                           className="mod-btn-text-action delete"
@@ -527,7 +520,7 @@ export function QuestionBankFormModal({
                       )}
                     </div>
                   ))}
-                  {skill !== "GRAMMAR" && options.length < 6 && (
+                  {options.length < 6 && (
                     <button
                       type="button"
                       className="mod-btn-text-action edit"
@@ -537,10 +530,7 @@ export function QuestionBankFormModal({
                     </button>
                   )}
                   <p className="cell-email">
-                    {skill === "GRAMMAR"
-                      ? "Ngữ pháp dùng đúng 4 lựa chọn A–D."
-                      : "2–6 lựa chọn, không trùng nhau."}{" "}
-                    Chọn nút tròn ở đáp án đúng.
+                    2–6 lựa chọn, không trùng nhau. Chọn nút tròn ở đáp án đúng.
                   </p>
                 </>
               )}

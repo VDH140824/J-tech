@@ -163,17 +163,32 @@ export async function deleteTest(id: number): Promise<TestDeleteResult> {
   return data;
 }
 
-/** BR-T4, BR-T5: giới hạn theo loại đề (số câu tối thiểu chỉ áp dụng khi xuất bản). */
-export const TEST_LIMITS: Record<ManagedTestType, {
-  minQuestions: number;
-  maxQuestions: number;
-  minMinutes: number;
-  maxMinutes: number;
-  defaultMinutes: number;
-}> = {
-  // BR77: mini test 5–15 câu, test chương 15–40 câu; BR78: thời gian 5–30 phút
-  MINI_TEST: { minQuestions: 5, maxQuestions: 15, minMinutes: 5, maxMinutes: 30, defaultMinutes: 15 },
-  CHAPTER_TEST: { minQuestions: 15, maxQuestions: 40, minMinutes: 5, maxMinutes: 30, defaultMinutes: 30 },
+/**  giới hạn theo loại đề (số câu tối thiểu chỉ áp dụng khi xuất bản). */
+export const TEST_LIMITS: Record<
+  ManagedTestType,
+  {
+    minQuestions: number;
+    maxQuestions: number;
+    minMinutes: number;
+    maxMinutes: number;
+    defaultMinutes: number;
+  }
+> = {
+  //  mini test 5–20 câu, test chương 15–40 câu;  thời gian 5–40 phút
+  MINI_TEST: {
+    minQuestions: 5,
+    maxQuestions: 20,
+    minMinutes: 5,
+    maxMinutes: 40,
+    defaultMinutes: 15,
+  },
+  CHAPTER_TEST: {
+    minQuestions: 15,
+    maxQuestions: 40,
+    minMinutes: 5,
+    maxMinutes: 40,
+    defaultMinutes: 30,
+  },
 };
 
 export const TEST_TYPE_LABEL: Record<ManagedTestType, string> = {

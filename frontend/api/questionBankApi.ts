@@ -35,9 +35,8 @@ export interface QuestionBankDetail {
   options: string[];
   correctAnswer: string;
   matches: Record<string, string>;
-  /** BR-29: đã có học viên làm → không đổi được đáp án */
   attempted: boolean;
-  /** BR-13: true = xóa vĩnh viễn được, false = chỉ lưu trữ */
+  /**  true = xóa vĩnh viễn được, false = chỉ lưu trữ */
   canDelete: boolean;
   retentionReason: string | null;
   /** Các đề kiểm tra đang chứa câu hỏi */
@@ -81,10 +80,28 @@ export interface QuestionBankQuery {
 
 export interface QuestionBankTargets {
   courses: { id: number; name: string }[];
-  chapters: { id: number; courseId: number; chapterNo: number; title: string }[];
-  lessons: { id: number; chapterId: number; skillType: string; lessonNo: number; title: string }[];
+  chapters: {
+    id: number;
+    courseId: number;
+    chapterNo: number;
+    title: string;
+  }[];
+  lessons: {
+    id: number;
+    chapterId: number;
+    skillType: string;
+    lessonNo: number;
+    title: string;
+  }[];
   grammars: { id: number; lessonId: number; structureName: string }[];
-  tests: { id: number; testType: TestKind; skill: string; title: string; chapterId: number | null; lessonId: number | null }[];
+  tests: {
+    id: number;
+    testType: TestKind;
+    skill: string;
+    title: string;
+    chapterId: number | null;
+    lessonId: number | null;
+  }[];
 }
 
 export interface QuestionBankInput {
@@ -103,49 +120,83 @@ export interface QuestionBankInput {
 
 export interface QuestionDeleteResult {
   id: number;
-  /** BR-13: true = câu hỏi đã có dữ liệu học tập nên được chuyển sang Lưu trữ thay vì xóa */
+  /**  true = câu hỏi đã có dữ liệu học tập nên được chuyển sang Lưu trữ thay vì xóa */
   archived: boolean;
   reason: string | null;
 }
 
-export async function getQuestionBank(query: QuestionBankQuery): Promise<QuestionBankPage> {
-  const { data } = await apiClient.get<QuestionBankPage>("/moderator/question-bank", { params: query });
+export async function getQuestionBank(
+  query: QuestionBankQuery,
+): Promise<QuestionBankPage> {
+  const { data } = await apiClient.get<QuestionBankPage>(
+    "/moderator/question-bank",
+    { params: query },
+  );
   return data;
 }
 
 export async function getQuestionBankTargets(): Promise<QuestionBankTargets> {
-  const { data } = await apiClient.get<QuestionBankTargets>("/moderator/question-bank/targets");
+  const { data } = await apiClient.get<QuestionBankTargets>(
+    "/moderator/question-bank/targets",
+  );
   return data;
 }
 
-export async function getQuestionDetail(id: number): Promise<QuestionBankDetail> {
-  const { data } = await apiClient.get<QuestionBankDetail>(`/moderator/question-bank/${id}`);
+export async function getQuestionDetail(
+  id: number,
+): Promise<QuestionBankDetail> {
+  const { data } = await apiClient.get<QuestionBankDetail>(
+    `/moderator/question-bank/${id}`,
+  );
   return data;
 }
 
-export async function createBankQuestion(payload: QuestionBankInput): Promise<QuestionBankDetail> {
-  const { data } = await apiClient.post<QuestionBankDetail>("/moderator/question-bank", payload);
+export async function createBankQuestion(
+  payload: QuestionBankInput,
+): Promise<QuestionBankDetail> {
+  const { data } = await apiClient.post<QuestionBankDetail>(
+    "/moderator/question-bank",
+    payload,
+  );
   return data;
 }
 
-export async function updateBankQuestion(id: number, payload: QuestionBankInput): Promise<QuestionBankDetail> {
-  const { data } = await apiClient.put<QuestionBankDetail>(`/moderator/question-bank/${id}`, payload);
+export async function updateBankQuestion(
+  id: number,
+  payload: QuestionBankInput,
+): Promise<QuestionBankDetail> {
+  const { data } = await apiClient.put<QuestionBankDetail>(
+    `/moderator/question-bank/${id}`,
+    payload,
+  );
   return data;
 }
 
-/** BR-13: hệ thống tự quyết xóa vĩnh viễn hay chuyển Lưu trữ. */
-export async function deleteBankQuestion(id: number): Promise<QuestionDeleteResult> {
-  const { data } = await apiClient.delete<QuestionDeleteResult>(`/moderator/question-bank/${id}`);
+/**  hệ thống tự quyết xóa vĩnh viễn hay chuyển Lưu trữ. */
+export async function deleteBankQuestion(
+  id: number,
+): Promise<QuestionDeleteResult> {
+  const { data } = await apiClient.delete<QuestionDeleteResult>(
+    `/moderator/question-bank/${id}`,
+  );
   return data;
 }
 
-export async function archiveBankQuestion(id: number): Promise<QuestionDeleteResult> {
-  const { data } = await apiClient.put<QuestionDeleteResult>(`/moderator/question-bank/${id}/archive`);
+export async function archiveBankQuestion(
+  id: number,
+): Promise<QuestionDeleteResult> {
+  const { data } = await apiClient.put<QuestionDeleteResult>(
+    `/moderator/question-bank/${id}/archive`,
+  );
   return data;
 }
 
-export async function publishBankQuestion(id: number): Promise<QuestionBankDetail> {
-  const { data } = await apiClient.put<QuestionBankDetail>(`/moderator/question-bank/${id}/publish`);
+export async function publishBankQuestion(
+  id: number,
+): Promise<QuestionBankDetail> {
+  const { data } = await apiClient.put<QuestionBankDetail>(
+    `/moderator/question-bank/${id}/publish`,
+  );
   return data;
 }
 
@@ -184,22 +235,37 @@ export const STATE_LABEL: Record<QuestionState, string> = {
 type Chapter = QuestionBankTargets["chapters"][number];
 type Lesson = QuestionBankTargets["lessons"][number];
 
-export function chapterLabel(targets: QuestionBankTargets | null, chapter: Chapter, withCourse: boolean): string {
-  const title = /^chương\s/i.test(chapter.title) ? chapter.title : `Chương ${chapter.chapterNo}: ${chapter.title}`;
+export function chapterLabel(
+  targets: QuestionBankTargets | null,
+  chapter: Chapter,
+  withCourse: boolean,
+): string {
+  const title = /^chương\s/i.test(chapter.title)
+    ? chapter.title
+    : `Chương ${chapter.chapterNo}: ${chapter.title}`;
   if (!withCourse) return title;
   const course = targets?.courses.find((c) => c.id === chapter.courseId);
   return course ? `${course.name} · ${title}` : title;
 }
 
-export function lessonLabel(targets: QuestionBankTargets | null, lesson: Lesson, withChapter: boolean): string {
-  const title = /^bài\s/i.test(lesson.title) ? lesson.title : `Bài ${lesson.lessonNo}: ${lesson.title}`;
+export function lessonLabel(
+  targets: QuestionBankTargets | null,
+  lesson: Lesson,
+  withChapter: boolean,
+): string {
+  const title = /^bài\s/i.test(lesson.title)
+    ? lesson.title
+    : `Bài ${lesson.lessonNo}: ${lesson.title}`;
   if (!withChapter) return title;
   const chapter = targets?.chapters.find((c) => c.id === lesson.chapterId);
   return chapter ? `${chapterLabel(targets, chapter, true)} · ${title}` : title;
 }
 
 /** Chương thuộc khóa học đã chọn; chưa chọn khóa học → mọi chương. */
-export function chaptersOf(targets: QuestionBankTargets | null, courseId: number | ""): Chapter[] {
+export function chaptersOf(
+  targets: QuestionBankTargets | null,
+  courseId: number | "",
+): Chapter[] {
   const all = targets?.chapters ?? [];
   return courseId === "" ? all : all.filter((c) => c.courseId === courseId);
 }
@@ -213,17 +279,27 @@ export function lessonsOf(
 ): Lesson[] {
   const chapterIds = new Set(chaptersOf(targets, courseId).map((c) => c.id));
   return (targets?.lessons ?? []).filter(
-    (l) => (chapterId !== "" ? l.chapterId === chapterId : chapterIds.has(l.chapterId)) && (!skill || l.skillType === skill),
+    (l) =>
+      (chapterId !== ""
+        ? l.chapterId === chapterId
+        : chapterIds.has(l.chapterId)) &&
+      (!skill || l.skillType === skill),
   );
 }
 
 /** Khóa học, chương chứa một bài học / chương (để tự điền khi chọn cấp dưới). */
-export function courseOfChapter(targets: QuestionBankTargets | null, chapterId: number | ""): number | "" {
+export function courseOfChapter(
+  targets: QuestionBankTargets | null,
+  chapterId: number | "",
+): number | "" {
   if (chapterId === "") return "";
   return targets?.chapters.find((c) => c.id === chapterId)?.courseId ?? "";
 }
 
-export function chapterOfLesson(targets: QuestionBankTargets | null, lessonId: number | ""): number | "" {
+export function chapterOfLesson(
+  targets: QuestionBankTargets | null,
+  lessonId: number | "",
+): number | "" {
   if (lessonId === "") return "";
   return targets?.lessons.find((l) => l.id === lessonId)?.chapterId ?? "";
 }

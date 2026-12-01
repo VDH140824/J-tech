@@ -27,28 +27,19 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-/**
- * UC-39 Manage Question Bank (Moderator). Câu hỏi chỉ gồm chữ, không kèm hình ảnh / âm thanh.
- *
- * Ngân hàng chỉ quản lý câu hỏi Từ vựng, Kanji và Ngữ pháp (bảng question có sẵn), giữ đúng định dạng
- * answer_data mà các phần học viên đang đọc:
- * - Từ vựng / Kanji: {"options":[...],"correctAnswer":"...","matches":{...}} (như Kanji exercise, Mini test).
- * - Ngữ pháp trắc nghiệm: {"options":{"A":..,"B":..,"C":..,"D":..},"correctAnswer":"A"} (như phần Ngữ pháp).
- * BR-13: chưa có dữ liệu liên quan → xóa vĩnh viễn, ngược lại chỉ lưu trữ. BR-29: đã có lượt làm → không đổi đáp án.
- */
+
 @Service
 public class QuestionBankService {
-    private static final List<String> GRAMMAR_KEYS = List.of("A", "B", "C", "D");
+    private static final List<String> GRAMMAR_KEYS = List.of("A", "B", "C", "D", "E", "F");
     private static final int MAX_ANSWER_LENGTH = 200;
 
     static final String NOT_FOUND = "Không tìm thấy câu hỏi.";
     static final Set<Question.Skill> BANK_SKILLS =
             Set.of(Question.Skill.VOCABULARY, Question.Skill.KANJI, Question.Skill.GRAMMAR);
     static final String UNSUPPORTED_SKILL = "Ngân hàng câu hỏi chỉ quản lý câu hỏi Từ vựng, Kanji và Ngữ pháp.";
-    static final String ANSWER_LOCKED = "Câu hỏi đã có học viên làm bài nên không thể thay đổi đáp án (BR-29). "
+    static final String ANSWER_LOCKED = "Câu hỏi đã có học viên làm bài nên không thể thay đổi đáp án. "
             + "Bạn vẫn có thể sửa nội dung, giải thích và độ khó.";
 
-    /** Đáp án ở dạng chung để kiểm tra, so sánh (BR-29) và trả về màn hình. */
     record Answer(List<String> options, String correctAnswer, Map<String, String> matches) {
     }
 
@@ -114,7 +105,7 @@ public class QuestionBankService {
         return detail(saved.getId());
     }
 
-    // ===== A3 / A4: sửa câu hỏi (BR-29) =====
+    // ===== A3 / A4: sửa câu hỏi  =====
     @Transactional
     public QuestionBankResponse.Detail update(long id, QuestionBankRequest request, String moderatorEmail) {
         Question q = find(id);
@@ -162,11 +153,8 @@ public class QuestionBankService {
         return detail(id);
     }
 
-    // ===== A5 / A6: xóa câu hỏi (BR-13) =====
-    /**
-     * Moderator chỉ xác nhận "Xóa". Hệ thống tự quyết theo BR-13: chưa có dữ liệu liên quan → xóa vĩnh viễn;
-     * đã có lượt làm / thuộc bài kiểm tra / có phản hồi → chuyển ARCHIVED để giữ dữ liệu học tập.
-     */
+    // ===== A5 / A6: xóa câu hỏi  =====
+   
     @Transactional
     public QuestionBankResponse.DeleteResult delete(long id, String moderatorEmail) {
         Question q = find(id);
@@ -221,15 +209,12 @@ public class QuestionBankService {
                 .orElseThrow(() -> new AuthenticationCredentialsNotFoundException("Không tìm thấy tài khoản đăng nhập."));
     }
 
-    /**
-     * Câu ngân hàng là câu kiểm tra (is_exercise_question = FALSE) cho cả 3 kỹ năng: mini test và test chương
-     * chỉ lấy câu từ ngân hàng (Quản lý bài kiểm tra, BR-T1); câu luyện tập (TRUE) do bài luyện tập tự tạo.
-     */
+    
     static boolean exerciseFlag(QuestionBankRequest request) {
         return false;
     }
 
-    /** BR-13: lý do phải giữ lại câu hỏi (chỉ lưu trữ), null nếu được xóa vĩnh viễn. */
+    /**  lý do phải giữ lại câu hỏi (chỉ lưu trữ), null nếu được xóa vĩnh viễn. */
     private String retentionReason(Question q, boolean attempted) {
         if (attempted) return "Câu hỏi đã có học viên làm bài.";
         if (queries.isInTest(q.getId())) return "Câu hỏi đang thuộc một bài kiểm tra.";
@@ -268,10 +253,9 @@ public class QuestionBankService {
             case MCQ -> {
                 List<String> options = r.options() == null ? List.of()
                         : r.options().stream().map(o -> o == null ? "" : o.trim()).toList();
-                boolean grammar = skill == Question.Skill.GRAMMAR;
-                if (grammar ? options.size() != 4 : options.size() < 2 || options.size() > 6) {
-                    throw badRequest(grammar ? "Câu trắc nghiệm Ngữ pháp cần đủ 4 lựa chọn A–D."
-                            : "Câu trắc nghiệm cần từ 2 đến 6 lựa chọn.");
+                // Mọi kỹ năng (cả Ngữ pháp) đều 2–6 lựa chọn
+                if (options.size() < 2 || options.size() > 6) {
+                    throw badRequest("Câu trắc nghiệm cần từ 2 đến 6 lựa chọn.");
                 }
                 Set<String> seen = new HashSet<>();
                 for (String option : options) {
@@ -319,7 +303,8 @@ public class QuestionBankService {
                 ObjectNode root = json.createObjectNode();
                 ObjectNode options = root.putObject("options");
                 String correct = null;
-                for (int i = 0; i < GRAMMAR_KEYS.size(); i++) {
+                // Ngữ pháp lưu dạng {"A": .., "B": ..}: chữ A, B, C... theo số lựa chọn (2–6)
+                for (int i = 0; i < answer.options().size(); i++) {
                     options.put(GRAMMAR_KEYS.get(i), answer.options().get(i));
                     if (answer.options().get(i).equals(answer.correctAnswer())) correct = GRAMMAR_KEYS.get(i);
                 }
@@ -369,7 +354,6 @@ public class QuestionBankService {
         }
     }
 
-    /** BR-29: so sánh đáp án sau chuẩn hóa (bỏ khác biệt khoảng trắng, hoa thường, full-width). */
     static boolean sameAnswer(Answer a, Answer b) {
         return a.options().stream().map(QuestionBankService::key).toList()
                 .equals(b.options().stream().map(QuestionBankService::key).toList())

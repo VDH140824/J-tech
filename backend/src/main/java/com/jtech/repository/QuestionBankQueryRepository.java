@@ -34,6 +34,9 @@ public class QuestionBankQueryRepository {
                    l.id AS lesson_id, l.title AS lesson_title, g.structure_name
             """;
 
+    /** testId = 0 trong bộ lọc nghĩa là "Chưa dùng trong bài kiểm tra nào". */
+    public static final long NOT_IN_ANY_TEST = 0L;
+
     public static final String BANK_SKILLS = "q.skill IN ('VOCABULARY', 'KANJI', 'GRAMMAR')";
 
     private final JdbcTemplate db;
@@ -88,7 +91,10 @@ public class QuestionBankQueryRepository {
             sql.append(" AND l.id = ?");
             args.add(f.lessonId());
         }
-        if (f.testId() != null) {
+        if (f.testId() != null && f.testId() == NOT_IN_ANY_TEST) {
+            // Lọc "Chưa dùng trong bài kiểm tra nào": câu không nằm trong đề nào
+            sql.append(" AND NOT EXISTS (SELECT 1 FROM test_question tq WHERE tq.question_id = q.id)");
+        } else if (f.testId() != null) {
             sql.append(" AND EXISTS (SELECT 1 FROM test_question tq WHERE tq.question_id = q.id AND tq.test_id = ?)");
             args.add(f.testId());
         }

@@ -243,8 +243,41 @@ public class StudentConjugationService {
 
     private Item parse(Question q) {
         ConjugationAnswerData.Data d = ConjugationAnswerData.read(q, json);
-        return d == null ? null : new Item(q, d.verb(), d.reading(), d.meaningVi(), d.verbGroup(),
-            d.correctAnswer(), d.acceptedAnswers(), d.options());
+        if (d == null) return null;
+        List<String> accepted = new ArrayList<>(d.acceptedAnswers());
+        String kana = kanaAnswer(d.verb(), d.reading(), d.correctAnswer());
+        if (kana != null && !normalize(kana).equals(normalize(d.correctAnswer()))
+                && accepted.stream().noneMatch(a -> normalize(a).equals(normalize(kana)))) {
+            accepted.add(kana);
+        }
+        return new Item(q, d.verb(), d.reading(), d.meaningVi(), d.verbGroup(),
+            d.correctAnswer(), List.copyOf(accepted), d.options());
+    }
+
+    /**
+     * Đáp án viết bằng Hiragana suy ra từ cách đọc, để câu chỉ có đáp án Kanji vẫn nhận Hiragana.
+     * Ví dụ 住む (すむ), đáp án 住みます: phần Kanji "住" đọc là "す" → すみます.
+     * Bỏ qua 来る vì phần Kanji đổi cách đọc khi chia (来る くる → 来ます きます).
+     */
+    static String kanaAnswer(String verb, String reading, String correct) {
+        if (verb == null || reading == null || correct == null || verb.isBlank() || reading.isBlank()) return null;
+        if (verb.endsWith("来る")) return null;
+        int same = 0;
+        while (same < verb.length() && same < correct.length() && verb.charAt(same) == correct.charAt(same)) same++;
+        while (same > 0 && isKana(verb.charAt(same - 1))) same--; // chỉ giữ phần Kanji đầu (食べる → 食)
+        if (same == 0) return null;
+        String kanjiPart = verb.substring(0, same);
+        if (kanjiPart.chars().anyMatch(StudentConjugationService::isKana)) return null;
+        String verbTail = verb.substring(same);
+        if (!reading.endsWith(verbTail)) return null;
+        String kanjiReading = reading.substring(0, reading.length() - verbTail.length());
+        if (kanjiReading.isEmpty() || !kanjiReading.chars().allMatch(StudentConjugationService::isKana)) return null;
+        String result = kanjiReading + correct.substring(same);
+        return result.chars().allMatch(StudentConjugationService::isKana) ? result : null;
+    }
+
+    private static boolean isKana(int c) {
+        return (c >= '\u3041' && c <= '\u309F') || (c >= '\u30A0' && c <= '\u30FF');
     }
 
     private static int perSession(ConjugationForm form) {

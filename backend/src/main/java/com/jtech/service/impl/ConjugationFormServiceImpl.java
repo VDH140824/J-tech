@@ -46,6 +46,28 @@ public class ConjugationFormServiceImpl implements ConjugationFormService {
     private static final String NOT_ENOUGH_PRACTICE_MESSAGE = "Số câu hỏi luyện tập không đủ cho một lượt làm bài.";
     private static final String INVALID_STATUS_MESSAGE = "Trạng thái không hợp lệ. Chỉ chọn Nháp, Đã xuất bản hoặc Lưu trữ.";
 
+    // ===== Kiểm tra ký tự nhập (giống frontend utils/conjugationValidation.ts) =====
+    /** Chữ Nhật: Hiragana, Katakana, Kanji và dấu lặp 々. */
+    private static final String JP = "\\u3040-\\u30FF\\u3400-\\u4DBF\\u4E00-\\u9FFF\\u3005";
+    private static final Pattern CODE_PATTERN = Pattern.compile("^[A-Z0-9_]+$");
+    private static final Pattern NAME_VI_PATTERN = Pattern.compile("^(?=.*\\p{L})[\\p{L}\\p{M}\\p{N} ().,\\-/]+$");
+    private static final Pattern NAME_JP_PATTERN = Pattern.compile("^(?=.*[" + JP + "])[" + JP + "0-9０-９ ()（）・]+$");
+    private static final Pattern HAS_JP = Pattern.compile("[" + JP + "]");
+    private static final Pattern VERB_PATTERN = Pattern.compile("^[" + JP + "]*[うくぐすつぬぶむる]$");
+    private static final Pattern READING_PATTERN = Pattern.compile("^[\\u3041-\\u309F]+$");
+    private static final Pattern JP_ONLY_PATTERN = Pattern.compile("^[" + JP + "]+$");
+    private static final Pattern MEANING_PATTERN = Pattern.compile("^(?=.*\\p{L})[\\p{L}\\p{M}\\p{N} ().,;\\-/]+$");
+
+    static final String CODE_MESSAGE = "Mã thể chia chỉ gồm chữ in hoa không dấu, số và dấu gạch dưới (ví dụ TE_FORM).";
+    static final String NAME_VI_MESSAGE = "Tên tiếng Việt chỉ gồm chữ, số, dấu cách và các dấu ( ) . , - /.";
+    static final String NAME_JP_MESSAGE = "Tên tiếng Nhật phải viết bằng chữ Nhật (Hiragana, Katakana hoặc Kanji), ví dụ て形.";
+    static final String VERB_MESSAGE = "Động từ phải viết bằng chữ Nhật ở thể từ điển (kết thúc bằng う, く, ぐ, す, つ, ぬ, ぶ, む, る), ví dụ 書く.";
+    static final String READING_MESSAGE = "Cách đọc chỉ gồm chữ Hiragana, ví dụ かく.";
+    static final String MEANING_MESSAGE = "Nghĩa tiếng Việt chỉ gồm chữ, số, dấu cách và các dấu ( ) . , ; - /.";
+    static final String ANSWER_MESSAGE = "Đáp án đúng chỉ gồm chữ Nhật, ví dụ 書いて.";
+    static final String ACCEPTED_MESSAGE = "Cách viết khác chỉ gồm chữ Nhật, ví dụ かいて.";
+    static final String OPTION_MESSAGE = "Phương án nhiễu chỉ gồm chữ Nhật, ví dụ 書きて.";
+
     /** Thứ tự và nhãn các nhóm trong material_content, khớp với frontend/utils/conjugationMaterial.ts. */
     private static final List<String> THEORY_GROUPS = List.of("Nhóm I", "Nhóm II", "Nhóm III");
     private static final Pattern THEORY_SECTION = Pattern.compile("【(Nhóm I{1,3})】\\n?([\\s\\S]*?)(?=\\n*【|$)");
@@ -88,6 +110,7 @@ public class ConjugationFormServiceImpl implements ConjugationFormService {
     public ConjugationFormResponse create(ConjugationFormRequest request, String moderatorEmail) {
         String code = request.code().trim();
         String nameVi = request.nameVi().trim();
+        validateFormText(code, nameVi, request.nameJp().trim(), request.materialContent());
 
         // 4.3.1.1: checkDuplicate(code, nameVi) -> break [isCodeExisted OR isNameExisted] 409 (luồng 3b)
         checkDuplicate(code, nameVi, null);
@@ -124,6 +147,7 @@ public class ConjugationFormServiceImpl implements ConjugationFormService {
 
         String code = request.code().trim();
         String nameVi = request.nameVi().trim();
+        validateFormText(code, nameVi, request.nameJp().trim(), request.materialContent());
 
         // Thể chia không dùng trạng thái Ẩn (HIDDEN)
         if (request.status() == Course.Status.HIDDEN) {
@@ -268,6 +292,7 @@ public class ConjugationFormServiceImpl implements ConjugationFormService {
      * phương án nhiễu trùng đáp án đúng hoặc cách viết khác → lỗi (học viên sẽ có hai phương án đúng).
      */
     private QuestionInput normalizeInput(ConjugationQuestionRequest request) {
+        validateQuestionText(request);
         String correct = request.correctAnswer().trim();
         String correctKey = ConjugationAnswerData.normalize(correct);
         Set<String> answerKeys = new HashSet<>(List.of(correctKey));
@@ -357,6 +382,48 @@ public class ConjugationFormServiceImpl implements ConjugationFormService {
     }
 
     // ===================== private =====================
+
+    /** Mã, tên và quy tắc phải đúng loại ký tự; nhóm quy tắc nào có nội dung thì phải có ví dụ bằng chữ Nhật. */
+    private void validateFormText(String code, String nameVi, String nameJp, String materialContent) {
+        if (!CODE_PATTERN.matcher(code).matches()) throw new IllegalArgumentException(CODE_MESSAGE);
+        if (!NAME_VI_PATTERN.matcher(nameVi).matches()) throw new IllegalArgumentException(NAME_VI_MESSAGE);
+        if (!NAME_JP_PATTERN.matcher(nameJp).matches()) throw new IllegalArgumentException(NAME_JP_MESSAGE);
+        if (materialContent == null) return;
+        Matcher m = THEORY_SECTION.matcher(materialContent.replace("\r\n", "\n"));
+        while (m.find()) {
+            String text = m.group(2).trim();
+            if (!text.isEmpty() && !HAS_JP.matcher(text).find()) {
+                throw new IllegalArgumentException("Quy tắc " + m.group(1)
+                        + " phải có ví dụ bằng chữ Nhật, ví dụ 書く → 書きます.");
+            }
+        }
+    }
+
+    /** Động từ, cách đọc, đáp án, cách viết khác, phương án nhiễu phải là chữ Nhật; ô không bắt buộc để trống thì bỏ qua. */
+    private void validateQuestionText(ConjugationQuestionRequest request) {
+        if (!VERB_PATTERN.matcher(request.verb().trim()).matches()) throw new IllegalArgumentException(VERB_MESSAGE);
+        String reading = trimToNull(request.reading());
+        if (reading != null && !READING_PATTERN.matcher(reading).matches()) {
+            throw new IllegalArgumentException(READING_MESSAGE);
+        }
+        String meaning = trimToNull(request.meaningVi());
+        if (meaning != null && !MEANING_PATTERN.matcher(meaning).matches()) {
+            throw new IllegalArgumentException(MEANING_MESSAGE);
+        }
+        if (!JP_ONLY_PATTERN.matcher(request.correctAnswer().trim()).matches()) {
+            throw new IllegalArgumentException(ANSWER_MESSAGE);
+        }
+        checkJapaneseList(request.acceptedAnswers(), ACCEPTED_MESSAGE);
+        checkJapaneseList(request.options(), OPTION_MESSAGE);
+    }
+
+    private static void checkJapaneseList(List<String> values, String message) {
+        if (values == null) return;
+        for (String value : values) {
+            String v = value == null ? "" : value.trim();
+            if (!v.isEmpty() && !JP_ONLY_PATTERN.matcher(v).matches()) throw new IllegalArgumentException(message);
+        }
+    }
 
     private ConjugationForm findForm(Long id) {
         return conjugationFormRepository.findById(id)
