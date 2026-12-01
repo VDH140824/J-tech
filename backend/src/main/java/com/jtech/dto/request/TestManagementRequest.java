@@ -30,7 +30,7 @@ public record TestManagementRequest(
  
         @NotNull(message = "Vui lòng nhập thời gian làm bài.")
         @Min(value = 5, message = "Thời gian làm bài tối thiểu 5 phút.")
-        @Max(value = 30, message = "Thời gian làm bài tối đa 30 phút.")
+        @Max(value = 40, message = "Thời gian làm bài tối đa 40 phút.")
         Integer durationMinutes,
  
         @NotNull(message = "Vui lòng nhập điểm đạt.")

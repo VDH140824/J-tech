@@ -42,8 +42,9 @@ function displayAnswer(question: GrammarQuestion): string {
     const answer = data as { options?: unknown; correctAnswer?: unknown };
     if (!answer.options || typeof answer.options !== "object") return displayValue(question.answerData);
     const options = answer.options as Record<string, unknown>;
-    const keys = ["A", "B", "C", "D"] as const;
-    if (keys.some((key) => typeof options[key] !== "string") || !keys.includes(answer.correctAnswer as typeof keys[number])) {
+    // Câu Ngữ pháp có 2–6 lựa chọn (A–F): chỉ hiện các chữ có trong đáp án
+    const keys = ["A", "B", "C", "D", "E", "F"].filter((key) => typeof options[key] === "string");
+    if (keys.length < 2 || !keys.includes(String(answer.correctAnswer))) {
       return displayValue(question.answerData);
     }
     return keys.map((key) => `${key}. ${options[key]}${answer.correctAnswer === key ? " (Đúng)" : ""}`).join("\n");

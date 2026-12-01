@@ -69,14 +69,14 @@ public class QuestionBankController {
         return ResponseEntity.created(URI.create("/api/moderator/question-bank/" + created.summary().id())).body(created);
     }
 
-    /** A3 / A4: sửa câu hỏi (BR-29). */
+    /** A3 / A4: sửa câu hỏi . */
     @PutMapping("/{id}")
     public ResponseEntity<QuestionBankResponse.Detail> update(@PathVariable Long id,
             @Valid @RequestBody QuestionBankRequest request, Principal principal) {
         return ResponseEntity.ok(service.update(id, request, principal.getName()));
     }
 
-    /** A5: xóa vĩnh viễn khi BR-13 cho phép (409 nếu phải lưu trữ). */
+    /** A5: xóa vĩnh viễn khi cho phép. */
     @DeleteMapping("/{id}")
     public ResponseEntity<QuestionBankResponse.DeleteResult> delete(@PathVariable Long id, Principal principal) {
         return ResponseEntity.ok(service.delete(id, principal.getName()));

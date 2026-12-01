@@ -15,6 +15,14 @@ import {
   parseMaterialContent,
 } from "../../utils/conjugationMaterial";
 import type { VerbGroupKey } from "../../utils/conjugationMaterial";
+import {
+  VALIDATION_MESSAGES,
+  hasJapanese,
+  isValidCode,
+  isValidNameJp,
+  isValidNameVi,
+  ruleMessage,
+} from "../../utils/conjugationValidation";
 import "./ConjugationFormModal.css";
 
 // Form "Thêm thể chia" (UC-47, luồng 3.1) và "Sửa thể chia" (sd Update Conjugation Form), dạng modal giống LessonFormModal.
@@ -25,7 +33,7 @@ import "./ConjugationFormModal.css";
 const MOD_COLOR = "#0d9488";
 
 // Nội dung thông báo theo mục 5.3 (Application Messages List) của SRS.
-// MSG32 phải giống hệt hằng MSG32 trong ConjugationFormServiceImpl.java (dùng để nhận diện lỗi BR-111 từ server).
+// MSG32 phải giống hệt hằng MSG32 trong ConjugationFormServiceImpl.java.
 const MESSAGES = {
   MSG09: "Nội dung * là bắt buộc, không được để trống.",
   MSG23: "Quá số kí tự quy định, vui lòng nhập lại.",
@@ -212,6 +220,18 @@ export function ConjugationFormModal({
       if (!errors[field] && form[field].trim().length > max)
         errors[field] = MESSAGES.MSG23;
     }
+    // Loại ký tự: mã, tên Việt, tên Nhật; quy tắc mỗi nhóm phải có ví dụ chữ Nhật (backend kiểm tra lại).
+    if (!errors.code && !isValidCode(form.code))
+      errors.code = VALIDATION_MESSAGES.code;
+    if (!errors.nameVi && !isValidNameVi(form.nameVi))
+      errors.nameVi = VALIDATION_MESSAGES.nameVi;
+    if (!errors.nameJp && !isValidNameJp(form.nameJp))
+      errors.nameJp = VALIDATION_MESSAGES.nameJp;
+    for (const group of GROUP_FIELDS) {
+      if (!errors[group.key] && !hasJapanese(form[group.key])) {
+        errors[group.key] = ruleMessage(group.label);
+      }
+    }
     const questions = Number(form.questionsPerPractice);
     if (
       !errors.questionsPerPractice &&
@@ -224,7 +244,7 @@ export function ConjugationFormModal({
     if (!Number.isInteger(order) || order < 0) {
       errors.displayOrder = "Thứ tự hiển thị phải là số nguyên từ 0 trở lên.";
     }
-    // BR-111: chặn sớm trên trình duyệt; backend vẫn kiểm tra lại (3.3.1.6 validatePublishQuota).
+    //  chặn sớm trên trình duyệt; backend vẫn kiểm tra lại (3.3.1.6 validatePublishQuota).
     if (
       isEdit &&
       form.status === "PUBLISHED" &&
@@ -259,7 +279,7 @@ export function ConjugationFormModal({
     } else if (status === 404) {
       showError(serverMsg || "Thể chia không còn tồn tại."); // Update 3.4 (break [form không tồn tại])
     } else if (status === 400 && serverMsg === MESSAGES.MSG32) {
-      showError(MESSAGES.MSG32, { questionsPerPractice: MESSAGES.MSG32 }); // Update 3.6 (BR-111)
+      showError(MESSAGES.MSG32, { questionsPerPractice: MESSAGES.MSG32 }); // Update 3.6
     } else if (status === 400) {
       showError(serverMsg || MESSAGES.MSG09);
     } else if (status === 403) {

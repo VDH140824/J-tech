@@ -24,6 +24,8 @@ const SKILLS: ReadonlyArray<{ type: string; name: string; color: string }> = [
   { type: "READING", name: "Đọc hiểu", color: "#DB2777" },
 ];
 const SKILL_NAME: Record<string, string> = Object.fromEntries(SKILLS.map((s) => [s.type, s.name]));
+// Khung "Tiến độ" ở trang chủ không hiển thị Đọc hiểu
+const PROGRESS_SKILLS = SKILLS.filter((s) => s.type !== "READING");
 const WEEK = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 
 // ===== Biểu tượng (SVG nét, không dùng emoji) =====
@@ -129,19 +131,19 @@ export function StudentHomeDashboard() {
   const next = lastSection ?? current?.sections.find((s) => !s.lesson.completed);
   const nextLesson = next?.lesson;
 
-  // Mini test / Test chương của khóa đang học
+  // Mini test của khóa đang học (chưa có Test chương nên không đếm)
   const tests = useQuery({
     queryKey: ["home-test-status", user?.id, current?.course.id],
     queryFn: ({ signal }) => getCourseTestStatuses(current!.course.id, signal),
     enabled: current !== undefined,
   });
-  const testParts = (["MINI_TEST", "CHAPTER_TEST"] as const).map((type) => {
+  const testParts = (["MINI_TEST"] as const).map((type) => {
     const list = (tests.data ?? []).filter((t) => t.testType === type);
     const done = list.filter((t) => t.passed).length; // số bài đã đạt
     return {
       type,
-      name: type === "MINI_TEST" ? "Mini test" : "Test chương",
-      color: type === "MINI_TEST" ? "#7C3AED" : "#475569",
+      name: "Mini test",
+      color: "#7C3AED",
       done,
       total: list.length,
       percent: list.length ? Math.round((done / list.length) * 100) : 0,
@@ -318,7 +320,7 @@ export function StudentHomeDashboard() {
             <h2 id="sh-progress-title">Tiến độ {current?.course.name ?? "khóa học"}</h2>
             <Link to={current ? `/progress?courseId=${current.course.id}` : "/progress"}>Xem chi tiết</Link>
           </div>
-          {SKILLS.map((skill) => {
+          {PROGRESS_SKILLS.map((skill) => {
             const items = (current?.sections ?? []).filter((s) => s.lesson.skillType === skill.type);
             const c = count(items);
             return (

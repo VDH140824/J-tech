@@ -47,32 +47,52 @@ export interface ConjugationFormQuery {
 }
 
 /** sd View Conjugation Forms, message 1.1: GET /api/moderator/conjugation-forms */
-export async function getConjugationForms(query: ConjugationFormQuery): Promise<ConjugationFormPage> {
-  const { data } = await apiClient.get<ConjugationFormPage>("/moderator/conjugation-forms", { params: query });
+export async function getConjugationForms(
+  query: ConjugationFormQuery,
+): Promise<ConjugationFormPage> {
+  const { data } = await apiClient.get<ConjugationFormPage>(
+    "/moderator/conjugation-forms",
+    { params: query },
+  );
   return data;
 }
 
 /** Message 3.3 trong sequence diagram: POST /api/moderator/conjugation-forms */
-export async function createConjugationForm(payload: ConjugationFormInput): Promise<ConjugationFormSummary> {
-  const { data } = await apiClient.post<ConjugationFormSummary>("/moderator/conjugation-forms", payload);
+export async function createConjugationForm(
+  payload: ConjugationFormInput,
+): Promise<ConjugationFormSummary> {
+  const { data } = await apiClient.post<ConjugationFormSummary>(
+    "/moderator/conjugation-forms",
+    payload,
+  );
   return data;
 }
 
 /** sd Update Conjugation Form, message 3.3: PUT /api/moderator/conjugation-forms/{id} */
-export async function updateConjugationForm(id: number, payload: ConjugationFormInput): Promise<ConjugationFormSummary> {
-  const { data } = await apiClient.put<ConjugationFormSummary>(`/moderator/conjugation-forms/${id}`, payload);
+export async function updateConjugationForm(
+  id: number,
+  payload: ConjugationFormInput,
+): Promise<ConjugationFormSummary> {
+  const { data } = await apiClient.put<ConjugationFormSummary>(
+    `/moderator/conjugation-forms/${id}`,
+    payload,
+  );
   return data;
 }
 
-/** Kết quả của sd Delete / Archive Conjugation Form. archived = true: chỉ chuyển sang Lưu trữ (BR-88). */
+/** Kết quả của sd Delete / Archive Conjugation Form. archived = true: chỉ chuyển sang Lưu trữ  */
 export interface DeleteConjugationFormResult {
   id: number;
   archived: boolean;
 }
 
 /** sd Delete / Archive Conjugation Form, message 3.1: DELETE /api/moderator/conjugation-forms/{id} */
-export async function deleteConjugationForm(id: number): Promise<DeleteConjugationFormResult> {
-  const { data } = await apiClient.delete<DeleteConjugationFormResult>(`/moderator/conjugation-forms/${id}`);
+export async function deleteConjugationForm(
+  id: number,
+): Promise<DeleteConjugationFormResult> {
+  const { data } = await apiClient.delete<DeleteConjugationFormResult>(
+    `/moderator/conjugation-forms/${id}`,
+  );
   return data;
 }
 
@@ -98,15 +118,24 @@ export interface PracticeQuestion {
 }
 
 /** SD-29.5, message 1.1: GET /api/moderator/conjugation-forms/{id}/practice-questions */
-export async function getPracticeQuestions(id: number, difficulty?: QuestionDifficulty): Promise<PracticeQuestion[]> {
-  const { data } = await apiClient.get<PracticeQuestion[]>(`/moderator/conjugation-forms/${id}/practice-questions`, {
-    params: difficulty ? { difficulty } : undefined,
-  });
+export async function getPracticeQuestions(
+  id: number,
+  difficulty?: QuestionDifficulty,
+): Promise<PracticeQuestion[]> {
+  const { data } = await apiClient.get<PracticeQuestion[]>(
+    `/moderator/conjugation-forms/${id}/practice-questions`,
+    {
+      params: difficulty ? { difficulty } : undefined,
+    },
+  );
   return data;
 }
 
 /** SD-29.5, message 3.1: PUT /api/moderator/conjugation-forms/{id}/practice-questions */
-export async function updatePracticeQuestions(id: number, questionIds: number[]): Promise<ConjugationFormSummary> {
+export async function updatePracticeQuestions(
+  id: number,
+  questionIds: number[],
+): Promise<ConjugationFormSummary> {
   const { data } = await apiClient.put<ConjugationFormSummary>(
     `/moderator/conjugation-forms/${id}/practice-questions`,
     questionIds,
@@ -130,8 +159,14 @@ export interface ConjugationQuestionInput {
 }
 
 /** POST /api/moderator/conjugation-forms/{id}/questions */
-export async function createConjugationQuestion(formId: number, payload: ConjugationQuestionInput): Promise<PracticeQuestion> {
-  const { data } = await apiClient.post<PracticeQuestion>(`/moderator/conjugation-forms/${formId}/questions`, payload);
+export async function createConjugationQuestion(
+  formId: number,
+  payload: ConjugationQuestionInput,
+): Promise<PracticeQuestion> {
+  const { data } = await apiClient.post<PracticeQuestion>(
+    `/moderator/conjugation-forms/${formId}/questions`,
+    payload,
+  );
   return data;
 }
 
@@ -149,6 +184,11 @@ export async function updateConjugationQuestion(
 }
 
 /** DELETE /api/moderator/conjugation-forms/{id}/questions/{questionId} (xóa mềm) */
-export async function deleteConjugationQuestion(formId: number, questionId: number): Promise<void> {
-  await apiClient.delete(`/moderator/conjugation-forms/${formId}/questions/${questionId}`);
+export async function deleteConjugationQuestion(
+  formId: number,
+  questionId: number,
+): Promise<void> {
+  await apiClient.delete(
+    `/moderator/conjugation-forms/${formId}/questions/${questionId}`,
+  );
 }

@@ -9,6 +9,13 @@ import {
   type QuestionDifficulty,
   type VerbGroup,
 } from "../../api/conjugationFormApi";
+import {
+  VALIDATION_MESSAGES,
+  isJapaneseOnly,
+  isValidMeaning,
+  isValidReading,
+  isValidVerb,
+} from "../../utils/conjugationValidation";
 
 const MOD_COLOR = "#0d9488";
 
@@ -98,8 +105,23 @@ export function ConjugationQuestionModal({
   const validate = () => {
     const next: Partial<Record<keyof FormState, string>> = {};
     if (!state.verb.trim()) next.verb = "Vui lòng nhập động từ.";
+    else if (!isValidVerb(state.verb)) next.verb = VALIDATION_MESSAGES.verb;
+    if (state.reading.trim() && !isValidReading(state.reading))
+      next.reading = VALIDATION_MESSAGES.reading;
+    if (state.meaningVi.trim() && !isValidMeaning(state.meaningVi))
+      next.meaningVi = VALIDATION_MESSAGES.meaningVi;
     if (!state.correctAnswer.trim())
       next.correctAnswer = "Vui lòng nhập đáp án đúng.";
+    else if (!isJapaneseOnly(state.correctAnswer))
+      next.correctAnswer = VALIDATION_MESSAGES.correctAnswer;
+    if (
+      state.acceptedAnswers
+        .split(/[,、]/)
+        .some((v) => v.trim() && !isJapaneseOnly(v))
+    )
+      next.acceptedAnswers = VALIDATION_MESSAGES.acceptedAnswers;
+    if (state.options.some((v) => v.trim() && !isJapaneseOnly(v)))
+      next.options = VALIDATION_MESSAGES.options;
     if (!state.verbGroup) next.verbGroup = "Vui lòng chọn nhóm động từ.";
     if (!state.difficulty) next.difficulty = "Vui lòng chọn độ khó.";
     setErrors(next);
@@ -206,7 +228,7 @@ export function ConjugationQuestionModal({
               {fieldError("verb")}
             </label>
             <label className="modal-field-group">
-              <span className="modal-label">Cách đọc</span>
+              <span className="modal-label">Cách đọc (Hiragana)</span>
               <input
                 className="modal-input"
                 maxLength={50}
@@ -215,6 +237,7 @@ export function ConjugationQuestionModal({
                 placeholder="かく"
                 onChange={(e) => set("reading", e.target.value)}
               />
+              {fieldError("reading")}
             </label>
             <label className="modal-field-group">
               <span className="modal-label">Nghĩa tiếng Việt</span>
@@ -226,6 +249,7 @@ export function ConjugationQuestionModal({
                 placeholder="viết"
                 onChange={(e) => set("meaningVi", e.target.value)}
               />
+              {fieldError("meaningVi")}
             </label>
             <label className="modal-field-group">
               <span className="modal-label">Nhóm động từ *</span>
@@ -297,6 +321,7 @@ export function ConjugationQuestionModal({
               placeholder="かいて"
               onChange={(e) => set("acceptedAnswers", e.target.value)}
             />
+            {fieldError("acceptedAnswers")}
           </label>
 
           <div className="modal-field-group" style={{ marginTop: "10px" }}>
@@ -327,6 +352,7 @@ export function ConjugationQuestionModal({
                 />
               ))}
             </div>
+            {fieldError("options")}
           </div>
 
           <label className="modal-field-group" style={{ marginTop: "10px" }}>
