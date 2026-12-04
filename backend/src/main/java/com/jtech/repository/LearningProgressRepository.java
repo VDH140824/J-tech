@@ -6,6 +6,7 @@ import com.jtech.dto.response.VocabularyTestResponse;
 import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
@@ -15,9 +16,12 @@ public class LearningProgressRepository {
     public enum ContentType { VOCABULARY, KANJI, GRAMMAR }
     private final JdbcTemplate db;
     private final ObjectMapper json;
-    public LearningProgressRepository(JdbcTemplate db, ObjectMapper json) {
+    private final SystemSettingRepository settings;
+
+    public LearningProgressRepository(JdbcTemplate db, ObjectMapper json, SystemSettingRepository settings) {
         this.db = db;
         this.json = json;
+        this.settings = settings;
     }
 
     public boolean isPublished(ContentType type, long contentId) {
@@ -76,9 +80,8 @@ public class LearningProgressRepository {
         return java.util.Objects.requireNonNull(key.getKey()).longValue();
     }
 
-        public java.util.Optional<Long> findEnabledCoinReward(String activityType) {
-        return db.query("SELECT coin_amount FROM coin_reward_rule WHERE activity_type=? AND enabled=TRUE",
-            (rs, row) -> rs.getLong(1), activityType).stream().findFirst();
+    public Optional<Long> findEnabledCoinReward(String activityType) {
+        return settings.findEnabledCoinReward(activityType);
     }
 
 

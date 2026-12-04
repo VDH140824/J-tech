@@ -68,14 +68,12 @@
                 <includes>
                     <include>20261104_learning_streak.sql</include>
                     <include>20261104_coin_reward_exp.sql</include>
-                    <include>20261104_coin_rules.sql</include>
                     <include>20261104_feedback_roles.sql</include>
                     <include>20261104_feedback_version.sql</include>
                     <include>20261105_correct_reward_frames.sql</include>
                     <include>20261105_correct_reward_avatars.sql</include>
                     <include>20261116_game_results.sql</include>
                     <include>20261129_game_result_score.sql</include>
-                    <include>20261117_learning_reminder.sql</include>
                 </includes>
             </resource>
         </resources>

@@ -20,8 +20,8 @@ export function ClassCreateModal({ onClose, onCreated }: { onClose: () => void; 
     const detail = description.trim();
     if (!value) return setError("Vui lòng nhập mã lớp.");
     if (value.length > 30) return setError("Mã lớp không được vượt quá 30 ký tự.");
-    if (!/^(?=.*[A-Za-z])(?=.*[0-9])[A-Za-z0-9]+$/.test(value)) {
-      return setError("Mã lớp chỉ dùng chữ cái A–Z, a–z và số 0–9, có ít nhất một chữ cái và một chữ số.");
+    if (!/^(?=.*[A-Za-z])(?=.*[0-9])[A-Za-z0-9_-]+$/.test(value)) {
+      return setError("Mã lớp chỉ dùng chữ cái A–Z, a–z, số 0–9, dấu _ và dấu -. Mã phải có ít nhất một chữ cái và một chữ số.");
     }
     if (Array.from(detail).length > 100) return setError("Mô tả không được vượt quá 100 ký tự.");
     submitting.current = true;
@@ -53,7 +53,7 @@ export function ClassCreateModal({ onClose, onCreated }: { onClose: () => void; 
         <label htmlFor="class-code">Mã lớp <span className="class-create-required">*</span></label>
         <input id="class-code" autoFocus value={code} disabled={busy} placeholder="Ví dụ: SE1601"
           onChange={(event) => setCode(event.target.value)} aria-describedby="class-code-help" />
-        <small id="class-code-help">Tối đa 30 ký tự. Chỉ dùng A–Z, a–z và 0–9, có ít nhất một chữ cái và một chữ số.</small>
+        <small id="class-code-help">Tối đa 30 ký tự. Chỉ dùng A–Z, a–z, 0–9, _ và -. Phải có ít nhất một chữ cái và một chữ số.</small>
         <label htmlFor="class-description">Mô tả lớp học</label>
         <textarea id="class-description" rows={3} value={description} disabled={busy}
           placeholder="Nhập mô tả hoặc ghi chú cho lớp học…"

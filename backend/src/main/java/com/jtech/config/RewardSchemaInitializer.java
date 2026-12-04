@@ -25,7 +25,6 @@ public class RewardSchemaInitializer implements ApplicationRunner {
             if (!hasColumn(connection, "user_account", "exp_balance")) {
                 ScriptUtils.executeSqlScript(connection, migration("20261104_coin_reward_exp.sql"));
             }
-            ScriptUtils.executeSqlScript(connection, migration("20261104_coin_rules.sql"));
             if (!hasColumn(connection, "feedback", "version")) {
                 ScriptUtils.executeSqlScript(connection, migration("20261104_feedback_version.sql"));
             }
@@ -36,7 +35,6 @@ public class RewardSchemaInitializer implements ApplicationRunner {
             if (!hasColumn(connection, "game_result", "score")) {
                 ScriptUtils.executeSqlScript(connection, migration("20261129_game_result_score.sql"));
             }
-            ScriptUtils.executeSqlScript(connection, migration("20261117_learning_reminder.sql"));
         }
     }
 

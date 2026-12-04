@@ -107,12 +107,13 @@ class ClassServiceTest {
     }
 
     //updateClass_success
-    @Test
-    void UTCID05() {
+    @ParameterizedTest
+    @ValueSource(strings = {"1NEWCODE", "JP_5", "JP-5", "JPD133_SE-2027"})
+    void UTCID05(String code) {
         var classroom = prepareUpdate();
         when(classRepository.countStudents(10L)).thenReturn(32L);
-        var result = service.updateClass(10L, new ClassRequest(" 1NEWCODE ", " Mô tả ", "CLOSED"));
-        assertEquals("1NEWCODE", result.code());
+        var result = service.updateClass(10L, new ClassRequest(" " + code + " ", " Mô tả ", "CLOSED"));
+        assertEquals(code, result.code());
         assertEquals("Mô tả", result.description());
         assertEquals(ClassroomStatus.CLOSED, result.status());
         assertEquals(32, result.studentCount());
@@ -145,7 +146,7 @@ class ClassServiceTest {
     //updateClass_invalidCode
     @ParameterizedTest
     @NullAndEmptySource
-    @ValueSource(strings = {" ", "JP N5", "JP@N5", "JP", "1601", "JP_5", "JP-5", "Lớp5",
+    @ValueSource(strings = {" ", "JP N5", "JP@N5", "JP", "1601", "JP_-", "16_-01", "Lớp5",
             "A234567890123456789012345678901"})
     void UTCID08(String code) {
         prepareUpdate();
@@ -204,13 +205,14 @@ class ClassServiceTest {
     }
 
     //createClass_success
-    @Test
-    void UTCID14() {
+    @ParameterizedTest
+    @ValueSource(strings = {"jpN501", "JP_5", "JP-5", "JPD133_SE-2027"})
+    void UTCID14(String code) {
         when(userRepository.findByEmail("mod@example.com")).thenReturn(Optional.of(moderator));
-        var result = service.createClass(new ClassRequest(" jpN501 ", " Mô tả ", "ARCHIVED"));
+        var result = service.createClass(new ClassRequest(" " + code + " ", " Mô tả ", "ARCHIVED"));
         var saved = org.mockito.ArgumentCaptor.forClass(Classroom.class);
         verify(classRepository).saveAndFlush(saved.capture());
-        assertEquals("jpN501", saved.getValue().getCode());
+        assertEquals(code, saved.getValue().getCode());
         assertEquals(12L, saved.getValue().getModeratorId());
         assertEquals(ClassroomStatus.ARCHIVED, result.status());
         assertEquals("Mô tả", result.description());
@@ -221,7 +223,7 @@ class ClassServiceTest {
     //createClass_invalidCode
     @ParameterizedTest
     @NullAndEmptySource
-    @ValueSource(strings = {"   ", "JP N5", "JP/N5", "JP@N5", "JP", "1601", "JP_5", "JP-5", "Lớp5",
+    @ValueSource(strings = {"   ", "JP N5", "JP/N5", "JP@N5", "JP", "1601", "JP_-", "16_-01", "Lớp5",
             "ABCDEFGHIJKLMNOPQRSTUVWXYZ12345"})
     void UTCID15(String code) {
         assertThrows(IllegalArgumentException.class, () -> service.createClass(new ClassRequest(code, null, "ACTIVE")));

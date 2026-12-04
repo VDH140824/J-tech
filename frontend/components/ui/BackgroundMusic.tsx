@@ -5,7 +5,7 @@ const MUSIC_URL =
   "https://res.cloudinary.com/keticbsk/video/upload/v1785996208/Japanese_Music_Nh%E1%BA%A1c_Nh%E1%BA%ADt_B%E1%BA%A3n_Hay_Nh%E1%BA%A5t_Nh%E1%BA%A1c_Anime_Bu%E1%BB%93n_Nh%E1%BA%B9_Nh%C3%A0ng_om5uhw.mp3";
 
 /** Routes where background music should play */
-const MUSIC_ROUTES = ["/", "/home", "/login"];
+const MUSIC_ROUTES = ["/", "/home", "/login", "/games/campus-3d"];
 
 export function BackgroundMusic() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -81,6 +81,10 @@ export function BackgroundMusic() {
           align-items: flex-start;
           gap: 8px;
           font-family: 'Inter', sans-serif;
+        }
+
+        body:has(.campus-3d-viewport-expanded) .bg-music-widget {
+          display: none;
         }
 
         .bg-music-volume-bar {

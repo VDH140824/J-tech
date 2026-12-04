@@ -7,6 +7,7 @@ import static org.mockito.Mockito.*;
 import com.cloudinary.Cloudinary;
 import com.cloudinary.Uploader;
 import com.jtech.entity.User;
+import com.jtech.repository.SystemSettingRepository;
 import java.security.Principal;
 import java.util.List;
 import java.util.Map;
@@ -26,7 +27,8 @@ class RewardAdminServiceTest {
     private final FeedbackService access = mock(FeedbackService.class);
     private final Cloudinary cloud = mock(Cloudinary.class);
     private final Uploader uploader = mock(Uploader.class);
-    private final RewardAdminService service = new RewardAdminService(db, access, cloud);
+    private final SystemSettingRepository settings = mock(SystemSettingRepository.class);
+    private final RewardAdminService service = new RewardAdminService(db, access, cloud, settings);
     private final Principal admin = () -> "admin@example.com";
     private final RewardAdminService.Item item = new RewardAdminService.Item(
         "BADGE", "  Scholar  ", "  Achievement badge  ", 80L, "ACTIVE"
@@ -42,6 +44,29 @@ class RewardAdminServiceTest {
     @AfterEach
     void tearDown() {
         TransactionSynchronizationManager.clearSynchronization();
+    }
+
+    @Test
+    void readsCoinRulesFromSettingsWithTheExistingApiFields() {
+        when(settings.findCoinRewardRules()).thenReturn(List.of(
+            new SystemSettingRepository.CoinRewardRule("READING", 15L, true)
+        ));
+
+        assertEquals(List.of(Map.of("activity_type", "READING", "coin_amount", 15L, "enabled", true)),
+            service.rules(admin));
+    }
+
+    @Test
+    void validatesAllCoinRulesBeforeSavingAny() {
+        var reading = new RewardAdminService.Rule("READING", 15L, true);
+        var listening = new RewardAdminService.Rule("LISTENING", 12L, false);
+
+        assertThrows(IllegalArgumentException.class, () -> service.saveRules(admin, List.of(reading, reading)));
+        verifyNoInteractions(settings);
+
+        service.saveRules(admin, List.of(reading, listening));
+        verify(settings).saveCoinRewardRule("READING", 15L, true, 20L);
+        verify(settings).saveCoinRewardRule("LISTENING", 12L, false, 20L);
     }
 
     @Test

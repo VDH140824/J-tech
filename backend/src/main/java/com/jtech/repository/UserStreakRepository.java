@@ -39,16 +39,15 @@ public class UserStreakRepository {
                     SELECT 1 FROM study_session s WHERE s.user_id=u.id AND s.study_date=?
                         AND s.status='COMPLETED' AND s.is_qualified=TRUE AND s.completed_at IS NOT NULL
                 )
-                AND NOT EXISTS (
-                    SELECT 1 FROM learning_reminder_sent sent
-                    WHERE sent.user_id=u.id AND sent.reminder_date=?
-                )
+                AND (u.last_learning_reminder_date IS NULL OR u.last_learning_reminder_date < ?)
             """, day, day);
     }
 
     public boolean markLearningReminderSent(long studentId, LocalDate day) {
-        return db.update("INSERT IGNORE INTO learning_reminder_sent(user_id,reminder_date) VALUES(?,?)",
-            studentId, day) == 1;
+        return db.update("""
+            UPDATE user_account SET last_learning_reminder_date=?
+            WHERE id=? AND (last_learning_reminder_date IS NULL OR last_learning_reminder_date < ?)
+            """, day, studentId, day) == 1;
     }
 
     public void saveCompletedSession(long studentId, String type, String referenceColumn,
