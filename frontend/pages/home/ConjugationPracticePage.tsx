@@ -35,7 +35,7 @@ const GROUPS: ReadonlyArray<{ value: VerbGroupFilter; label: string }> = [
 ];
 const DISPLAYS: ReadonlyArray<{ value: Display; label: string }> = [
   { value: "furigana", label: "Kanji + Furigana" },
-  { value: "kanji", label: "Chỉ Kanji" },
+  { value: "kanji", label: "Kanji" },
   { value: "kana", label: "Hiragana" },
 ];
 
@@ -163,9 +163,10 @@ export function ConjugationPracticePage() {
   const doneCount = Object.keys(checked).length;
   const useChoices = mode === "choice" && !!question?.options?.length;
 
+  // preventScroll: chuyển con trỏ sang nút / ô nhập mà không cuộn trang (tránh trang bị nhảy).
   useEffect(() => {
-    if (feedback) nextRef.current?.focus();
-    else if (!useChoices) inputRef.current?.focus();
+    if (feedback) nextRef.current?.focus({ preventScroll: true });
+    else if (!useChoices) inputRef.current?.focus({ preventScroll: true });
   }, [index, feedback, useChoices, run]);
 
   const changeDisplay = (value: Display) => {
@@ -277,8 +278,9 @@ export function ConjugationPracticePage() {
   const nextLabel = isLast ? "Xem kết quả" : "Từ tiếp theo";
 
   return (
-    <div className="cj2-page">
+    <div className="cj2-page is-practice">
       <ConjugationFormTiles
+        compact
         activeId={formId}
         onSelect={(form) =>
           form.id !== formId &&
@@ -316,16 +318,28 @@ export function ConjugationPracticePage() {
           </div>
         )}
 
-        <div className="cj2-controls">
-          <button
-            type="button"
-            className="cj2-help-btn"
-            aria-label="Hướng dẫn"
-            aria-expanded={showHelp}
-            onClick={() => setShowHelp((v) => !v)}
-          >
-            ?
-          </button>
+        {/* Một hàng công cụ: hướng dẫn, cách chia, nhóm, độ khó, hình thức, hiển thị */}
+        <div className="cj2-toolbar">
+          <div className="cj2-help-wrap">
+            <button
+              type="button"
+              className="cj2-help-btn"
+              aria-label="Hướng dẫn"
+              aria-expanded={showHelp}
+              onClick={() => setShowHelp((v) => !v)}
+            >
+              ?
+            </button>
+            {/* Hướng dẫn hiện dạng khung nổi, không chèn vào giữa trang */}
+            {showHelp && (
+              <p className="cj2-help cj2-help-pop" role="note">
+                Chia động từ sang <b>{formName}</b>. Chọn nhóm động từ, độ khó
+                và hình thức làm bài (tự gõ hoặc trắc nghiệm); đổi lựa chọn sẽ
+                bắt đầu lượt mới ngay. Đáp án nhập được bằng Kanji hoặc
+                Hiragana. Làm hết lượt thì kết quả được lưu vào tiến độ học tập.
+              </p>
+            )}
+          </div>
           <button
             type="button"
             className="cj2-btn cj2-btn-outline"
@@ -335,29 +349,30 @@ export function ConjugationPracticePage() {
             💡 Xem cách chia
           </button>
 
-          <fieldset className="cj2-radio-box is-dashed">
-            <legend>Nhóm động từ:</legend>
-            {GROUPS.map((option) => {
-              const count = counts[String(option.value)];
-              return (
-                <label
-                  key={option.value}
-                  title={count !== undefined ? `${count} câu` : undefined}
-                >
-                  <input
-                    type="radio"
-                    name="cj2-group"
-                    checked={group === option.value}
+          <label className="cj2-select">
+            Nhóm động từ:
+            <select
+              value={group}
+              onChange={(event) =>
+                changeSetup({ group: parseGroup(event.target.value) })
+              }
+            >
+              {GROUPS.map((option) => {
+                const count = counts[String(option.value)];
+                return (
+                  <option
+                    key={option.value}
+                    value={option.value}
                     disabled={
                       !!detail.data && count === 0 && group !== option.value
                     }
-                    onChange={() => changeSetup({ group: option.value })}
-                  />
-                  {option.label}
-                </label>
-              );
-            })}
-          </fieldset>
+                  >
+                    {option.label}
+                  </option>
+                );
+              })}
+            </select>
+          </label>
 
           <label className="cj2-select">
             Độ khó:
@@ -374,61 +389,49 @@ export function ConjugationPracticePage() {
               ))}
             </select>
           </label>
-        </div>
 
-        <div className="cj2-controls is-right">
-          <fieldset className="cj2-radio-box">
-            <legend>Hình thức:</legend>
-            <label>
-              <input
-                type="radio"
-                name="cj2-mode"
-                checked={mode === "typed"}
-                onChange={() => changeSetup({ mode: "typed" })}
-              />
+          <div className="cj2-segment" role="group" aria-label="Hình thức">
+            <button
+              type="button"
+              aria-pressed={mode === "typed"}
+              onClick={() => mode !== "typed" && changeSetup({ mode: "typed" })}
+            >
               Nhập đáp án
-            </label>
-            <label>
-              <input
-                type="radio"
-                name="cj2-mode"
-                checked={mode === "choice"}
-                onChange={() => changeSetup({ mode: "choice" })}
-              />
+            </button>
+            <button
+              type="button"
+              aria-pressed={mode === "choice"}
+              onClick={() =>
+                mode !== "choice" && changeSetup({ mode: "choice" })
+              }
+            >
               Trắc nghiệm
-            </label>
-          </fieldset>
-          <fieldset className="cj2-radio-box">
-            <legend>Hiển thị:</legend>
-            {DISPLAYS.map((option) => (
-              <label key={option.value}>
-                <input
-                  type="radio"
-                  name="cj2-display"
-                  checked={display === option.value}
-                  onChange={() => changeDisplay(option.value)}
-                />
-                {option.label}
-              </label>
-            ))}
-          </fieldset>
-        </div>
+            </button>
+          </div>
 
-        {showHelp && (
-          <p className="cj2-help" role="note">
-            Chia động từ sang <b>{formName}</b>. Chọn nhóm động từ, độ khó và
-            hình thức làm bài (tự gõ hoặc trắc nghiệm); đổi lựa chọn sẽ bắt đầu
-            lượt mới ngay. Đáp án nhập được bằng Kanji hoặc Hiragana. Làm hết
-            lượt thì kết quả được lưu vào tiến độ học tập.
-          </p>
-        )}
+          <label className="cj2-select">
+            Hiển thị:
+            <select
+              value={display}
+              onChange={(event) => changeDisplay(event.target.value as Display)}
+            >
+              {DISPLAYS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
 
         {session.isLoading ? (
-          <p className="cj2-muted" role="status">
-            Đang tải câu hỏi...
-          </p>
+          <div className="cj2-stage is-single">
+            <p className="cj2-muted" role="status">
+              Đang tải câu hỏi...
+            </p>
+          </div>
         ) : session.isError ? (
-          <div className="cj2-empty" role="alert">
+          <div className="cj2-stage is-single cj2-empty" role="alert">
             <p>
               {(session.error as { response?: { status?: number } })?.response
                 ?.status === 404
@@ -444,24 +447,28 @@ export function ConjugationPracticePage() {
             </button>
           </div>
         ) : finished && run ? (
-          <PracticeResult
-            run={run}
-            checked={checked}
-            result={run.kind === "main" ? result : null}
-            saveState={run.kind === "main" ? saveState : "idle"}
-            onRetrySave={() => void save(answers)}
-            display={display}
-            wrongQuestions={wrongQuestions}
-            totalInForm={counts[String(group)]}
-            onRetry={() => startRun(run)}
-            onReview={() =>
-              startRun({ kind: "review", questions: wrongQuestions })
-            }
-            newRoundCount={session.data?.questions.length ?? 0}
-            onNewRound={() => setRound((n) => n + 1)}
-          />
+          <div className="cj2-stage is-single">
+            <PracticeResult
+              run={run}
+              checked={checked}
+              result={run.kind === "main" ? result : null}
+              saveState={run.kind === "main" ? saveState : "idle"}
+              onRetrySave={() => void save(answers)}
+              display={display}
+              wrongQuestions={wrongQuestions}
+              totalInForm={counts[String(group)]}
+              onRetry={() => startRun(run)}
+              onReview={() =>
+                startRun({ kind: "review", questions: wrongQuestions })
+              }
+              newRoundCount={session.data?.questions.length ?? 0}
+              onNewRound={() => setRound((n) => n + 1)}
+            />
+          </div>
         ) : question ? (
-          <>
+          // Bố cục cố định: câu hỏi + ô trả lời + nút bên trái, khung "Lời giải" luôn có sẵn bên phải.
+          // Bấm Kiểm tra chỉ điền nội dung vào khung lời giải, không đẩy nội dung xuống.
+          <div className="cj2-stage">
             <div className="cj2-question">
               <p>
                 Hãy chia sang <b>{formName}</b>
@@ -478,88 +485,108 @@ export function ConjugationPracticePage() {
               )}
             </div>
 
-            {useChoices ? (
-              <fieldset className="cj2-choices" disabled={!!feedback || busy}>
-                <legend className="sg-visually-hidden">Chọn đáp án</legend>
-                {question.options!.map((option, i) => {
-                  const chosen = answers[String(question.id)] === option;
-                  const state = !feedback
-                    ? ""
-                    : option === feedback.correctAnswer ||
-                        feedback.acceptedAnswers.includes(option)
-                      ? " is-correct"
-                      : chosen
-                        ? " is-wrong"
-                        : "";
-                  return (
-                    <button
-                      key={option}
-                      type="button"
-                      className={`cj2-choice${state}`}
-                      aria-pressed={chosen}
-                      onClick={() => void check(option)}
-                    >
-                      <span className="cj2-choice-key">
-                        {String.fromCharCode(65 + i)}
-                      </span>
-                      <span lang="ja">{option}</span>
-                    </button>
-                  );
-                })}
-              </fieldset>
-            ) : (
-              <input
-                ref={inputRef}
-                className={`cj2-input${feedback ? (feedback.correct ? " is-correct" : " is-wrong") : ""}`}
-                aria-label="Đáp án của bạn"
-                lang="ja"
-                autoComplete="off"
-                autoCapitalize="off"
-                spellCheck={false}
-                maxLength={100}
-                placeholder="Nhập đáp án..."
-                value={
-                  feedback ? (answers[String(question.id)] ?? input) : input
-                }
-                readOnly={!!feedback}
-                onChange={(event) => setInput(event.target.value)}
-                onKeyDown={onKeyDown}
-              />
-            )}
+            <div className="cj2-answer">
+              {useChoices ? (
+                <fieldset className="cj2-choices" disabled={!!feedback || busy}>
+                  <legend className="sg-visually-hidden">Chọn đáp án</legend>
+                  {question.options!.map((option, i) => {
+                    const chosen = answers[String(question.id)] === option;
+                    const state = !feedback
+                      ? ""
+                      : option === feedback.correctAnswer ||
+                          feedback.acceptedAnswers.includes(option)
+                        ? " is-correct"
+                        : chosen
+                          ? " is-wrong"
+                          : "";
+                    return (
+                      <button
+                        key={option}
+                        type="button"
+                        className={`cj2-choice${state}`}
+                        aria-pressed={chosen}
+                        onClick={() => void check(option)}
+                      >
+                        <span className="cj2-choice-key">
+                          {String.fromCharCode(65 + i)}
+                        </span>
+                        <span lang="ja">{option}</span>
+                      </button>
+                    );
+                  })}
+                </fieldset>
+              ) : (
+                <input
+                  ref={inputRef}
+                  className={`cj2-input${feedback ? (feedback.correct ? " is-correct" : " is-wrong") : ""}`}
+                  aria-label="Đáp án của bạn"
+                  lang="ja"
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  maxLength={100}
+                  placeholder="Nhập đáp án..."
+                  value={
+                    feedback ? (answers[String(question.id)] ?? input) : input
+                  }
+                  readOnly={!!feedback}
+                  onChange={(event) => setInput(event.target.value)}
+                  onKeyDown={onKeyDown}
+                />
+              )}
 
-            {error && (
-              <p className="cj2-error" role="alert">
-                {error}
-              </p>
-            )}
-
-            {feedback && (
-              <div
-                className={`cj2-feedback ${feedback.correct ? "is-correct" : "is-wrong"}`}
-                role="status"
-              >
-                <strong className="cj2-feedback-title">
-                  {feedback.correct ? "✅ Chính xác!" : "❌ Chưa đúng"}
-                </strong>
-                <p className="cj2-feedback-main" lang="ja">
-                  {verbLine(question)} → {answerText(feedback, "furigana")}
+              {error && (
+                <p className="cj2-error" role="alert">
+                  {error}
                 </p>
-                {question.meaningVi && (
-                  <p className="cj2-muted">{question.meaningVi}</p>
-                )}
-                {question.verbGroup && (
-                  <small className="cj2-muted">Nhóm {question.verbGroup}</small>
-                )}
-                {feedback.explanation && (
-                  <div className="cj2-feedback-rule">
-                    <b>Quy tắc chia {formName}</b>
-                    <p className="cj2-pre">{feedback.explanation}</p>
-                  </div>
-                )}
-              </div>
-            )}
+              )}
+            </div>
 
-            <div className="cj2-actions">
+            {/* Khung lời giải luôn chiếm sẵn chỗ: trước khi kiểm tra hiện hướng dẫn, sau khi kiểm tra hiện đáp án */}
+            <aside
+              className={`cj2-solution${feedback ? (feedback.correct ? " is-correct" : " is-wrong") : ""}`}
+              aria-label="Lời giải"
+              aria-live="polite"
+            >
+              {feedback ? (
+                <>
+                  <strong className="cj2-feedback-title">
+                    {feedback.correct ? "✅ Chính xác!" : "❌ Chưa đúng"}
+                  </strong>
+                  <p className="cj2-feedback-main" lang="ja">
+                    {verbLine(question)} → {answerText(feedback, "furigana")}
+                  </p>
+                  {(question.meaningVi || question.verbGroup) && (
+                    <p className="cj2-muted cj2-solution-meta">
+                      {question.meaningVi}
+                      {question.meaningVi && question.verbGroup ? " · " : ""}
+                      {question.verbGroup ? `Nhóm ${question.verbGroup}` : ""}
+                    </p>
+                  )}
+                  {feedback.explanation && (
+                    <div className="cj2-solution-rule">
+                      <b>Quy tắc chia {formName}</b>
+                      <p className="cj2-pre">{feedback.explanation}</p>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="cj2-solution-empty">
+                  <span className="cj2-solution-icon" aria-hidden="true">
+                    ?
+                  </span>
+                  <p>
+                    {useChoices
+                      ? "Bấm vào một đáp án để xem đáp án đúng và quy tắc chia ở đây."
+                      : "Bấm Kiểm tra (Enter) để xem đáp án đúng và quy tắc chia ở đây."}
+                  </p>
+                  <small>Nhấn Enter lần nữa để sang từ tiếp theo.</small>
+                </div>
+              )}
+            </aside>
+
+            {/* Nút luôn nằm cùng một chỗ, chỉ đổi chữ */}
+            <div className="cj2-actions cj2-stage-actions">
               {feedback ? (
                 <button
                   ref={nextRef}
@@ -579,19 +606,21 @@ export function ConjugationPracticePage() {
                 >
                   ✓ Kiểm tra <span className="cj2-key">(Enter)</span>
                 </button>
-              ) : null}
+              ) : (
+                <button
+                  type="button"
+                  className="cj2-btn cj2-btn-primary cj2-btn-big"
+                  disabled
+                >
+                  Chọn một đáp án ở trên
+                </button>
+              )}
             </div>
-
-            <p className="cj2-hint">
-              ⌨️{" "}
-              {useChoices
-                ? "Bấm vào đáp án để chọn"
-                : "Nhấn Enter để kiểm tra đáp án"}{" "}
-              • Nhấn Enter lần nữa để sang từ tiếp theo
-            </p>
-          </>
+          </div>
         ) : (
-          <div className="cj2-empty">Chưa có câu luyện tập.</div>
+          <div className="cj2-stage is-single cj2-empty">
+            Chưa có câu luyện tập.
+          </div>
         )}
       </section>
 
@@ -654,8 +683,8 @@ function PracticeResult({
       {result && (
         <p className={result.passed ? "cj2-pass" : "cj2-fail"}>
           {result.passed
-            ? `Đạt (${Math.round(Number(result.score))}%)`
-            : `Chưa đạt ${Math.round(Number(result.score))}% — cần tối thiểu ${Math.round(Number(result.passingScore))}%`}
+            ? `Đạt. Điểm của bạn: ${Math.round(Number(result.score))}%`
+            : `Chưa đạt. Điểm của bạn: ${Math.round(Number(result.score))}% (cần từ ${Math.round(Number(result.passingScore))}% trở lên)`}
           {result.coinsAwarded > 0 &&
             ` · +${result.coinsAwarded} xu cho lần đạt đầu tiên`}
         </p>
@@ -690,12 +719,6 @@ function PracticeResult({
             ))}
           </ul>
         </div>
-      )}
-
-      {run.kind === "main" && totalInForm !== undefined && (
-        <p className="cj2-muted cj2-small">
-          Mỗi lượt lấy ngẫu nhiên {total} / {totalInForm} câu
-        </p>
       )}
 
       <div className="cj2-actions">

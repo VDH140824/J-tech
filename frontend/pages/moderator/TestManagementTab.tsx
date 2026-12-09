@@ -329,10 +329,6 @@ export function TestManagementTab() {
       <div className="admin-page-header">
         <div className="admin-header-titles">
           <h2 className="admin-main-title">Bài kiểm tra</h2>
-          <p className="admin-main-subtitle">
-            Mini test theo bài học và test chương tổng hợp Kanji, Từ vựng, Ngữ
-            pháp. Câu hỏi chọn từ Ngân hàng câu hỏi.
-          </p>
         </div>
         <button
           type="button"
