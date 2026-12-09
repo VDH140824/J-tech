@@ -124,7 +124,7 @@ class QuestionGrammarImportIntegrationTest {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM question WHERE grammar_id=?", Integer.class, grammarId));
     }
 
-    @Test void serializesConcurrentImportsAndReadsFreshOrderAfterLock() throws Exception {
+    @Test void concurrentImportsSkipAlreadyCommittedRowsAndAppendFreshOrder() throws Exception {
         var actual = context.getBean("questionGrammarRepository", QuestionGrammarRepository.class);
         var firstHasLock = new CountDownLatch(1);
         var releaseFirst = new CountDownLatch(1);
@@ -139,18 +139,25 @@ class QuestionGrammarImportIntegrationTest {
         var file = QuestionGrammarServiceTest.excelWorkbook(sheet -> {
             for (int i = 2; i < 102; i++) QuestionGrammarServiceTest.excelQuestion(sheet, i);
         });
+        var overlappingFile = QuestionGrammarServiceTest.excelWorkbook(sheet -> {
+            for (int i = 52; i < 152; i++) QuestionGrammarServiceTest.excelQuestion(sheet, i);
+        });
         try (var executor = Executors.newFixedThreadPool(2)) {
             var first = executor.submit(() -> service.importGrammarQuestions(grammarId, file, "import-test@example.com"));
             try {
                 assertTrue(firstHasLock.await(10, TimeUnit.SECONDS));
-                var second = executor.submit(() -> service.importGrammarQuestions(grammarId, file, "import-test@example.com"));
+                var second = executor.submit(() -> service.importGrammarQuestions(grammarId, overlappingFile, "import-test@example.com"));
                 assertTrue(context.getBean(CountDownLatch.class).await(10, TimeUnit.SECONDS));
                 releaseFirst.countDown();
                 assertEquals(100, first.get(20, TimeUnit.SECONDS).importedCount());
-                assertEquals(100, second.get(20, TimeUnit.SECONDS).importedCount());
+                var result = second.get(20, TimeUnit.SECONDS);
+                assertEquals(50, result.importedCount());
+                assertEquals(50, result.skippedRows().size());
+                assertEquals(53, result.skippedRows().getFirst().row());
+                assertEquals(102, result.skippedRows().getLast().row());
             } finally { releaseFirst.countDown(); }
         }
         var orders = jdbc.queryForList("SELECT display_order FROM question WHERE grammar_id=? ORDER BY display_order", Integer.class, grammarId);
-        assertEquals(java.util.stream.IntStream.rangeClosed(1, 200).boxed().toList(), orders);
+        assertEquals(java.util.stream.IntStream.rangeClosed(1, 150).boxed().toList(), orders);
     }
 }

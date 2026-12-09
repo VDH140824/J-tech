@@ -6,8 +6,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.jtech.dto.request.QuestionGrammarCreateRequest;
 import com.jtech.dto.request.QuestionGrammarUpdateRequest;
-import com.jtech.dto.response.GrammarQuestionImportResponse.RowError;
 import com.jtech.dto.response.GrammarQuestionImportResponse;
+import com.jtech.dto.response.GrammarQuestionImportResponse.RowError;
+import com.jtech.dto.response.GrammarQuestionImportResponse.SkippedRow;
 import com.jtech.dto.response.QuestionGrammarResponse;
 import com.jtech.entity.Lesson;
 import com.jtech.entity.Question;
@@ -21,10 +22,13 @@ import java.io.IOException;
 import java.text.Normalizer;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -44,6 +48,8 @@ public class QuestionGrammarService {
     private static final long MAX_FILE_BYTES = 5L * 1024 * 1024;
     private static final int MAX_QUESTIONS = 500;
     private static final int MAX_SHEET_ROWS = 10_000;
+    private static final Pattern QUESTION_WHITESPACE = Pattern.compile("\\s+", Pattern.UNICODE_CHARACTER_CLASS);
+    private static final String DUPLICATE_QUESTION = "Câu hỏi đã tồn tại trong mục ngữ pháp này.";
     private static final List<String> COLUMNS = List.of(
             "STT", "Nội dung câu hỏi", "A", "B", "C", "D", "Đáp án đúng", "Giải thích", "Độ khó");
     private static final List<List<String>> HEADERS = List.of(
@@ -74,7 +80,7 @@ public class QuestionGrammarService {
         this.objectMapper = objectMapper;
     }
 
-    // READ_COMMITTED ensures a waiting import sees the preceding import's committed MAX.
+    // Read the latest committed questions and display order after acquiring the grammar lock.
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public GrammarQuestionImportResponse importGrammarQuestions(
             Long grammarId, MultipartFile file, String userEmail) {
@@ -87,21 +93,43 @@ public class QuestionGrammarService {
         Long userId = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new AccessDeniedException("User not found")).getUserId();
         var rows = readAndValidateExcel(file);
-        // Acquire only after validation; all imports of this grammar use the same parent lock.
+        // Import and manual creation share this lock for the selected grammar.
         var grammar = grammarRepository.findByIdForQuestionImport(grammarId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy ngữ pháp."));
         var lesson = grammar.getLesson();
         if (lesson == null || lesson.getSkillType() != Lesson.SkillType.GRAMMAR) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ngữ pháp không thuộc bài học Grammar hợp lệ.");
         }
+        var existingContents = questionRepository.findContentsByGrammarIdAndSkill(grammarId, Question.Skill.GRAMMAR)
+                .stream().map(QuestionGrammarService::normalizeQuestionContent).collect(Collectors.toSet());
+        var firstRows = new HashMap<String, Integer>();
+        var newRows = new ArrayList<QuestionRow>();
+        var skippedRows = new ArrayList<SkippedRow>();
+        for (var row : rows) {
+            String content = normalizeQuestionContent(row.content());
+            if (existingContents.contains(content)) {
+                skippedRows.add(new SkippedRow(row.excelRow(), row.content(), DUPLICATE_QUESTION));
+                continue;
+            }
+            Integer firstRow = firstRows.putIfAbsent(content, row.excelRow());
+            if (firstRow != null) {
+                skippedRows.add(new SkippedRow(row.excelRow(), row.content(),
+                        "Trùng nội dung với dòng " + firstRow + " trong file."));
+            } else {
+                newRows.add(row);
+            }
+        }
+        if (newRows.isEmpty()) {
+            return new GrammarQuestionImportResponse(grammarId, 0, "Tất cả câu hỏi trong file đều trùng.", skippedRows);
+        }
+
         int lastOrder = questionRepository.findMaxDisplayOrderByGrammarId(grammarId, Question.Skill.GRAMMAR);
-        if ((long) lastOrder + rows.size() > 65535) {
+        if ((long) lastOrder + newRows.size() > 65535) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Thứ tự hiển thị sau khi nhập vượt quá 65535. Chưa lưu câu hỏi nào.");
         }
         var questions = new ArrayList<Question>();
         var now = LocalDateTime.now();
-        for (int i = 0; i < rows.size(); i++) {
-            var row = rows.get(i);
+        for (var row : newRows) {
             var answer = objectMapper.createObjectNode();
             answer.set("options", objectMapper.valueToTree(row.options()));
             answer.put("correctAnswer", row.correctAnswer());
@@ -116,13 +144,13 @@ public class QuestionGrammarService {
             question.setDifficulty(row.difficulty());
             question.setIsExerciseQuestion(true);
             question.setStatus(Question.QuestionStatus.ACTIVE);
-            question.setDisplayOrder(lastOrder + i + 1);
+            question.setDisplayOrder(lastOrder + questions.size() + 1);
             question.setCreatedBy(userId);
             question.setCreatedAt(now);
             questions.add(question);
         }
         questionRepository.saveAllAndFlush(questions);
-        return new GrammarQuestionImportResponse(grammarId, questions.size(), "Nhập câu hỏi thành công.");
+        return new GrammarQuestionImportResponse(grammarId, questions.size(), "Nhập câu hỏi thành công.", skippedRows);
     }
 
     @Transactional(readOnly = true)
@@ -137,7 +165,7 @@ public class QuestionGrammarService {
                 .toList();
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public QuestionGrammarResponse createQuestionGrammar(QuestionGrammarCreateRequest request, String userEmail) {
         Lesson lesson = lessonRepository.findById(request.lessonId())
                 .orElseThrow(() -> new IllegalArgumentException("Lesson not found"));
@@ -145,7 +173,7 @@ public class QuestionGrammarService {
             throw new IllegalArgumentException("Lesson is not a grammar lesson");
         }
 
-        var grammar = grammarRepository.findById(request.grammarId())
+        var grammar = grammarRepository.findByIdForQuestionImport(request.grammarId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Grammar not found"));
         if (!grammar.getLesson().getId().equals(lesson.getId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Grammar does not belong to this lesson");
@@ -156,6 +184,13 @@ public class QuestionGrammarService {
         Long userId = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new AccessDeniedException("User not found"))
                 .getUserId();
+
+        String content = normalizeQuestionContent(request.content());
+        boolean duplicate = questionRepository.findContentsByGrammarIdAndSkill(grammar.getId(), Question.Skill.GRAMMAR)
+                .stream().map(QuestionGrammarService::normalizeQuestionContent).anyMatch(content::equals);
+        if (duplicate) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, DUPLICATE_QUESTION);
+        }
 
         Question question = new Question();
         question.setSkill(Question.Skill.GRAMMAR);
@@ -389,6 +424,11 @@ public class QuestionGrammarService {
         return Normalizer.normalize(value, Normalizer.Form.NFD).replaceAll("\\p{M}", "")
                 .replace('đ', 'd').replace('Đ', 'D').replace('\u00a0', ' ')
                 .trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+    }
+
+    private static String normalizeQuestionContent(String content) {
+        String normalized = Normalizer.normalize(content, Normalizer.Form.NFC);
+        return QUESTION_WHITESPACE.matcher(normalized).replaceAll(" ").trim();
     }
 
     private GrammarQuestionImportException invalidExcel(int row, String column, String message) {

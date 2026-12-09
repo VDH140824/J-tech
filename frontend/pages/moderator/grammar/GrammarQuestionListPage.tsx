@@ -233,9 +233,11 @@ export function GrammarQuestionListPage({ courseName, chapterNo, lessonTitle, le
       {isImportOpen && <GrammarQuestionImportModal grammarId={grammarId}
         onClose={() => setIsImportOpen(false)}
         onImported={async (result) => {
-          setIsImportOpen(false);
-          setSuccess(`Đã nhập thành công ${result.importedCount} câu hỏi.`);
-          await loadQuestions(true);
+          if (result.skippedRows.length === 0) {
+            setIsImportOpen(false);
+            setSuccess(`Đã nhập thành công ${result.importedCount} câu hỏi.`);
+          }
+          if (result.importedCount > 0) await loadQuestions(true);
         }} />}
       {isCreateOpen && (
         <QuestionGrammarCreateModal
