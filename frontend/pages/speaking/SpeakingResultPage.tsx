@@ -140,6 +140,12 @@ export function SpeakingResultPage() {
 
         <DemoBanner />
 
+        {(result.coinsAwarded ?? 0) > 0 && (
+          <p role="status">
+            Bạn nhận được {result.coinsAwarded} xu từ phiên luyện nói này.
+          </p>
+        )}
+
         <div className="speaking-hero">
           {metrics.map((metric) => (
             <div key={metric.label}>

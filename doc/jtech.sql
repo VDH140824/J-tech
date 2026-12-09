@@ -32,7 +32,6 @@ DROP TABLE IF EXISTS classroom;
 -- NHÓM 5: GAME, XU VÀ CỬA HÀNG
 DROP TABLE IF EXISTS flashcard_progress;
 DROP TABLE IF EXISTS streak_milestone;
-DROP TABLE IF EXISTS coin_reward_rule;
 DROP TABLE IF EXISTS user_inventory;
 DROP TABLE IF EXISTS store_item;
 DROP TABLE IF EXISTS coin_transaction;
@@ -103,7 +102,6 @@ CREATE TABLE user_account (
   last_study_date DATE NULL DEFAULT NULL,
   reminder_enabled BOOLEAN NOT NULL DEFAULT FALSE,
   reminder_time TIME NOT NULL DEFAULT '20:00:00',
-  last_learning_reminder_date DATE NULL,
   reviewed_by BIGINT UNSIGNED NULL,
   reviewed_at DATETIME NULL,
   created_by BIGINT UNSIGNED NULL,
@@ -778,6 +776,7 @@ CREATE TABLE notification (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id BIGINT UNSIGNED NOT NULL,
   type VARCHAR(50) NOT NULL,
+  reminder_date DATE NULL DEFAULT NULL,
   title VARCHAR(200) NOT NULL,
   content VARCHAR(1000) NOT NULL,
   link_url VARCHAR(500) NULL DEFAULT NULL,
@@ -785,6 +784,7 @@ CREATE TABLE notification (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   read_at DATETIME NULL DEFAULT NULL,
   PRIMARY KEY (id),
+  UNIQUE KEY uq_notification_reminder_day (user_id, type, reminder_date),
   FOREIGN KEY (user_id) REFERENCES user_account (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
