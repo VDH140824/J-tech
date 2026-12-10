@@ -244,8 +244,8 @@ public class ClassService {
         String statusValue = request == null || request.status() == null ? "" : request.status().trim();
         if (code.isEmpty()) throw new IllegalArgumentException("Vui lòng nhập mã lớp.");
         if (code.length() > 30) throw new IllegalArgumentException("Mã lớp không được vượt quá 30 ký tự.");
-        if (!code.matches("(?=.*[A-Za-z])(?=.*[0-9])[A-Za-z0-9]+")) {
-            throw new IllegalArgumentException("Mã lớp chỉ dùng chữ cái A–Z, a–z và số 0–9, có ít nhất một chữ cái và một chữ số.");
+        if (!code.matches("(?=.*[A-Za-z])(?=.*[0-9])[A-Za-z0-9_-]+")) {
+            throw new IllegalArgumentException("Mã lớp chỉ dùng chữ cái A–Z, a–z, số 0–9, dấu _ và dấu -. Mã phải có ít nhất một chữ cái và một chữ số.");
         }
         if (description != null && description.codePointCount(0, description.length()) > 100) {
             throw new IllegalArgumentException("Mô tả không được vượt quá 100 ký tự.");

@@ -69,8 +69,8 @@ public class ReadingGeneratorClient {
 
     public ReadingGeneratorClient(ObjectMapper json,
             @Value("${app.speaking.gemini.api-key:}") String apiKey,
-            @Value("${app.reading.gemini.model:gemini-3.8-flash}") String model,
-            @Value("${app.reading.gemini.fallback-models:${READING_GEMINI_FALLBACK_MODELS:gemini-flash-latest}}")
+            @Value("${app.reading.gemini.model:gemini-3.1-flash-lite}") String model,
+            @Value("${app.reading.gemini.fallback-models:${READING_GEMINI_FALLBACK_MODELS:gemini-3.5-flash-lite}}")
             String fallbackModels,
             @Value("${app.reading.gemini.timeout-seconds:60}") long timeoutSeconds) {
         this.json = json;

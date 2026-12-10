@@ -40,15 +40,18 @@ public class UserStreakRepository {
                         AND s.status='COMPLETED' AND s.is_qualified=TRUE AND s.completed_at IS NOT NULL
                 )
                 AND NOT EXISTS (
-                    SELECT 1 FROM learning_reminder_sent sent
-                    WHERE sent.user_id=u.id AND sent.reminder_date=?
+                    SELECT 1 FROM notification n WHERE n.user_id=u.id
+                        AND n.type='LEARNING_REMINDER' AND n.reminder_date=?
                 )
             """, day, day);
     }
 
     public boolean markLearningReminderSent(long studentId, LocalDate day) {
-        return db.update("INSERT IGNORE INTO learning_reminder_sent(user_id,reminder_date) VALUES(?,?)",
-            studentId, day) == 1;
+        return db.update("""
+            INSERT IGNORE INTO notification(user_id,type,title,content,reminder_date)
+            VALUES(?,'LEARNING_REMINDER','Nhắc học hôm nay',
+                'Hôm nay bạn chưa có hoạt động học được ghi nhận. Hãy học tiếng Nhật để duy trì chuỗi ngày học nhé!',?)
+            """, studentId, day) == 1;
     }
 
     public void saveCompletedSession(long studentId, String type, String referenceColumn,

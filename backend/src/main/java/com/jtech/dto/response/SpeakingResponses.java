@@ -45,5 +45,5 @@ public final class SpeakingResponses {
 
     public record SessionResult(long id, long scenarioId, String scenarioTitle, int turnCount, double pronScore,
             double accuracy, double fluency, double completeness, String overallFeedback,
-            List<WordScore> weakWords) {}
+            List<WordScore> weakWords, long coinsAwarded) {}
 }

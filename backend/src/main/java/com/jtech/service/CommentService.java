@@ -9,6 +9,8 @@ import com.jtech.repository.CommentRepository;
 import com.jtech.repository.PostRepository;
 import jakarta.persistence.EntityNotFoundException;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
@@ -25,6 +27,8 @@ import org.springframework.http.HttpStatus;
 @Service
 public class CommentService {
     private static final Logger log = LoggerFactory.getLogger(CommentService.class);
+    private record AttachmentReference(String publicId, String url) {}
+
     private final PostService postService;
     private final PostRepository postRepository;
     private final CommentRepository commentRepository;
@@ -160,14 +164,44 @@ public class CommentService {
             throw new AccessDeniedException("Bạn chỉ được xóa bình luận của mình.");
         if (comment.getContent() == null && comment.getAudioUrl() == null)
             throw new EntityNotFoundException("Bình luận đã xóa.");
-        String publicId = comment.getAudioPublicId();
-        String url = comment.getAudioUrl();
-        comment.setContent(null);
-        comment.setAudioUrl(null);
-        comment.setAudioPublicId(null);
-        comment.setUpdatedAt(LocalDateTime.now());
-        commentRepository.saveAndFlush(comment);
-        cleanupPreviousAttachmentAfterCommit(publicId, url);
+
+        var branch = lockCommentBranch(postId, comment);
+        var attachments = new ArrayList<AttachmentReference>();
+        var deletedAt = LocalDateTime.now();
+        for (var entry : branch) {
+            if (entry.getContent() == null && entry.getAudioUrl() == null && entry.getAudioPublicId() == null) continue;
+            if (entry.getAudioPublicId() != null) {
+                attachments.add(new AttachmentReference(entry.getAudioPublicId(), entry.getAudioUrl()));
+            }
+            entry.setContent(null);
+            entry.setAudioUrl(null);
+            entry.setAudioPublicId(null);
+            entry.setUpdatedAt(deletedAt);
+        }
+        commentRepository.flush();
+        for (var attachment : attachments) {
+            cleanupPreviousAttachmentAfterCommit(attachment.publicId(), attachment.url());
+        }
+    }
+
+    private List<ClassPostComment> lockCommentBranch(Long postId, ClassPostComment root) {
+        var branch = new ArrayList<ClassPostComment>();
+        branch.add(root);
+        var visited = new HashSet<Long>();
+        visited.add(root.getId());
+        List<Long> parentIds = List.of(root.getId());
+        // A reply locks its parent before saving. Lock each level before checking for its children.
+        while (!parentIds.isEmpty()) {
+            var children = commentRepository.findByPostIdAndParentIdIn(postId, parentIds);
+            parentIds = new ArrayList<>(children.size());
+            for (var child : children) {
+                if (visited.add(child.getId())) {
+                    branch.add(child);
+                    parentIds.add(child.getId());
+                }
+            }
+        }
+        return branch;
     }
 
     private void requirePost(Long classId, Long postId) {

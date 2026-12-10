@@ -141,6 +141,28 @@
 @media (max-width: 420px) { .kanji-fruit-heading h1 { font-size: 1.1rem; }.kanji-fruit-heading p { font-size: .76rem; }.kanji-fruit-score .combo-chip { display: none; }.kanji-fruit-question-orb { top: max(31%, calc(15% + 4rem)); } }
 @media (prefers-reduced-motion: reduce) { .kanji-fruit-arena *, .kanji-fruit-arena::before, .kanji-fruit-arena::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; } }
 
+.kanji-fruit-result-overlay { align-content: center; overflow: auto; }
+.kanji-fruit-result-layout {
+  display: grid;
+  width: min(100%, 1120px);
+  grid-template-columns: minmax(19rem, .88fr) minmax(0, 1.12fr);
+  align-items: center;
+  gap: 1rem;
+  margin: auto;
+}
+.kanji-fruit-result-layout .kanji-fruit-result { width: auto; min-width: 0; max-height: calc(100% - 1rem); overflow: auto; }
+.kanji-fruit-result-layout .jtech-leaderboard { display: flex; min-width: 0; max-height: min(82vh, 46rem); flex-direction: column; margin: 0; }
+.kanji-fruit-result-layout .jtech-leaderboard-scroll { max-height: min(42vh, 28rem); }
+.kanji-fruit-result-loading { max-width: 24rem; margin: 0 auto; padding: 1rem 1.25rem; border: 1px solid #99f6e4; border-radius: 1rem; background: #f0fdfa; color: #0f766e; font-weight: 750; }
+
+@media (max-width: 900px) {
+  .kanji-fruit-result-overlay { align-content: start; padding: .75rem; }
+  .kanji-fruit-result-layout { width: min(100%, 620px); grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: .7rem; }
+  .kanji-fruit-result-layout .kanji-fruit-result { max-height: none; }
+  .kanji-fruit-result-layout .jtech-leaderboard { max-height: none; }
+  .kanji-fruit-result-layout .jtech-leaderboard-scroll { max-height: 28vh; }
+}
+
 /* Match the JTech teal learning theme without changing fruit artwork. */
 .jtech-games:has(> .kanji-fruit) { background: #f8fafc; }
 .kanji-fruit { color: #0f172a; }

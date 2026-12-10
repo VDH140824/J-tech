@@ -91,6 +91,7 @@ export interface SpeakingSessionResult {
   overallFeedback: string | null;
   /** Words worth practising again, weakest first. */
   weakWords: SpeakingWordScore[];
+  coinsAwarded?: number;
 }
 
 export async function getSpeakingScenarios(chapterId: number): Promise<SpeakingScenario[]> {

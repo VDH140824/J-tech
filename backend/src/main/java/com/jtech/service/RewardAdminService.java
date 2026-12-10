@@ -1,6 +1,7 @@
 package com.jtech.service;
 
 import com.cloudinary.Cloudinary;
+import com.jtech.repository.SystemSettingRepository;
 import java.util.*;
 import java.security.Principal;
 import org.springframework.stereotype.Service;
@@ -16,9 +17,16 @@ import org.springframework.http.HttpStatus;
 public class RewardAdminService {
     public record Item(String itemType,String name,String description,Long coinPrice,String status) {}
     public record Rule(String activityType,Long coinAmount,boolean enabled) {}
-    public static final List<String> ACTIVITIES=List.of("EXERCISE","LESSON_TEST","CHAPTER_TEST","LISTENING","READING","CONJUGATION","GAME");
+    public static final List<String> ACTIVITIES=List.of("EXERCISE","LESSON_TEST","CHAPTER_TEST","LISTENING","READING","SPEAKING","CONJUGATION","GAME");
     private final JdbcTemplate db; private final FeedbackService access; private final Cloudinary cloud;
-    public RewardAdminService(JdbcTemplate db,FeedbackService access,Cloudinary cloud){this.db=db;this.access=access;this.cloud=cloud;}
+    private final SystemSettingRepository settings;
+
+    public RewardAdminService(JdbcTemplate db, FeedbackService access, Cloudinary cloud, SystemSettingRepository settings) {
+        this.db = db;
+        this.access = access;
+        this.cloud = cloud;
+        this.settings = settings;
+    }
     public List<Map<String,Object>> items(Principal p){access.actor(p,"ADMIN");return db.queryForList("SELECT s.*, (SELECT COUNT(*) FROM user_inventory i WHERE i.store_item_id=s.id) AS redeemedCount FROM store_item s ORDER BY s.created_at DESC,s.id DESC");}
     @Transactional
     public void saveItem(Principal p,Long id,Item item,MultipartFile image) throws java.io.IOException {
@@ -55,12 +63,28 @@ public class RewardAdminService {
         if(db.queryForObject("SELECT COUNT(*) FROM user_inventory WHERE store_item_id=?",Long.class,id)>0 || db.queryForObject("SELECT COUNT(*) FROM coin_transaction WHERE source_type='STORE' AND source_ref_id=?",Long.class,id)>0)db.update("UPDATE store_item SET status='INACTIVE',updated_by=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",actor,id);
         else db.update("DELETE FROM store_item WHERE id=?",id);
     }
-    public List<Map<String,Object>> rules(Principal p){access.actor(p,"ADMIN");return db.queryForList("SELECT activity_type,coin_amount,enabled FROM coin_reward_rule ORDER BY activity_type");}
+    public List<Map<String, Object>> rules(Principal principal) {
+        access.actor(principal, "ADMIN");
+        return settings.findCoinRewardRules().stream().map(rule -> Map.<String, Object>of(
+            "activity_type", rule.activityType(), "coin_amount", rule.coinAmount(), "enabled", rule.enabled()
+        )).toList();
+    }
+
     @Transactional
-    public void saveRules(Principal p,List<Rule> rules){access.actor(p,"ADMIN");
-        if(rules==null||rules.isEmpty())throw new IllegalArgumentException("Chưa có quy tắc để lưu.");
-        Set<String> seen=new HashSet<>();
-        for(var r:rules){if(r==null||!ACTIVITIES.contains(r.activityType())||!seen.add(r.activityType())||r.coinAmount()==null||r.coinAmount()<=0||r.coinAmount()>4294967295L)throw new IllegalArgumentException("Số xu thưởng phải là số nguyên dương lớn hơn 0.");}
-        for(var r:rules)db.update("INSERT INTO coin_reward_rule(activity_type,coin_amount,enabled) VALUES(?,?,?) ON DUPLICATE KEY UPDATE coin_amount=VALUES(coin_amount),enabled=VALUES(enabled),updated_at=CURRENT_TIMESTAMP",r.activityType(),r.coinAmount(),r.enabled());
+    public void saveRules(Principal principal, List<Rule> rules) {
+        long actor = access.actor(principal, "ADMIN").getUserId();
+        if (rules == null || rules.isEmpty()) throw new IllegalArgumentException("Chưa có quy tắc để lưu.");
+
+        Set<String> seen = new HashSet<>();
+        for (var rule : rules) {
+            if (rule == null || rule.activityType() == null || !ACTIVITIES.contains(rule.activityType())
+                || !seen.add(rule.activityType()) || rule.coinAmount() == null
+                || rule.coinAmount() <= 0 || rule.coinAmount() > 4294967295L) {
+                throw new IllegalArgumentException("Số xu thưởng phải là số nguyên dương lớn hơn 0.");
+            }
+        }
+        for (var rule : rules.stream().sorted(Comparator.comparing(Rule::activityType)).toList()) {
+            settings.saveCoinRewardRule(rule.activityType(), rule.coinAmount(), rule.enabled(), actor);
+        }
     }
 }

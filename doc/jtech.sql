@@ -1,7 +1,6 @@
 -- =============================================================================
 -- J-TECH DATABASE SCHEMA (MYSQL 8.0+)
--- Tổng số bảng: 40 bảng (37 bảng theo Phần III của tài liệu thiết kế J-Tech
---   + coin_reward_rule, streak_milestone, feedback_handling_history)
+-- Tổng số bảng trong schema cơ sở: 36.
 -- Đã gộp toàn bộ migration trong doc/migrations (đến 2026-11-12).
 -- Charset: utf8mb4 / Collation: utf8mb4_unicode_ci / Engine: InnoDB
 -- Hãy sao lưu dữ liệu trước khi chạy nếu database đang có dữ liệu cần giữ.
@@ -18,6 +17,7 @@ DROP TABLE IF EXISTS system_setting;
 DROP TABLE IF EXISTS notification;
 
 -- NHÓM 7: THEO DÕI HỌC TẬP VÀ PHẢN HỒI
+DROP TABLE IF EXISTS learning_reminder_sent;
 DROP TABLE IF EXISTS feedback_handling_history;
 DROP TABLE IF EXISTS feedback;
 DROP TABLE IF EXISTS study_session;
@@ -32,7 +32,6 @@ DROP TABLE IF EXISTS classroom;
 -- NHÓM 5: GAME, XU VÀ CỬA HÀNG
 DROP TABLE IF EXISTS flashcard_progress;
 DROP TABLE IF EXISTS streak_milestone;
-DROP TABLE IF EXISTS coin_reward_rule;
 DROP TABLE IF EXISTS user_inventory;
 DROP TABLE IF EXISTS store_item;
 DROP TABLE IF EXISTS coin_transaction;
@@ -288,24 +287,6 @@ CREATE TABLE conjugation_form (
 -- NHÓM 3: ĐỌC – NGHE – NÓI
 -- =============================================================================
 
-CREATE TABLE reading_passage (
-  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  chapter_id BIGINT UNSIGNED NOT NULL,
-  title VARCHAR(200) NOT NULL,
-  content_jp MEDIUMTEXT NOT NULL,
-  translation_vi MEDIUMTEXT NULL,
-  display_order INT NOT NULL DEFAULT 0,
-  status ENUM('DRAFT','PUBLISHED','HIDDEN','ARCHIVED') NOT NULL DEFAULT 'DRAFT',
-  created_by BIGINT UNSIGNED NULL,
-  updated_by BIGINT UNSIGNED NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NULL DEFAULT NULL,
-  PRIMARY KEY (id),
-  FOREIGN KEY (chapter_id) REFERENCES chapter (id),
-  FOREIGN KEY (created_by) REFERENCES user_account (id),
-  FOREIGN KEY (updated_by) REFERENCES user_account (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 CREATE TABLE listening_exercise (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   chapter_id BIGINT UNSIGNED NOT NULL,
@@ -498,7 +479,6 @@ CREATE TABLE lesson_section_progress (
 CREATE TABLE reading_session (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id BIGINT UNSIGNED NOT NULL,
-  reading_passage_id BIGINT UNSIGNED NULL,
   course_id BIGINT UNSIGNED NULL,
   chapter_id BIGINT UNSIGNED NULL,
   lesson_id BIGINT UNSIGNED NULL,
@@ -515,7 +495,6 @@ CREATE TABLE reading_session (
   PRIMARY KEY (id),
   KEY idx_reading_session_user_created (user_id, created_at),
   FOREIGN KEY (user_id) REFERENCES user_account (id),
-  FOREIGN KEY (reading_passage_id) REFERENCES reading_passage (id),
   CONSTRAINT fk_reading_session_course FOREIGN KEY (course_id) REFERENCES course (id),
   CONSTRAINT fk_reading_session_chapter FOREIGN KEY (chapter_id) REFERENCES chapter (id),
   CONSTRAINT fk_reading_session_lesson FOREIGN KEY (lesson_id) REFERENCES lesson (id)
@@ -543,44 +522,23 @@ CREATE TABLE speaking_session (
 -- =============================================================================
 -- NHÓM 5: GAME, XU VÀ CỬA HÀNG
 -- =============================================================================
-
-CREATE TABLE game (
-  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  code VARCHAR(50) NOT NULL,
-  name VARCHAR(100) NOT NULL,
-  description TEXT NULL,
-  supported_content SET('VOCABULARY','KANJI','GRAMMAR') NOT NULL,
-  questions_per_session SMALLINT UNSIGNED NOT NULL DEFAULT 10,
-  time_limit_sec INT UNSIGNED NULL DEFAULT NULL,
-  is_active BOOLEAN NOT NULL DEFAULT TRUE,
-  updated_by BIGINT UNSIGNED NULL,
-  updated_at DATETIME NULL DEFAULT NULL,
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_game_code (code),
-  FOREIGN KEY (updated_by) REFERENCES user_account (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE game_session (
+CREATE TABLE IF NOT EXISTS game_result (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id BIGINT UNSIGNED NOT NULL,
-  game_id BIGINT UNSIGNED NOT NULL,
-  scope_type ENUM('LESSON','CHAPTER','ALL') NOT NULL,
-  lesson_id BIGINT UNSIGNED NULL,
-  chapter_id BIGINT UNSIGNED NULL,
-  content_type ENUM('VOCABULARY','KANJI','GRAMMAR','MIXED') NOT NULL,
-  status ENUM('IN_PROGRESS','COMPLETED','ABANDONED') NOT NULL DEFAULT 'IN_PROGRESS',
-  score INT UNSIGNED NOT NULL DEFAULT 0,
-  correct_count SMALLINT UNSIGNED NOT NULL DEFAULT 0,
-  total_questions SMALLINT UNSIGNED NOT NULL DEFAULT 0,
-  answers_data JSON NULL DEFAULT NULL,
-  coin_awarded INT UNSIGNED NOT NULL DEFAULT 0,
-  started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  ended_at DATETIME NULL DEFAULT NULL,
+  session_id VARCHAR(36) NOT NULL,
+  game_type ENUM('VOCABULARY_RAIN','KANJI_FRUIT') NOT NULL,
+  title VARCHAR(255) NOT NULL,
+  correct_count INT UNSIGNED NOT NULL,
+  total_count INT UNSIGNED NOT NULL,
+  coin_awarded INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
-  FOREIGN KEY (user_id) REFERENCES user_account (id),
-  FOREIGN KEY (game_id) REFERENCES game (id),
-  FOREIGN KEY (lesson_id) REFERENCES lesson (id),
-  FOREIGN KEY (chapter_id) REFERENCES chapter (id)
+  UNIQUE KEY uq_game_result_user_session (user_id, session_id),
+  KEY idx_game_result_user_created (user_id, created_at),
+  CONSTRAINT fk_game_result_user FOREIGN KEY (user_id) REFERENCES user_account (id),
+  CHECK (total_count > 0),
+  CHECK (correct_count <= total_count),
+  CHECK (coin_awarded = correct_count * 10)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE coin_transaction (
@@ -632,14 +590,6 @@ CREATE TABLE user_inventory (
   FOREIGN KEY (user_id) REFERENCES user_account (id),
   FOREIGN KEY (store_item_id) REFERENCES store_item (id),
   FOREIGN KEY (coin_transaction_id) REFERENCES coin_transaction (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE coin_reward_rule (
-  activity_type VARCHAR(30) NOT NULL PRIMARY KEY,
-  coin_amount INT UNSIGNED NOT NULL,
-  enabled BOOLEAN NOT NULL DEFAULT FALSE,
-  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  CHECK (coin_amount > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE streak_milestone (
@@ -773,7 +723,6 @@ CREATE TABLE study_session (
   test_attempt_id BIGINT UNSIGNED NULL DEFAULT NULL,
   reading_session_id BIGINT UNSIGNED NULL DEFAULT NULL,
   speaking_session_id BIGINT UNSIGNED NULL DEFAULT NULL,
-  game_session_id BIGINT UNSIGNED NULL DEFAULT NULL,
   chapter_id BIGINT UNSIGNED NULL DEFAULT NULL,
   lesson_id BIGINT UNSIGNED NULL DEFAULT NULL,
   section_type ENUM('VOCABULARY','KANJI','GRAMMAR','READING','LISTENING','SPEAKING','GAME','TEST','PRACTICE') NULL DEFAULT NULL,
@@ -797,7 +746,6 @@ CREATE TABLE study_session (
   FOREIGN KEY (test_attempt_id) REFERENCES test_attempt (id),
   FOREIGN KEY (reading_session_id) REFERENCES reading_session (id),
   FOREIGN KEY (speaking_session_id) REFERENCES speaking_session (id),
-  FOREIGN KEY (game_session_id) REFERENCES game_session (id),
   FOREIGN KEY (chapter_id) REFERENCES chapter (id),
   FOREIGN KEY (lesson_id) REFERENCES lesson (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -846,6 +794,7 @@ CREATE TABLE notification (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id BIGINT UNSIGNED NOT NULL,
   type VARCHAR(50) NOT NULL,
+  reminder_date DATE NULL DEFAULT NULL,
   title VARCHAR(200) NOT NULL,
   content VARCHAR(1000) NOT NULL,
   link_url VARCHAR(500) NULL DEFAULT NULL,
@@ -853,6 +802,7 @@ CREATE TABLE notification (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   read_at DATETIME NULL DEFAULT NULL,
   PRIMARY KEY (id),
+  UNIQUE KEY uq_notification_reminder_day (user_id, type, reminder_date),
   FOREIGN KEY (user_id) REFERENCES user_account (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

@@ -16,6 +16,7 @@ import { CampusSeatInteraction } from "./CampusSeatInteraction";
 import { CampusComputer } from "./CampusComputer";
 import { CampusGoose } from "./CampusGoose";
 import { CampusGooseFlock } from "./CampusGooseFlock";
+import { CampusLecturers } from "./CampusLecturers";
 import { CampusFortuneTable, EMPTY_FORTUNE_STATUS, type FortuneInteraction, type FortuneStatus } from "./CampusFortuneTable";
 import { CampusToadInteraction, EMPTY_TOAD_STATUS, getCampusToadSite, type ToadInteraction, type ToadStatus } from "./CampusToadInteraction";
 import { useCampusPrayer } from "./campusPrayer";
@@ -68,7 +69,7 @@ function LoadingMap() {
 function CampusScene({ name, character, customization, resetVersion, input, onControlFocus, doorInteraction, onDoorPrompt, time, seating, activeSeat, onNearbySeat, onSeatedChange, awardPrayerOnce, fortuneInteraction, spendPrayer, onFortuneStatus, toadInteraction, onToadStatus, network, roster }: {
   name: string;
   character: CampusCharacter;
-  customization?: CharacterCustomization;
+  customization: CharacterCustomization;
   resetVersion: number;
   input: MutableRefObject<CampusInput>;
   onControlFocus: (active: boolean) => void;
@@ -115,6 +116,7 @@ function CampusScene({ name, character, customization, resetVersion, input, onCo
       <CampusEnvironment time={time} campus={campus} player={doorInteraction} goosePositions={goosePositions} />
       <CampusGoose campus={campus} player={doorInteraction} />
       <CampusGooseFlock campus={campus} network={network} positions={goosePositions} />
+      <CampusLecturers scene={campus.object} network={network} />
       <CampusFortuneTable campus={campus} player={doorInteraction} seating={seating} interaction={fortuneInteraction} spendPrayer={spendPrayer} onStatus={onFortuneStatus} />
       <CampusToadInteraction site={toadSite} player={doorInteraction} seating={seating} interaction={toadInteraction} onStatus={onToadStatus} />
       {activeSeat && <CampusComputer key={activeSeat.id} seat={activeSeat} control={seating} awardPrayerOnce={awardPrayerOnce} />}
@@ -123,30 +125,19 @@ function CampusScene({ name, character, customization, resetVersion, input, onCo
 }
 
 export default function Campus3DPage() {
-  const [character, setCharacter] = useState<CampusCharacter | null>(null);
   const [customization, setCustomization] = useState<CharacterCustomization | null>(null);
 
-  return character ? (
-    <CampusMap character={character} customization={customization ?? undefined} />
+  return customization ? (
+    <CampusMap customization={customization} />
   ) : (
-    <CampusCharacterSelect
-      onEnter={(char, custom) => {
-        setCharacter(char);
-        setCustomization(custom);
-      }}
-    />
+    <CampusCharacterSelect onEnter={(_, selection) => setCustomization(selection)} />
   );
 }
 
-function CampusMap({
-  character,
-  customization,
-}: {
-  character: CampusCharacter;
-  customization?: CharacterCustomization;
-}) {
+function CampusMap({ customization }: { customization: CharacterCustomization }) {
+  const { character } = customization;
   const user = useAuthStore((state) => state.user);
-  const multiplayer = useCampusMultiplayer(user?.id, character);
+  const multiplayer = useCampusMultiplayer(user?.id, customization);
   const { prayerCount, awardPrayerOnce, spendPrayer } = useCampusPrayer(user?.id);
   // Match the account name displayed in the main navigation, never a game alias.
   const playerName = multiplayer.selfName || user?.fullName?.trim() || user?.displayName?.trim() || user?.email || "Học viên";
@@ -367,7 +358,7 @@ function CampusMap({
           <div className="campus-player-status" aria-live="polite">
             <strong>{playerName}</strong>
             <span className="campus-connection-state" data-state={multiplayer.status} title={multiplayer.notice || connectionText}>{connectionText}</span>
-            <span>{activeSeat ? "Chọn Làm bài kiểm tra trên màn hình máy tính" : toadBusy ? "Nhấn phím di chuyển hoặc Dừng tương tác để kết thúc" : controlFocused ? "WASD để di chuyển · Giữ Shift để chạy" : "Bấm vào bản đồ để điều khiển nhân vật"}</span>
+            <span>{activeSeat ? "Kéo chuột trên bản đồ để nhìn quanh" : toadBusy ? "Nhấn phím di chuyển hoặc Dừng tương tác để kết thúc" : controlFocused ? "WASD để di chuyển · Giữ Shift để chạy" : "Bấm vào bản đồ để điều khiển nhân vật"}</span>
           </div>
           {!activeSeat && <div className="campus-player-pad" role="group" aria-label="Nút di chuyển nhân vật">
             {[
