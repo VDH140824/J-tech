@@ -395,12 +395,13 @@ class PostServiceTest {
     }
 
     @Test
-    @DisplayName("UTCID16: Create an assignment without a due date")
-    void createAssignmentWithoutDueDate() {
-        PostResponse result = service.createPost(CLASS_ID, request("ASSIGNMENT", "Bài tập", "Nội dung", null), null);
+    @DisplayName("UTCID16: Reject assignment creation without a due date")
+    void createRejectsAssignmentWithoutDueDate() {
+        var error = assertThrows(IllegalArgumentException.class, () -> service.createPost(CLASS_ID,
+                request("ASSIGNMENT", "Bài tập", "Nội dung", null), null));
 
-        assertNull(result.dueAt());
-        assertEquals(1, saveCalls);
+        assertEquals("Vui lòng chọn hạn nộp cho bài tập.", error.getMessage());
+        assertEquals(0, saveCalls);
     }
 
     @Test
@@ -554,14 +555,13 @@ class PostServiceTest {
     }
 
     @Test
-    @DisplayName("UTCID28: Allow an assignment without a due date during update")
-    void updateAssignmentWithoutDueDate() {
-        PostResponse result = service.updatePost(CLASS_ID, POST_ID,
-                request("ASSIGNMENT", "Bài tập", "Nội dung", null), null);
+    @DisplayName("UTCID28: Reject assignment updates without a due date")
+    void updateRejectsAssignmentWithoutDueDate() {
+        var error = assertThrows(IllegalArgumentException.class, () -> service.updatePost(CLASS_ID, POST_ID,
+                request("ASSIGNMENT", "Bài tập", "Nội dung", null), null));
 
-        assertNull(savedPost.getDueAt());
-        assertNull(result.dueAt());
-        assertEquals(1, saveCalls);
+        assertEquals("Vui lòng chọn hạn nộp cho bài tập.", error.getMessage());
+        assertEquals(0, saveCalls);
     }
 
     @Test

@@ -28,6 +28,7 @@ class JwtServiceTest {
     }
 
     @Test
+    @DisplayName("UTCID01 - Generates a JWT and extracts its username")
     void testGenerateTokenAndExtractUsername() {
         String email = "testuser@example.com";
         String token = jwtService.generateToken(email);
@@ -40,6 +41,7 @@ class JwtServiceTest {
     }
 
     @Test
+    @DisplayName("UTCID02 - Accepts a JWT for its owner and rejects a different username")
     void testIsTokenValid_Success() {
         String email = "student@jtech.edu.vn";
         String token = jwtService.generateToken(email);
@@ -49,6 +51,7 @@ class JwtServiceTest {
     }
 
     @Test
+    @DisplayName("UTCID03 - Rejects an expired JWT")
     void testIsTokenValid_ExpiredToken() throws InterruptedException {
         // JwtService with 1 ms expiration
         JwtService shortLivedJwtService = new JwtService(secret, 1L);
@@ -62,6 +65,7 @@ class JwtServiceTest {
     }
 
     @Test
+    @DisplayName("UTCID04 - Rejects a JWT signed with a different key")
     void testIsTokenValid_InvalidSignature() {
         String email = "user@jtech.edu.vn";
         String token = jwtService.generateToken(email);
@@ -74,6 +78,7 @@ class JwtServiceTest {
     }
 
     @Test
+    @DisplayName("UTCID05 - Rejects a malformed JWT")
     void testIsTokenValid_MalformedToken() {
         assertFalse(jwtService.isTokenValid("not.a.valid.jwt.token", "user@jtech.edu.vn"));
         assertNull(jwtService.extractUsername("invalid-token"));
