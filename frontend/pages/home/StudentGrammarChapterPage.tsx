@@ -1,7 +1,7 @@
 import { useQueries } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import type { LessonSummary } from "../../api/lessonApi";
-import { getStudentGrammarLesson } from "../../api/studentGrammarApi";
+import type { LessonSummary } from "../../clients/lessonApi";
+import { getStudentGrammarLesson } from "../../clients/studentGrammarApi";
 import "./StudentKanjiFlashcards.css";
 import "./StudentGrammar.css";
 

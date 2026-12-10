@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
-import { getCourse, getCourses } from "../../api/courseApi";
+import { getCourse, getCourses } from "../../clients/courseApi";
 
 export function HomeCourseList({ renderArt }: { renderArt: (index: number) => ReactNode }) {
   const [params, setParams] = useSearchParams();

@@ -1,9 +1,9 @@
 import { AuthShell, GoogleButton } from "../../components/ui/auth";
+import { apiBaseUrl } from "../../services/api";
 
 export function LoginPage() {
   const handleGoogleSignIn = () => {
-    const backendUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080/api";
-    window.location.href = `${backendUrl}/oauth2/authorization/google`;
+    window.location.href = `${apiBaseUrl}/oauth2/authorization/google`;
   };
 
   return (

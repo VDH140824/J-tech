@@ -20,12 +20,12 @@ function load(relative, mocks = {}) {
     if (name === 'react-router-dom') return { ...require(name), Navigate: ({ to }) => { redirects.push(to); return null; } };
     if (name.endsWith('.css')) return {};
     if (name.includes('/store/authStore')) return { useAuthStore: selector => selector({ user: currentUser }) };
-    if (name.includes('/api/courseApi')) return {
+    if (name.includes('/clients/courseApi')) return {
       getCourse: async () => { throw new Error('unexpected fetch'); },
       getCourses: async () => { throw new Error('unexpected fetch'); },
       getChapterStudy: async () => { throw new Error('unexpected fetch'); },
     };
-    if (name.includes('/api/speakingApi')) return { SPEAKING_DEMO: false, getSpeakingScenarios: async () => { throw new Error('unexpected fetch'); } };
+    if (name.includes('/clients/speakingApi')) return { SPEAKING_DEMO: false, getSpeakingScenarios: async () => { throw new Error('unexpected fetch'); } };
     if (name.includes('/services/api')) return { apiClient: { get: async () => { throw new Error('unexpected fetch'); } } };
     if (name.startsWith('.')) {
       const base = path.resolve(path.dirname(file), name);

@@ -18,7 +18,7 @@ import { QuestionBankTab } from "./QuestionBankTab";
 import { TestManagementTab } from "./TestManagementTab";
 import { FeedbackPage } from "../feedback/FeedbackPage";
 import { MODERATOR_SECTIONS } from "./sectionConfig";
-import type { ChapterDetail } from "../../api/courseApi";
+import type { ChapterDetail } from "../../clients/courseApi";
 import { formatChapterLabel } from "../../utils/chapterLabel";
 import "../admin/AdminPortalPage.css";
 import "./ModeratorPortalPage.css";

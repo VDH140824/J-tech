@@ -1,4 +1,4 @@
-import type { SkillType } from "../../api/lessonApi";
+import type { SkillType } from "../../clients/lessonApi";
 
 export type LessonSection = "kanji" | "vocabulary" | "grammar" | "listening" | "reading";
 

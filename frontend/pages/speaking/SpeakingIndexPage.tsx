@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { getCourses } from "../../api/courseApi";
-import { getSpeakingScenarios } from "../../api/speakingApi";
-import { getStudentChapters } from "../../api/studentChapterApi";
+import { getCourses } from "../../clients/courseApi";
+import { getSpeakingScenarios } from "../../clients/speakingApi";
+import { getStudentChapters } from "../../clients/studentChapterApi";
 import { formatChapterLabel } from "../../utils/chapterLabel";
 import "../home/StudentLearningPage.css";
 import "./SpeakingPage.css";

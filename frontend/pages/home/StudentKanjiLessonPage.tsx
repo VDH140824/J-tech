@@ -1,4 +1,4 @@
-import type { LessonSummary } from "../../api/lessonApi";
+import type { LessonSummary } from "../../clients/lessonApi";
 import { parseLessonDocuments } from "../../utils/lessonDocuments";
 import "./StudentKanjiFlashcards.css";
 

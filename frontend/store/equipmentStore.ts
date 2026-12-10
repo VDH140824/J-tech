@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { StoreItem } from "../api/storeApi";
+import type { StoreItem } from "../clients/storeApi";
 export const useEquipmentStore = create<{
   items: StoreItem[];
   setItems: (items: StoreItem[]) => void;

@@ -1,7 +1,7 @@
 import { useState, useEffect, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
-import { getSystemSettings, updateSystemSettings } from "../../api/systemSettingApi";
+import { getSystemSettings, updateSystemSettings } from "../../clients/systemSettingApi";
 import type { SystemSettings } from "../../types/systemSetting";
 import "./AdminSystemSettingsPage.css";
 

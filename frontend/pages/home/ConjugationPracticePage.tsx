@@ -12,7 +12,7 @@ import {
   type DifficultyFilter,
   type PracticeMode,
   type VerbGroupFilter,
-} from "../../api/studentConjugationApi";
+} from "../../clients/studentConjugationApi";
 import {
   DIFFICULTY_OPTIONS,
   parseDifficulty,

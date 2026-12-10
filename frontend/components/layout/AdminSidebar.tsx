@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { getPendingAdminUsers } from "../../api/adminApi";
+import { getPendingAdminUsers } from "../../clients/adminApi";
 import "./AdminSidebar.css";
 
 // Sakura logo badge matching Dekiru brand

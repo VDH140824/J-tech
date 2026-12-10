@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { getChapterStudy } from "../../api/courseApi";
-import { getSpeakingScenarios, type SpeakingScenario } from "../../api/speakingApi";
+import { getChapterStudy } from "../../clients/courseApi";
+import { getSpeakingScenarios, type SpeakingScenario } from "../../clients/speakingApi";
 import { DemoBanner, roleKanji } from "./SpeakingSessionPage";
 import "../home/StudentLearningPage.css";
 import "./SpeakingPage.css";

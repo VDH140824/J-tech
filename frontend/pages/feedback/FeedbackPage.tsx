@@ -7,7 +7,7 @@ import {
   feedbackPath,
   feedbackStatuses,
   submitFeedback,
-} from "../../api/feedbackApi";
+} from "../../clients/feedbackApi";
 import type {
   Feedback,
   FeedbackInput,
@@ -16,7 +16,7 @@ import type {
   FeedbackPortal,
   FeedbackReference,
   FeedbackStatus,
-} from "../../api/feedbackApi";
+} from "../../clients/feedbackApi";
 import "./FeedbackPage.css";
 
 function errorMessage(error: unknown) {

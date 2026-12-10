@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { getInventory } from "../../api/inventoryApi";
+import { getInventory } from "../../clients/inventoryApi";
 import { useAuthStore } from "../../store/authStore";
 import { useEquipmentStore } from "../../store/equipmentStore";
 export function RewardEquipment() {

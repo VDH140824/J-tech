@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import * as authApi from "../api/authApi";
+import * as authApi from "../clients/authApi";
 import { useAuthStore } from "../store/authStore";
 export const authKeys = {
   all: ["auth"] as const,

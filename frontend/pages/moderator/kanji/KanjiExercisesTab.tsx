@@ -1,6 +1,6 @@
 import { KanjiExerciseImportModal, useKanjiDialog } from "./KanjiExerciseImportModal";
 import { deleteChapterKanjiExercise, listChapterKanjiExercises, saveChapterKanjiExercise,
-  changeChapterKanjiExerciseStatus, downloadKanjiExcel, prepareKanjiDocument, assignKanjiExercise, type KanjiDocument } from "../../../api/kanjiChapterApi";
+  changeChapterKanjiExerciseStatus, downloadKanjiExcel, prepareKanjiDocument, assignKanjiExercise, type KanjiDocument } from "../../../clients/kanjiChapterApi";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   kanjiExerciseError,
@@ -9,7 +9,7 @@ import {
   type KanjiExerciseInput,
   type KanjiExercisePage,
   type KanjiQuestionType,
-} from "../../../api/kanjiExerciseApi";
+} from "../../../clients/kanjiExerciseApi";
 
 const typeNames = {
   MCQ: "Trắc nghiệm",

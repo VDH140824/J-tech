@@ -1,6 +1,6 @@
 import axios from "axios";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { deleteQuestionGrammar, getAllGrammarQuestions, type GrammarQuestion } from "../../../api/grammarQuestionApi";
+import { deleteQuestionGrammar, getAllGrammarQuestions, type GrammarQuestion } from "../../../clients/grammarQuestionApi";
 import { QuestionGrammarCreateModal } from "./QuestionGrammarCreateModal";
 import { QuestionGrammarEditModal } from "./QuestionGrammarEditModal";
 import { GrammarQuestionImportModal } from "./GrammarQuestionImportModal";

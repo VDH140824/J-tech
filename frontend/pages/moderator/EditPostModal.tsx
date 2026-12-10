@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import axios from "axios";
-import type { ClassResponse } from "../../api/classApi";
-import { updatePost, type CreatePostRequest, type PostResponse } from "../../api/postApi";
+import type { ClassResponse } from "../../clients/classApi";
+import { updatePost, type CreatePostRequest, type PostResponse } from "../../clients/postApi";
 import "./CreatePostModal.css";
 import "./EditPostModal.css";
 

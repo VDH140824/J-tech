@@ -1,14 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
-import { getStudentKanjiTests } from "../../api/studentKanjiApi";
+import { getStudentKanjiTests } from "../../clients/studentKanjiApi";
 import {
   latestKanjiTest,
   startKanjiTest,
   saveKanjiAnswers,
   kanjiTestError,
   type KanjiAttempt,
-} from "../../api/kanjiTestApi";
+} from "../../clients/kanjiTestApi";
 import "./StudentKanjiFlashcards.css";
 
 function Review({ attempt }: { attempt: KanjiAttempt }) {

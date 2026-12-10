@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-import { deleteGrammar, getGrammarsByLesson, type GrammarItem } from "../../../api/grammarApi";
-import type { LessonSummary } from "../../../api/lessonApi";
+import { deleteGrammar, getGrammarsByLesson, type GrammarItem } from "../../../clients/grammarApi";
+import type { LessonSummary } from "../../../clients/lessonApi";
 import { GrammarCreateModal } from "./GrammarCreateModal";
 import { GrammarEditModal } from "./GrammarEditModal";
 

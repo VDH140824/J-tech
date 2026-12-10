@@ -9,7 +9,7 @@ import {
   type StudentVocabularyChapterAttempt,
   type StudentVocabularyChapterQuestion,
   type StudentVocabularyChapterResult,
-} from "../../api/vocabularyChapterTestApi";
+} from "../../clients/vocabularyChapterTestApi";
 import "./StudentVocabularyChapterTest.css";
 
 const formatTime = (seconds: number) =>

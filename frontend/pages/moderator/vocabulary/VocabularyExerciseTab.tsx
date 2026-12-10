@@ -11,7 +11,7 @@ import {
   type ExerciseQuestionInput,
   type ExerciseResult,
   type ExerciseSheet,
-} from "../../../api/vocabularyExerciseApi";
+} from "../../../clients/vocabularyExerciseApi";
 import "./VocabularyExercises.css";
 
 const templateUrl = "/Form_question.xlsx";

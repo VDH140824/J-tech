@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
-import { getMyClasses, type ClassResponse } from "../../api/classApi";
-import { deletePost, getPostsByClass, type PostResponse } from "../../api/postApi";
+import { getMyClasses, type ClassResponse } from "../../clients/classApi";
+import { deletePost, getPostsByClass, type PostResponse } from "../../clients/postApi";
 import { CreatePostModal } from "./CreatePostModal";
 import { EditPostModal } from "./EditPostModal";
 import { attachmentDownloadUrl } from "../../utils/classroomAttachment";

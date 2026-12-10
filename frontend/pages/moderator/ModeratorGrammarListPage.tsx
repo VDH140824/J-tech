@@ -7,8 +7,8 @@ import {
   deleteGrammar,
   type GrammarItem,
   type GrammarFormInput,
-} from "../../api/grammarApi";
-import type { LessonSummary } from "../../api/lessonApi";
+} from "../../clients/grammarApi";
+import type { LessonSummary } from "../../clients/lessonApi";
 
 interface ModeratorGrammarListPageProps {
   courseName: string;

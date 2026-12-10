@@ -9,7 +9,7 @@ import {
   type GrammarAttempt,
   type GrammarAttemptResult,
   type StudentGrammarLesson,
-} from "../../api/studentGrammarApi";
+} from "../../clients/studentGrammarApi";
 import { GrammarQuestionInput, GrammarReview } from "./StudentGrammarExercise";
 import "./StudentKanjiFlashcards.css";
 import "./StudentGrammar.css";

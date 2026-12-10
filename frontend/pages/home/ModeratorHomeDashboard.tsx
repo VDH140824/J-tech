@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { getModeratorHome, timeAgo } from "../../api/staffHomeApi";
+import { getModeratorHome, timeAgo } from "../../clients/staffHomeApi";
 import { useAuthStore } from "../../store/authStore";
 import "./StudentHomeDashboard.css";
 import "./StaffHomeDashboard.css";

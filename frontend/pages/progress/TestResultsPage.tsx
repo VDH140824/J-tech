@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { getCourses } from "../../api/courseApi";
-import { getCourseTestResults, type TestResult } from "../../api/studentHomeApi";
+import { getCourses } from "../../clients/courseApi";
+import { getCourseTestResults, type TestResult } from "../../clients/studentHomeApi";
 import { useAuthStore } from "../../store/authStore";
 import { formatChapterLabel } from "../../utils/chapterLabel";
 import "./TestResultsPage.css";

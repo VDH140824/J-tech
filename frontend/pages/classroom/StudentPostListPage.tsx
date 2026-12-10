@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { useNavigate, useParams } from "react-router-dom";
-import { getEnrolledClasses, type ClassResponse } from "../../api/classApi";
-import { getPostsByClass, type PostResponse } from "../../api/postApi";
+import { getEnrolledClasses, type ClassResponse } from "../../clients/classApi";
+import { getPostsByClass, type PostResponse } from "../../clients/postApi";
 import { attachmentDownloadUrl } from "../../utils/classroomAttachment";
 import "../moderator/PostListPage.css";
 import "./StudentClassPages.css";

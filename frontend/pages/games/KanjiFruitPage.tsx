@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { submitStudentGameResult } from "../../api/gameApi";
+import { submitStudentGameResult } from "../../clients/gameApi";
 import { GameLeaderboard } from "./GameLeaderboard";
-import { getCourses } from "../../api/courseApi";
-import { getStudentChapters } from "../../api/studentChapterApi";
-import { getChapterKanjiCards, type ChapterKanjiCard } from "../../api/studentKanjiApi";
+import { getCourses } from "../../clients/courseApi";
+import { getStudentChapters } from "../../clients/studentChapterApi";
+import { getChapterKanjiCards, type ChapterKanjiCard } from "../../clients/studentKanjiApi";
 import { formatChapterLabel } from "../../utils/chapterLabel";
 import { KanjiFruitGame } from "./kanji-fruit/KanjiFruitGame";
 import { toKanjiFruitCards, type KanjiFruitCard } from "./kanji-fruit/kanjiFruitLogic";

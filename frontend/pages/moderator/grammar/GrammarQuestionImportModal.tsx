@@ -1,6 +1,6 @@
 import axios from "axios";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { importGrammarQuestions, type GrammarQuestionImportError, type GrammarQuestionImportResult } from "../../../api/grammarQuestionApi";
+import { importGrammarQuestions, type GrammarQuestionImportError, type GrammarQuestionImportResult } from "../../../clients/grammarQuestionApi";
 import { GRAMMAR_IMPORT_MAX_BYTES, GRAMMAR_IMPORT_MAX_QUESTIONS } from "../../../config/grammarQuestionImport";
 import "./GrammarQuestionImportModal.css";
 

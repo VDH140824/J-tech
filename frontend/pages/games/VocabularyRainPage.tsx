@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { submitStudentGameResult } from "../../api/gameApi";
+import { submitStudentGameResult } from "../../clients/gameApi";
 import { GameLeaderboard } from "./GameLeaderboard";
-import { getCourses } from "../../api/courseApi";
-import { getStudentChapters } from "../../api/studentChapterApi";
-import { getStudentChapterVocabularyCards, getVocabularies, type ChapterVocabularyCard } from "../../api/vocabularyApi";
+import { getCourses } from "../../clients/courseApi";
+import { getStudentChapters } from "../../clients/studentChapterApi";
+import { getStudentChapterVocabularyCards, getVocabularies, type ChapterVocabularyCard } from "../../clients/vocabularyApi";
 import { formatChapterLabel } from "../../utils/chapterLabel";
 import { VocabularyRainGame } from "./vocabulary-rain/VocabularyRainGame";
 import { toRainWords, type RainWord } from "./vocabulary-rain/rainGameLogic";

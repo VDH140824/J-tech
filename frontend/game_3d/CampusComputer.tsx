@@ -13,7 +13,7 @@ import {
   type CampusQuizResult,
   type CampusQuizSession,
   type CampusQuizSubmissionMode,
-} from "../api/campusQuizApi";
+} from "../clients/campusQuizApi";
 import type { CampusSeat, SeatingControl } from "./campusSeating";
 
 const screenOrigin = () => [0, 0];

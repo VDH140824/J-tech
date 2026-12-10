@@ -4,7 +4,7 @@ import {
   createQuestionGrammar,
   type GrammarQuestion,
   type GrammarQuestionCreateInput,
-} from "../../../api/grammarQuestionApi";
+} from "../../../clients/grammarQuestionApi";
 
 interface QuestionGrammarCreateModalProps {
   lessonId: number;

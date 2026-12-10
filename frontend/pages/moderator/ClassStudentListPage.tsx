@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { getClassStudents, getMyClasses, removeStudent, type ClassResponse, type ClassStudentPage,
-  type ClassStudentResponse, type StudentStatus, type AddStudentsResponse } from "../../api/classApi";
+  type ClassStudentResponse, type StudentStatus, type AddStudentsResponse } from "../../clients/classApi";
 import { AddStudentModal, SKIP_LABELS } from "./AddStudentModal";
 import "./ClassStudentListPage.css";
 

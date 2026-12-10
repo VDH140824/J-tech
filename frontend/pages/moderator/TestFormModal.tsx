@@ -12,7 +12,7 @@ import {
   type QuestionFormat,
   type QuestionLevel,
   type QuestionSkill,
-} from "../../api/questionBankApi";
+} from "../../clients/questionBankApi";
 import {
   TEST_LIMITS,
   TEST_TYPE_LABEL,
@@ -25,7 +25,7 @@ import {
   type TestDetail,
   type TestInput,
   type TestQuestionItem,
-} from "../../api/testManagementApi";
+} from "../../clients/testManagementApi";
 import "./QuestionBank.css";
 import "./TestManagement.css";
 

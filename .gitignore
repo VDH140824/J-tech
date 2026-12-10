@@ -5,6 +5,7 @@
 # 1. JAVA / SPRING BOOT / MAVEN
 # Ignore compiled files and build outputs
 **/target/
+**/target-*/
 *.class
 *.jar
 *.war

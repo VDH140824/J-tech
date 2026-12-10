@@ -18,7 +18,7 @@ import {
   type SpeakingTurnResult,
   type SpeakingVerdict,
   type SpeakingWordScore,
-} from "../../api/speakingApi";
+} from "../../clients/speakingApi";
 import { useAudioRecorder, type RecorderError } from "../../hooks/useAudioRecorder";
 import "../home/StudentLearningPage.css";
 import "./SpeakingPage.css";

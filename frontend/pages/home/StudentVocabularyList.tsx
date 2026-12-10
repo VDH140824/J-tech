@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { getVocabularies } from "../../api/vocabularyApi";
+import { getVocabularies } from "../../clients/vocabularyApi";
 
 export function StudentVocabularyList({ lessonId }: { lessonId: number }) {
   const vocabulary = useQuery({

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { CSSProperties, PointerEvent } from "react";
 import { Link } from "react-router-dom";
-import { createGameSessionId, type StudentGameResult } from "../../../api/gameApi";
+import { createGameSessionId, type StudentGameResult } from "../../../clients/gameApi";
 import { GameLeaderboard } from "../GameLeaderboard";
 import { advanceKanjiFruit, chooseKanjiFruit, STARTING_LIVES, startKanjiFruitRound, type FlyingFruit, type KanjiFruitCard, type KanjiFruitRound } from "./kanjiFruitLogic";
 import "./KanjiFruitGame.css";

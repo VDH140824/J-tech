@@ -10,7 +10,7 @@ import type {
   SpeakingSessionResult,
   SpeakingTurnResult,
   SpeakingWordScore,
-} from "../../api/speakingApi";
+} from "../../clients/speakingApi";
 
 const SCENARIO_ID = 1;
 

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
-import { getLessonById, type LessonSummary } from "../../../api/lessonApi";
+import { getLessonById, type LessonSummary } from "../../../clients/lessonApi";
 import { parseLessonDocuments } from "../../../utils/lessonDocuments";
-import { deleteVocabularyDocument, renameVocabularyDocument, uploadVocabularyDocument } from "../../../api/vocabularyDocumentApi";
+import { deleteVocabularyDocument, renameVocabularyDocument, uploadVocabularyDocument } from "../../../clients/vocabularyDocumentApi";
 import { ModeratorVocabularyListPage } from "./ModeratorVocabularyListPage";
 import { VocabularyExerciseTab } from "./VocabularyExerciseTab";
 import { StudentVocabularyExerciseTab } from "../../home/StudentVocabularyExerciseTab";

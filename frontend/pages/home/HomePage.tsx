@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { getCourses, type CourseSummary } from "../../api/courseApi";
+import { getCourses, type CourseSummary } from "../../clients/courseApi";
 import { useAuthStore } from "../../store/authStore";
 import { checkIsAdmin, checkIsModerator } from "../../utils/auth";
 import bannerCatImg from "../../assets/banner-cat.png";

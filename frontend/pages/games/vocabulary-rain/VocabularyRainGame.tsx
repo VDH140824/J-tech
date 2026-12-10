@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { createGameSessionId, type StudentGameResult } from "../../../api/gameApi";
+import { createGameSessionId, type StudentGameResult } from "../../../clients/gameApi";
 import { GameLeaderboard } from "../GameLeaderboard";
 import {
   acceptRainComposition, advanceRainRound, cardProgress, rainReading,

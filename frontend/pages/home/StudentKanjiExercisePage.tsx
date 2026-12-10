@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import axios from "axios";
-import type { LessonSummary } from "../../api/lessonApi";
-import { getStudentKanjiExercises, submitStudentKanjiExercises, type StudentKanjiExerciseAnswer, type StudentKanjiExerciseResult } from "../../api/studentKanjiApi";
+import type { LessonSummary } from "../../clients/lessonApi";
+import { getStudentKanjiExercises, submitStudentKanjiExercises, type StudentKanjiExerciseAnswer, type StudentKanjiExerciseResult } from "../../clients/studentKanjiApi";
 import { parseLessonDocuments } from "../../utils/lessonDocuments";
 import "./StudentKanjiFlashcards.css";
 

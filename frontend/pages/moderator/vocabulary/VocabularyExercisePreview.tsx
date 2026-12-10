@@ -5,7 +5,7 @@ import {
   type ExerciseResult,
   type StudentVocabularyExercise,
   type VocabularyExercise,
-} from "../../../api/vocabularyExerciseApi";
+} from "../../../clients/vocabularyExerciseApi";
 
 export function VocabularyExercisePreview({
   test,

@@ -42,7 +42,7 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
         JwtService jwtService,
         OAuth2ExchangeStore oAuth2ExchangeStore,
         CookieService cookieService,
-        @Value("${app.frontend.url:http://localhost:5173}") String frontendUrl
+        @Value("${app.frontend.url}") String frontendUrl
     ) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;

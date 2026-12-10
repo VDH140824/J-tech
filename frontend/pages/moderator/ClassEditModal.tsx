@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import axios from "axios";
-import { updateClass, type ClassResponse, type ClassroomStatus } from "../../api/classApi";
+import { updateClass, type ClassResponse, type ClassroomStatus } from "../../clients/classApi";
 
 export function ClassEditModal({ classroom, onClose, onUpdated }: { classroom: ClassResponse; onClose: () => void; onUpdated: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);

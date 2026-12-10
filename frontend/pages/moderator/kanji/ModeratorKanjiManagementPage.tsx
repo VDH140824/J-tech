@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { getCourses, getCourse, type CourseSummary, type ChapterSummary } from "../../../api/courseApi";
+import { getCourses, getCourse, type CourseSummary, type ChapterSummary } from "../../../clients/courseApi";
 import { formatChapterLabel } from "../../../utils/chapterLabel";
 import { ModeratorKanjiPage } from "./ModeratorKanjiPage";
 

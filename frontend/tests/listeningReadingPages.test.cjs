@@ -19,7 +19,7 @@ function load(relative) {
   const localRequire = name => {
     if (name.endsWith('.css')) return {};
     if (name.includes('/services/api')) return { apiClient: { get: unexpected, post: unexpected } };
-    if (name.includes('/api/courseApi')) return { getCourses: unexpected, getCourse: unexpected };
+    if (name.includes('/clients/courseApi')) return { getCourses: unexpected, getCourse: unexpected };
     if (name.startsWith('.')) {
       const base = path.resolve(path.dirname(file), name);
       const target = [base + '.ts', base + '.tsx'].find(candidate => fs.existsSync(candidate));

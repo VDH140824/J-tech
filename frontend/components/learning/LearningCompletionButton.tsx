@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { recordCompletion, type LearningContentType } from "../../api/progressApi";
+import { recordCompletion, type LearningContentType } from "../../clients/progressApi";
 import { useAuthStore } from "../../store/authStore";
 import "../../pages/streak/StudentStreakPage.css";
 

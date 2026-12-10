@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { isAxiosError } from "axios";
-import { getLessonsByChapter, type LessonSummary } from "../../../api/lessonApi";
+import { getLessonsByChapter, type LessonSummary } from "../../../clients/lessonApi";
 import {
   assignVocabulariesToLesson,
   archiveVocabulary,
@@ -12,7 +12,7 @@ import {
   type VocabularyInput,
   type VocabularyStatus,
   type VocabularyItem,
-} from "../../../api/vocabularyApi";
+} from "../../../clients/vocabularyApi";
 import { VOCABULARY_CONFIG } from "./vocabularyConfig";
 import { LearningCompletionButton } from "../../../components/learning/LearningCompletionButton";
 import "../ModeratorContent.css";

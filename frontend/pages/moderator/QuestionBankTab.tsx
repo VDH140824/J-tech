@@ -29,7 +29,7 @@ import {
   type QuestionFormat,
   type QuestionSkill,
   type QuestionState,
-} from "../../api/questionBankApi";
+} from "../../clients/questionBankApi";
 import { QuestionBankFormModal } from "./QuestionBankFormModal";
 import "./QuestionBank.css";
 

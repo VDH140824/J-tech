@@ -4,7 +4,7 @@ import {
   updateGrammar,
   type GrammarFormInput,
   type GrammarItem,
-} from "../../../api/grammarApi";
+} from "../../../clients/grammarApi";
 
 interface GrammarEditModalProps {
   grammar: GrammarItem;

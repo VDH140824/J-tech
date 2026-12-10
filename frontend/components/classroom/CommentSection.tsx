@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import axios from "axios";
-import { createComment, updateComment, deleteComment, type CommentResponse } from "../../api/commentApi";
+import { createComment, updateComment, deleteComment, type CommentResponse } from "../../clients/commentApi";
 import { AttachmentPreview } from "./AttachmentPreview";
 
 const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024;

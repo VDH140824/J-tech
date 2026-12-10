@@ -1,7 +1,6 @@
 package com.jtech.integration.support;
 
 import com.fasterxml.jackson.databind.*;
-import com.jtech.config.RewardSchemaInitializer;
 import com.jtech.security.JwtService;
 import com.jtech.service.*;
 import java.util.Map;
@@ -32,7 +31,6 @@ public abstract class BaseIntegrationTest extends IntegrationTestData {
     @Autowired protected MockMvc mvc;
     @Autowired protected ObjectMapper json;
     @Autowired protected JwtService jwt;
-    @MockBean protected RewardSchemaInitializer schemaInitializer;
     @MockBean protected TaskScheduler scheduler;
     @MockBean protected JavaMailSender mail;
     @MockBean protected ReadingGeneratorClient generator;

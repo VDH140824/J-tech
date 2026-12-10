@@ -27,9 +27,9 @@ function load(relative) {
     if (name === 'react') return reactWithPresetCourse;
     if (name.endsWith('.css')) return {};
     if (name.includes('/store/authStore')) return { useAuthStore: selector => selector({ user: { role: 'STUDENT', roleId: 1 } }) };
-    if (name.includes('/api/speakingApi')) return { SPEAKING_DEMO: false, getSpeakingScenarios: unexpected };
-    if (name.includes('/api/studentChapterApi')) return { getStudentChapters: unexpected };
-    if (name.includes('/api/courseApi')) return { getChapterStudy: unexpected };
+    if (name.includes('/clients/speakingApi')) return { SPEAKING_DEMO: false, getSpeakingScenarios: unexpected };
+    if (name.includes('/clients/studentChapterApi')) return { getStudentChapters: unexpected };
+    if (name.includes('/clients/courseApi')) return { getChapterStudy: unexpected };
     if (name.includes('/services/api')) return { apiClient: { get: unexpected } };
     if (name === './SpeakingSessionPage') return { ...load('../pages/speaking/SpeakingSessionPage.tsx'), DemoBanner: () => null };
     if (name.startsWith('.')) {

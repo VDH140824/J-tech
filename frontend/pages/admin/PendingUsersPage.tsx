@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { approvePendingUser, getPendingAdminUsers, rejectPendingUser } from "../../api/adminApi";
+import { approvePendingUser, getPendingAdminUsers, rejectPendingUser } from "../../clients/adminApi";
 import type { UserResponse } from "../../types/auth";
 
 // Helper to get initials

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
-import { getCourse, getCourses } from "../../api/courseApi";
+import { getCourse, getCourses } from "../../clients/courseApi";
 import {
   createAiReading,
   getAiReading,
@@ -9,7 +9,7 @@ import {
   type AiReadingDetail,
   type AiReadingResult,
   type AiReadingScope,
-} from "../../api/aiReadingApi";
+} from "../../clients/aiReadingApi";
 import { FuriganaText } from "../../components/learning/FuriganaText";
 import { scopeLabel } from "../../utils/scopeLabel";
 import { ReadingQuestionList, type ReadingItemResult } from "./ReadingQuestionList";

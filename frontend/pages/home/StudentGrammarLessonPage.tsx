@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import type { LessonSummary } from "../../api/lessonApi";
-import { getStudentGrammarLesson, grammarError } from "../../api/studentGrammarApi";
+import type { LessonSummary } from "../../clients/lessonApi";
+import { getStudentGrammarLesson, grammarError } from "../../clients/studentGrammarApi";
 import { parseLessonDocuments } from "../../utils/lessonDocuments";
 import { StudentGrammarMaterial } from "./StudentGrammarMaterial";
 import { StudentGrammarExercise } from "./StudentGrammarExercise";

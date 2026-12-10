@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { deleteChapter, listChapters, saveChapter, type ChapterInput, type ModeratorChapter } from "../../api/moderatorChapterApi";
-import type { CourseStatus } from "../../api/moderatorCourseApi";
+import { deleteChapter, listChapters, saveChapter, type ChapterInput, type ModeratorChapter } from "../../clients/moderatorChapterApi";
+import type { CourseStatus } from "../../clients/moderatorCourseApi";
 import { stripChapterPrefix } from "../../utils/chapterLabel";
 import { courseError } from "./CourseFormModal";
 

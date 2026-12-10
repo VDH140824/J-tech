@@ -6,8 +6,8 @@ import {
   saveChapterTest,
   type ChapterBankQuestion,
   type ChapterTestInput,
-} from "../../../api/vocabularyChapterTestApi";
-import { exerciseError, type VocabularyExercise } from "../../../api/vocabularyExerciseApi";
+} from "../../../clients/vocabularyChapterTestApi";
+import { exerciseError, type VocabularyExercise } from "../../../clients/vocabularyExerciseApi";
 import { VocabularyExercisePreview } from "./VocabularyExercisePreview";
 import "./VocabularyExercises.css";
 

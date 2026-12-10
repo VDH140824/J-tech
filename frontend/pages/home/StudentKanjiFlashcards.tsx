@@ -5,7 +5,7 @@ import {
   getChapterKanjiCards,
   saveStudentKanjiProgress,
   type ChapterKanjiCard,
-} from "../../api/studentKanjiApi";
+} from "../../clients/studentKanjiApi";
 import { JapaneseAudioButton } from "../../components/learning/JapaneseAudioButton";
 
 // Structured lines: Japanese word | kana reading | Vietnamese meaning.

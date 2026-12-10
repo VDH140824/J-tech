@@ -4,12 +4,12 @@ import { isAxiosError } from "axios";
 import {
   createConjugationForm,
   updateConjugationForm,
-} from "../../api/conjugationFormApi";
+} from "../../clients/conjugationFormApi";
 import type {
   ConjugationFormInput,
   ConjugationFormSummary,
   ContentStatus,
-} from "../../api/conjugationFormApi";
+} from "../../clients/conjugationFormApi";
 import {
   buildMaterialContent,
   parseMaterialContent,

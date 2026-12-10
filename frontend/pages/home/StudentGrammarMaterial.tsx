@@ -1,4 +1,4 @@
-import type { StudentGrammarLesson } from "../../api/studentGrammarApi";
+import type { StudentGrammarLesson } from "../../clients/studentGrammarApi";
 import "./StudentKanjiFlashcards.css";
 import "./StudentGrammar.css";
 

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { formatScore, getSpeakingSession, scoreLevel } from "../../api/speakingApi";
+import { formatScore, getSpeakingSession, scoreLevel } from "../../clients/speakingApi";
 import {
   DemoBanner,
   SpeakButton,

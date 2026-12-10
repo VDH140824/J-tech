@@ -1,6 +1,6 @@
 import axios from "axios";
 import { useEffect, useRef, useState } from "react";
-import { importKanjiExercises, type KanjiExcelError } from "../../../api/kanjiChapterApi";
+import { importKanjiExercises, type KanjiExcelError } from "../../../clients/kanjiChapterApi";
 
 export function useKanjiDialog(open: boolean, onClose: () => void, busy: boolean) {
   const dialog = useRef<HTMLElement>(null);

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { isAxiosError } from "axios";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { getStreakLeaderboard, getStreakSummary, type StreakLeaderboardEntry, type StreakSummary } from "../../api/streakApi";
+import { getStreakLeaderboard, getStreakSummary, type StreakLeaderboardEntry, type StreakSummary } from "../../clients/streakApi";
 import { useAuthStore } from "../../store/authStore";
 import "./StudentStreakPage.css";
 

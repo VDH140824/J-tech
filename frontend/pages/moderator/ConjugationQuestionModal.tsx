@@ -8,7 +8,7 @@ import {
   type PracticeQuestion,
   type QuestionDifficulty,
   type VerbGroup,
-} from "../../api/conjugationFormApi";
+} from "../../clients/conjugationFormApi";
 import {
   VALIDATION_MESSAGES,
   isJapaneseOnly,

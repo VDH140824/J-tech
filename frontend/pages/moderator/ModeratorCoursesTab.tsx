@@ -1,10 +1,10 @@
 import { Fragment, useEffect, useState } from "react";
-import { listCourses, type CoursePage, type CourseStatus } from "../../api/moderatorCourseApi";
+import { listCourses, type CoursePage, type CourseStatus } from "../../clients/moderatorCourseApi";
 import { ModeratorChapterManager } from "./ModeratorChapterManager";
 import type { ModeratorNavState } from "./ModeratorPortalPage";
 import "./ModeratorCoursesTab.css";
 import { CourseFormModal, courseError } from "./CourseFormModal";
-import { deleteCourse, type ModeratorCourse } from "../../api/moderatorCourseApi";
+import { deleteCourse, type ModeratorCourse } from "../../clients/moderatorCourseApi";
 const statuses: Record<CourseStatus, string> = {
   DRAFT: "Bản nháp",
   PUBLISHED: "Đã xuất bản",

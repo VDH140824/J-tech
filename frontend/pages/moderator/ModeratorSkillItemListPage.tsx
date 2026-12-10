@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { LessonSummary, SkillType } from "../../api/lessonApi";
+import type { LessonSummary, SkillType } from "../../clients/lessonApi";
 
 interface ModeratorSkillItemListPageProps {
   skillType: SkillType;

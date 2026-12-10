@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuthStore } from "../../store/authStore";
-import { exchangeOAuth2Code } from "../../api/authApi";
+import { exchangeOAuth2Code } from "../../clients/authApi";
 import { checkIsAdmin, checkIsModerator } from "../../utils/auth";
 
 export function OAuth2RedirectPage() {

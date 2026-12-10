@@ -5,7 +5,7 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import { getChapterStudy } from "../../api/courseApi";
+import { getChapterStudy } from "../../clients/courseApi";
 import { SECTIONS, type LessonSection } from "../moderator/sectionConfig";
 import { ModeratorLessonListTab } from "../moderator/ModeratorLessonListTab";
 import { ModeratorVocabularyLessonPage } from "../moderator/vocabulary/ModeratorVocabularyLessonPage";

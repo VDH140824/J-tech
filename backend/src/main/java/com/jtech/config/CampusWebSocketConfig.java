@@ -18,7 +18,7 @@ public class CampusWebSocketConfig implements WebSocketConfigurer {
     private final CampusWebSocketHandler handler;
     private final String[] origins;
     public CampusWebSocketConfig(CampusWebSocketHandler handler,
-        @Value("${app.frontend.allowed-origins:${app.frontend.url:http://localhost:5173}}") String origins) {
+        @Value("${app.frontend.allowed-origins}") String origins) {
         this.handler = handler;
         this.origins = Arrays.stream(origins.split(",")).map(String::trim).filter(value -> !value.isEmpty()).toArray(String[]::new);
     }

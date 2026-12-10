@@ -6,7 +6,7 @@ import {
   getAdminDashboardStats,
   preCreateAdminUser,
   updateAdminUserStatus,
-} from "../../api/adminApi";
+} from "../../clients/adminApi";
 import type { UserResponse } from "../../types/auth";
 import type { AdminDashboardStatsResponse, AdminUserStatusRequest } from "../../types/admin";
 

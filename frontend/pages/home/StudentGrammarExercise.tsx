@@ -8,7 +8,7 @@ import {
   type GrammarQuestion,
   type GrammarQuestionResult,
   type StudentGrammarLesson,
-} from "../../api/studentGrammarApi";
+} from "../../clients/studentGrammarApi";
 import "./StudentKanjiFlashcards.css";
 import "./StudentGrammar.css";
 

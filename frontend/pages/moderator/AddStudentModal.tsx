@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import axios from "axios";
-import { addStudents, type AddStudentsResponse, type SkippedEmail } from "../../api/classApi";
+import { addStudents, type AddStudentsResponse, type SkippedEmail } from "../../clients/classApi";
 
 const SKIP_LABELS: Record<SkippedEmail["reason"], string> = {
   DUPLICATE_EMAIL: "Email bị lặp trong danh sách",

@@ -16,7 +16,7 @@ import {
   lessonLabel,
   lessonsOf,
   type QuestionBankTargets,
-} from "../../api/questionBankApi";
+} from "../../clients/questionBankApi";
 import {
   TEST_SKILL_LABEL,
   TEST_STATUS_LABEL,
@@ -32,7 +32,7 @@ import {
   type TestSkill,
   type TestStatus,
   type TestSummary,
-} from "../../api/testManagementApi";
+} from "../../clients/testManagementApi";
 import { TestFormModal } from "./TestFormModal";
 import "./QuestionBank.css";
 import "./TestManagement.css";

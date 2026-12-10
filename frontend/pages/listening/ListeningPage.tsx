@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router-dom";
-import { getCourses } from "../../api/courseApi";
+import { getCourses } from "../../clients/courseApi";
 import {
   getListening,
   getListeningList,
   submitListening,
   type ListeningDetail,
   type ListeningResult,
-} from "../../api/listeningApi";
+} from "../../clients/listeningApi";
 import { ScriptSpeechButton } from "../../components/learning/ScriptSpeechButton";
 import { scopeLabel } from "../../utils/scopeLabel";
 import { ListeningQuestionList, type ListeningItemResult } from "./ListeningQuestionList";

@@ -2,8 +2,8 @@ import { apiClient } from "../../services/api";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import axios from "axios";
-import { getStoreCatalog, getStoreItem, redeemItem, type StoreItem } from "../../api/storeApi";
-import { getInventory, setEquipment } from "../../api/inventoryApi";
+import { getStoreCatalog, getStoreItem, redeemItem, type StoreItem } from "../../clients/storeApi";
+import { getInventory, setEquipment } from "../../clients/inventoryApi";
 import bannerCat from "../../assets/banner-cat.png";
 import "./RewardStorePage.css";
 

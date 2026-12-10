@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { getLessonById, type LessonSummary } from "../../api/lessonApi";
-import { getChapter, getCourse, type ChapterDetail } from "../../api/courseApi";
+import { getLessonById, type LessonSummary } from "../../clients/lessonApi";
+import { getChapter, getCourse, type ChapterDetail } from "../../clients/courseApi";
 import { MODERATOR_SECTIONS, SECTIONS, type LessonSection, type SectionConfig } from "./sectionConfig";
 import { ModeratorChapterSkillsOverview } from "./ModeratorChapterSkillsOverview";
 import { ModeratorLessonListTab } from "./ModeratorLessonListTab";

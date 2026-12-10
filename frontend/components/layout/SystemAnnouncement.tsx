@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { getSystemAnnouncement } from "../../api/systemSettingApi";
+import { getSystemAnnouncement } from "../../clients/systemSettingApi";
 import "../../pages/admin/AdminSystemSettingsPage.css";
 
 export function SystemAnnouncement() {

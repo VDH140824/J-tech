@@ -1,4 +1,4 @@
-import type { DifficultyFilter, PracticeMode, VerbGroupFilter } from "../api/studentConjugationApi";
+import type { DifficultyFilter, PracticeMode, VerbGroupFilter } from "../clients/studentConjugationApi";
 
 export const GROUP_OPTIONS: ReadonlyArray<{ value: VerbGroupFilter; label: string }> = [
   { value: 0, label: "Tất cả nhóm" },

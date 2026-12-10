@@ -4,13 +4,13 @@ import { formatChapterLabel } from "../../utils/chapterLabel";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
-import { getSpeakingScenarios } from "../../api/speakingApi";
+import { getSpeakingScenarios } from "../../clients/speakingApi";
 import {
   getStudentChapters,
   type StudentChapterList,
   type StudentChapter,
   type StudentLesson,
-} from "../../api/studentChapterApi";
+} from "../../clients/studentChapterApi";
 import "./CoursePage.css";
 import { parseLessonDocuments } from "../../utils/lessonDocuments";
 const skills: Record<string, string> = {

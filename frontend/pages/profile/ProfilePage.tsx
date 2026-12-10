@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { useAuthStore } from "../../store/authStore";
 import { authKeys, useCurrentUser } from "../../hooks/useAuth";
-import * as authApi from "../../api/authApi";
+import * as authApi from "../../clients/authApi";
 import type { UpdateProfileRequest } from "../../types/auth";
 import "./ProfilePage.css";
 

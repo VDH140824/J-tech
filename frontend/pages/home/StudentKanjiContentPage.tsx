@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import type { LessonSummary } from "../../api/lessonApi";
-import { getStudentKanjiCards, getStudentKanjiExercises } from "../../api/studentKanjiApi";
+import type { LessonSummary } from "../../clients/lessonApi";
+import { getStudentKanjiCards, getStudentKanjiExercises } from "../../clients/studentKanjiApi";
 import { getPdfPreviewUrl, parseLessonDocuments } from "../../utils/lessonDocuments";
 import "./StudentKanjiFlashcards.css";
 

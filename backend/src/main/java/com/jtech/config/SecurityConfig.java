@@ -1,15 +1,23 @@
 package com.jtech.config;
 
 import com.jtech.repository.UserRepository;
+import com.jtech.security.CookieService;
 import com.jtech.security.CustomUserDetailsService;
 import com.jtech.security.JwtAuthenticationFilter;
 import com.jtech.security.JwtService;
 import com.jtech.security.RestAuthenticationEntryPoint;
-import java.util.List;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -20,13 +28,16 @@ import org.springframework.security.web.context.NullSecurityContextRepository;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.filter.CorsFilter;
+import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.WebUtils;
 
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
-    @Value("${app.frontend.allowed-origins:${app.frontend.url:http://localhost:5173}}")
-    private String frontendOrigins = "http://localhost:5173";
+    @Value("${app.frontend.allowed-origins}")
+    private String frontendOrigins;
 
     private final JwtService jwtService;
     private final CustomUserDetailsService customUserDetailsService;
@@ -49,7 +60,10 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(
+        HttpSecurity http,
+        @Value("${app.frontend.url}") String frontendUrl
+    ) throws Exception {
         JwtAuthenticationFilter jwtAuthenticationFilter = new JwtAuthenticationFilter(
             jwtService,
             customUserDetailsService,
@@ -81,7 +95,8 @@ public class SecurityConfig {
                         .authenticated())
                 .oauth2Login(oauth2 -> oauth2
                         .successHandler(oAuth2SuccessHandler)
-                        .failureUrl("http://localhost:5173/login?error=oauth2_failed"))
+                        .failureUrl(frontendUrl + "/login?error=oauth2_failed"))
+                .addFilterAfter(new CookieAuthOriginFilter(), CorsFilter.class)
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
@@ -94,9 +109,32 @@ public class SecurityConfig {
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);
+        config.validateAllowCredentials();
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
         return source;
+    }
+
+    private static final class CookieAuthOriginFilter extends OncePerRequestFilter {
+        private static final Set<String> AUTH_PATHS = Set.of("/auth/exchange", "/auth/refresh", "/auth/logout");
+
+        @Override
+        protected void doFilterInternal(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            FilterChain chain
+        ) throws ServletException, IOException {
+            // CORS already rejects untrusted origins. Require an Origin when a POST relies on cookies.
+            if ("POST".equals(request.getMethod()) && AUTH_PATHS.contains(request.getServletPath())
+                && request.getHeader(HttpHeaders.ORIGIN) == null
+                && (WebUtils.getCookie(request, CookieService.REFRESH_TOKEN_COOKIE_NAME) != null
+                    || WebUtils.getCookie(request, CookieService.AUTH_EXCHANGE_COOKIE_NAME) != null
+                    || WebUtils.getCookie(request, "JSESSIONID") != null)) {
+                response.sendError(HttpServletResponse.SC_FORBIDDEN);
+                return;
+            }
+            chain.doFilter(request, response);
+        }
     }
 }

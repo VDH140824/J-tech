@@ -8,7 +8,7 @@ import {
   type PracticeQuestion,
   type QuestionDifficulty,
   type VerbGroup,
-} from "../../api/conjugationFormApi";
+} from "../../clients/conjugationFormApi";
 import { ConjugationQuestionModal } from "./ConjugationQuestionModal";
 
 // SD-29.5 Configure Practice Questions (UC-47, bước 5): chọn câu dùng cho luyện tập, lọc theo độ khó và

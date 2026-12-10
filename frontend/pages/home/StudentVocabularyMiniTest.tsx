@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
-import { grammarError, type GrammarAttempt, type GrammarAttemptResult } from "../../api/studentGrammarApi";
+import { grammarError, type GrammarAttempt, type GrammarAttemptResult } from "../../clients/studentGrammarApi";
 import {
   getVocabularyMiniTest,
   getVocabularyMiniTestResult,
@@ -9,7 +9,7 @@ import {
   startVocabularyMiniTest,
   submitVocabularyMiniTest,
   type StudentVocabularyLesson,
-} from "../../api/vocabularyExerciseApi";
+} from "../../clients/vocabularyExerciseApi";
 import { GrammarQuestionInput, GrammarReview } from "./StudentGrammarExercise";
 import "./StudentKanjiFlashcards.css";
 import "./StudentGrammar.css";

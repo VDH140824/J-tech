@@ -6,8 +6,8 @@ import {
   getAdminDashboardStats,
   getPendingAdminUsers,
   rejectPendingUser,
-} from "../../api/adminApi";
-import { getAdminHome, timeAgo } from "../../api/staffHomeApi";
+} from "../../clients/adminApi";
+import { getAdminHome, timeAgo } from "../../clients/staffHomeApi";
 import { useAuthStore } from "../../store/authStore";
 import type { UserResponse } from "../../types/auth";
 import "./StudentHomeDashboard.css";

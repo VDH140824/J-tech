@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getAdminDashboardStats } from "../../api/adminApi";
+import { getAdminDashboardStats } from "../../clients/adminApi";
 import type { AdminDashboardStatsResponse } from "../../types/admin";
 
 export function AdminDashboardTab() {

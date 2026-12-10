@@ -6,7 +6,7 @@ import {
   exerciseError,
   submitStudentVocabularyExercise,
   type StudentVocabularyExercise,
-} from "../../api/vocabularyExerciseApi";
+} from "../../clients/vocabularyExerciseApi";
 import { VocabularyExerciseSheet } from "../moderator/vocabulary/VocabularyExerciseTab";
 import "../moderator/vocabulary/VocabularyExercises.css";
 

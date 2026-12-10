@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { recordLessonViewed, type ViewedLesson } from "../../api/studentHomeApi";
+import { recordLessonViewed, type ViewedLesson } from "../../clients/studentHomeApi";
 import { useAuthStore } from "../../store/authStore";
 
 /**

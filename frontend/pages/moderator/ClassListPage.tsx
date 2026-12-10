@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
-import { deleteClass, getMyClasses, type ClassResponse, type ClassroomStatus } from "../../api/classApi";
+import { deleteClass, getMyClasses, type ClassResponse, type ClassroomStatus } from "../../clients/classApi";
 import "./ClassListPage.css";
 import { ClassCreateModal } from "./ClassCreateModal";
 import { ClassEditModal } from "./ClassEditModal";

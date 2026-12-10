@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
-import { getAdminDashboardStats } from "../../api/adminApi";
-import { getModeratorHome } from "../../api/staffHomeApi";
+import { getAdminDashboardStats } from "../../clients/adminApi";
+import { getModeratorHome } from "../../clients/staffHomeApi";
 import { checkIsAdmin, checkIsModerator } from "../../utils/auth";
 import { useAuthStore } from "../../store/authStore";
 import "./MainSidebar.css";

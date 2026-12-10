@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
-import { getPostDetail, type PostDetailResponse } from "../../api/postApi";
+import { getPostDetail, type PostDetailResponse } from "../../clients/postApi";
 import { useAuthStore } from "../../store/authStore";
 import { CommentSection } from "../../components/classroom/CommentSection";
 import { AttachmentPreview } from "../../components/classroom/AttachmentPreview";

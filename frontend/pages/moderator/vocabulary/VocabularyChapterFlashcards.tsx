@@ -9,12 +9,12 @@ import {
   type ChapterVocabularyCard,
   type VocabularyInput,
   type VocabularyItem,
-} from "../../../api/vocabularyApi";
-import { exerciseError } from "../../../api/vocabularyExerciseApi";
+} from "../../../clients/vocabularyApi";
+import { exerciseError } from "../../../clients/vocabularyExerciseApi";
 import {
   getLessonsByChapter,
   type LessonSummary,
-} from "../../../api/lessonApi";
+} from "../../../clients/lessonApi";
 import { VocabularyPronunciation } from "./VocabularyPronunciation";
 import "./VocabularyExercises.css";
 

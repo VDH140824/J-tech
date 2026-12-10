@@ -5,8 +5,8 @@ import {
   kanjiTestError,
   type KanjiTestInput,
   type ChapterKanjiQuestion,
-} from "../../../api/kanjiTestApi";
-import type { KanjiExerciseInput } from "../../../api/kanjiExerciseApi";
+} from "../../../clients/kanjiTestApi";
+import type { KanjiExerciseInput } from "../../../clients/kanjiExerciseApi";
 import "../../home/StudentKanjiFlashcards.css";
 
 function sameQuestion(a: KanjiExerciseInput, b: KanjiExerciseInput) {

@@ -1,0 +1,17 @@
+# Only the files used by the backend Docker build are sent to the builder.
+**
+!Dockerfile
+!backend/
+backend/**
+!backend/pom.xml
+!backend/src/
+backend/src/**
+!backend/src/main/
+!backend/src/main/**
+
+**/.env
+**/.env.*
+**/*.log
+**/application-local.properties
+**/application-local.yml
+**/application-local.yaml

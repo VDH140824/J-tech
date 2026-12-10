@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { listConjugationForms, type ConjugationFormCard } from "../../api/studentConjugationApi";
+import { listConjugationForms, type ConjugationFormCard } from "../../clients/studentConjugationApi";
 
 /** Biểu tượng theo tên thể (thứ tự quan trọng: ません/ました trước ます, 使役受身 trước 使役/受身). */
 const ICONS: ReadonlyArray<[RegExp, string]> = [

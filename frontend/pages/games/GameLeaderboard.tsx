@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getGameLeaderboard, type StudentGameType } from "../../api/gameApi";
+import { getGameLeaderboard, type StudentGameType } from "../../clients/gameApi";
 
 function initials(name: string) {
   return name.trim().split(/\s+/).slice(-2).map((part) => part[0] ?? "").join("").toLocaleUpperCase("vi");

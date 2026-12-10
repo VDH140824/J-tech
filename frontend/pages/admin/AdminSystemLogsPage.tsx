@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import axios from "axios";
-import { getSystemLog, getSystemLogs } from "../../api/adminApi";
+import { getSystemLog, getSystemLogs } from "../../clients/adminApi";
 import type { SystemLog, SystemLogPage } from "../../types/admin";
 import "./AdminSystemLogsPage.css";
 

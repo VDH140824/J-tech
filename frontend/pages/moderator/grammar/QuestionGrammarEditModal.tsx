@@ -4,7 +4,7 @@ import {
   updateQuestionGrammar,
   type GrammarQuestion,
   type GrammarQuestionUpdateInput,
-} from "../../../api/grammarQuestionApi";
+} from "../../../clients/grammarQuestionApi";
 
 interface QuestionGrammarEditModalProps {
   question: GrammarQuestion;

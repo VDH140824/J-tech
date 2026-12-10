@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
-import { getCourses } from "../../api/courseApi";
-import { getStudentChapters, type StudentLesson } from "../../api/studentChapterApi";
-import { getStreakSummary } from "../../api/streakApi";
+import { getCourses } from "../../clients/courseApi";
+import { getStudentChapters, type StudentLesson } from "../../clients/studentChapterApi";
+import { getStreakSummary } from "../../clients/streakApi";
 import { useAuthStore } from "../../store/authStore";
 import { formatChapterLabel } from "../../utils/chapterLabel";
 import { parseLessonDocuments } from "../../utils/lessonDocuments";

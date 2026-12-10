@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { kanjiErrorMessage } from "./kanji/kanjiMessages";
 import { lessonDocuments } from "./kanji/lessonDocuments";
-import type { LessonFormInput, LessonSummary, SkillType } from "../../api/lessonApi";
+import type { LessonFormInput, LessonSummary, SkillType } from "../../clients/lessonApi";
 import { parseLessonDocuments, serializeDocumentUrls } from "../../utils/lessonDocuments";
 
 interface LessonFormModalProps {

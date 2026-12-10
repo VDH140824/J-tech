@@ -1,4 +1,4 @@
-import type { VocabularyItem } from "../../../api/vocabularyApi";
+import type { VocabularyItem } from "../../../clients/vocabularyApi";
 
 export interface RainWord {
   id: number;

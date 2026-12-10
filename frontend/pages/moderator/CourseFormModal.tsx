@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { JlptLevel } from "../../api/courseApi";
+import type { JlptLevel } from "../../clients/courseApi";
 import { isAxiosError } from "axios";
-import { getCourseForEdit, saveCourse, type CourseInput, type CourseStatus } from "../../api/moderatorCourseApi";
+import { getCourseForEdit, saveCourse, type CourseInput, type CourseStatus } from "../../clients/moderatorCourseApi";
 export function courseError(error: unknown) {
   if (isAxiosError(error)) return error.response?.data?.message || error.response?.data?.detail || "Không thể thực hiện thao tác. Vui lòng thử lại.";
   return "Không thể thực hiện thao tác. Vui lòng thử lại.";

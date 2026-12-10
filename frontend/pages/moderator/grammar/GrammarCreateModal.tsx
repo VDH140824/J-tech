@@ -7,7 +7,7 @@ import {
   type GrammarFormInput,
   type GrammarItem,
   type GrammarVideoUpload,
-} from "../../../api/grammarApi";
+} from "../../../clients/grammarApi";
 
 interface GrammarCreateModalProps {
   lessonId: number;

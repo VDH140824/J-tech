@@ -1,4 +1,4 @@
-import type { StudentKanjiCard } from "../../../api/studentKanjiApi";
+import type { StudentKanjiCard } from "../../../clients/studentKanjiApi";
 
 export interface KanjiFruitCard {
   id: number;

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { getAiReadingHistory } from "../../api/aiReadingApi";
+import { getAiReadingHistory } from "../../clients/aiReadingApi";
 import { stripFurigana } from "../../utils/furigana";
 import { scopeLabel } from "../../utils/scopeLabel";
 import "./AiReadingPage.css";

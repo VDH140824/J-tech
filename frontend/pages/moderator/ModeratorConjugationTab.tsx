@@ -13,7 +13,7 @@ import {
   getConjugationForms,
   type ConjugationFormSummary,
   type ContentStatus,
-} from "../../api/conjugationFormApi";
+} from "../../clients/conjugationFormApi";
 
 // Màn "Quản lý thể chia" (UC-47).
 // sd View Conjugation Forms: 1 openConjugationList → 1.1 getAll → 1.2 showEmptyState / 1.3 displayList / 1.4 showError(MSG20).

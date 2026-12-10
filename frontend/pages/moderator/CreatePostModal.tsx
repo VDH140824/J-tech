@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import axios from "axios";
-import { createPost, type CreatePostRequest } from "../../api/postApi";
-import type { ClassResponse } from "../../api/classApi";
+import { createPost, type CreatePostRequest } from "../../clients/postApi";
+import type { ClassResponse } from "../../clients/classApi";
 import "./CreatePostModal.css";
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024;

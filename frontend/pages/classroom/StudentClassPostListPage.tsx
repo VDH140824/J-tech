@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
-import { getEnrolledClasses, type ClassResponse, type ClassroomStatus } from "../../api/classApi";
+import { getEnrolledClasses, type ClassResponse, type ClassroomStatus } from "../../clients/classApi";
 import "../moderator/ClassListPage.css";
 import "./StudentClassPages.css";
 

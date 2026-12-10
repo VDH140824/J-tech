@@ -1,8 +1,8 @@
 import { Fragment } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import type { LessonSummary } from "../../api/lessonApi";
-import { getVocabularyMiniTest } from "../../api/vocabularyExerciseApi";
+import type { LessonSummary } from "../../clients/lessonApi";
+import { getVocabularyMiniTest } from "../../clients/vocabularyExerciseApi";
 import { StudentVocabularyMiniTest } from "./StudentVocabularyMiniTest";
 import "./StudentKanjiFlashcards.css";
 import "./StudentGrammar.css";

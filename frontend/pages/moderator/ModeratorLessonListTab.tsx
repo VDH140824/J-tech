@@ -7,7 +7,7 @@ import {
   deleteLesson,
   type LessonSummary,
   type LessonFormInput,
-} from "../../api/lessonApi";
+} from "../../clients/lessonApi";
 import { formatChapterLabel } from "../../utils/chapterLabel";
 import { MODERATOR_SECTIONS, SECTIONS, type LessonSection, type SectionConfig } from "./sectionConfig";
 import { LessonFormModal } from "./LessonFormModal";
