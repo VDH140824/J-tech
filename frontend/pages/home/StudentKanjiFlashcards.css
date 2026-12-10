@@ -2,8 +2,18 @@
   max-width: 1060px;
   margin: 0 auto;
   padding: 24px;
-  color: #084b4d;
+  color: var(--learn-text-body);
+  font-family: var(--font-sans);
 }
+.student-kanji-page h2,
+.student-kanji-page h3,
+.student-kanji-page h4 {
+  font-family: var(--font-heading);
+  color: var(--learn-text);
+}
+.student-kanji-page > h2 { font-size: 1.5rem; font-weight: 700; }
+.student-kanji-page button { font-family: inherit; }
+.student-kanji-page .kanji-tile-body h4 { font-size: 1rem; }
 .kanji-lesson-header {
   display: flex;
   flex-wrap: wrap;
@@ -50,7 +60,7 @@
 }
 .kanji-text-button {
   background: transparent;
-  color: #075252;
+  color: var(--learn-accent);
   padding-left: 0 !important;
 }
 .kanji-mode-grid {
@@ -344,7 +354,7 @@
   overflow: hidden;
   font: inherit;
   cursor: pointer;
-  color: #084b4d;
+  color: var(--learn-text);
   box-shadow: 0 3px 12px #12343808;
   transition:
     transform 0.15s,
