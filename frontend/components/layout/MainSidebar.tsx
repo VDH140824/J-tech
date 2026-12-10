@@ -250,6 +250,14 @@ export function MainSidebar({
                 to="/conjugations"
                 active={location.pathname.startsWith("/conjugations")}
               />
+              {isActiveStudent && (
+                <NavItem
+                  icon="conj"
+                  label="Luyện kanji"
+                  to="/kanji-practice"
+                  active={path === "/kanji-practice"}
+                />
+              )}
               <NavItem
                 icon="read"
                 label="Đọc hiểu"

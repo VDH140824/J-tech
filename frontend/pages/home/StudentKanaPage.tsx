@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   CONFUSING_PAIRS,
@@ -11,6 +11,7 @@ import {
   type KanaItem,
   type KanaScript,
 } from "./kanaData";
+import { vietnameseNameToKatakana } from "../../utils/vietnameseNameToKatakana";
 import "./StudentKana.css";
 
 type Mode = "board" | "quiz";
@@ -91,6 +92,8 @@ export function StudentKanaPage() {
             </button>
           </div>
         </div>
+
+        <KanaNameConverter />
 
         <div className="kn-bar">
           <div className="kn-tabs">
@@ -195,6 +198,89 @@ export function StudentKanaPage() {
         </div>
       </aside>
     </div>
+  );
+}
+
+function KanaNameConverter() {
+  const [name, setName] = useState("");
+  const [katakana, setKatakana] = useState("");
+  const [error, setError] = useState("");
+  const [copyStatus, setCopyStatus] = useState("");
+  const resultField = useRef<HTMLInputElement>(null);
+
+  function convert(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setCopyStatus("");
+    const result = vietnameseNameToKatakana(name);
+    setKatakana(result.kind === "ok" ? result.katakana : "");
+    switch (result.kind) {
+      case "ok":
+        setError("");
+        break;
+      case "empty":
+        setError("Nhập họ và tên để phiên âm.");
+        break;
+      case "invalid":
+        setError("Chỉ nhập tên bằng chữ cái tiếng Việt, khoảng trắng hoặc dấu gạch nối.");
+        break;
+      case "unsupported":
+        setError(`Chưa phiên âm được: ${result.syllables.join(", ")}. Hãy kiểm tra cách viết và dấu tiếng Việt.`);
+        break;
+    }
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(katakana);
+      setCopyStatus("Đã sao chép.");
+    } catch {
+      resultField.current?.focus();
+      resultField.current?.select();
+      setCopyStatus("Hãy sao chép phần kết quả đã chọn.");
+    }
+  }
+
+  return (
+    <details className="kn-card kn-name-converter">
+      <summary>Phiên âm tên sang Katakana</summary>
+      <form className="kn-name-form" onSubmit={convert}>
+        <label htmlFor="kn-vietnamese-name">Họ và tên tiếng Việt</label>
+        <div className="kn-name-row">
+          <input
+            id="kn-vietnamese-name"
+            value={name}
+            placeholder="Ví dụ Nguyễn Thị Oanh"
+            maxLength={100}
+            autoComplete="off"
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "kn-name-help kn-name-error" : "kn-name-help"}
+            onChange={(event) => {
+              setName(event.target.value);
+              setKatakana("");
+              setError("");
+              setCopyStatus("");
+            }}
+          />
+          <button type="submit">Phiên âm</button>
+        </div>
+        <p id="kn-name-help" className="kn-hint">
+          Kết quả là phiên âm gợi ý. Nhập tên có dấu để gợi ý sát hơn.
+        </p>
+        {error && <p id="kn-name-error" className="kn-name-error" role="alert">{error}</p>}
+        {katakana && (
+          <>
+            <label htmlFor="kn-katakana-name">Kết quả Katakana</label>
+            <div className="kn-name-row">
+              <input ref={resultField} id="kn-katakana-name" value={katakana} lang="ja" readOnly />
+              <button type="button" onClick={() => void copy()}>Sao chép</button>
+            </div>
+          </>
+        )}
+        <p className="kn-name-status" role="status">
+          {copyStatus || (katakana ? <span lang="ja">{katakana}</span> : null)}
+        </p>
+      </form>
+    </details>
   );
 }
 
