@@ -25,8 +25,6 @@ import {
   deleteTest,
   getTestDetail,
   getTests,
-  publishTest,
-  unpublishTest,
   type ManagedTestType,
   type TestDetail,
   type TestSkill,
@@ -194,31 +192,6 @@ export function TestManagementTab() {
     }
   };
 
-  // A3 / A4: xuất bản, chuyển về nháp
-  const changeStatus = async (t: TestSummary, publish: boolean) => {
-    setNotice(null);
-    setWorking(true);
-    try {
-      const updated = publish
-        ? await publishTest(t.id)
-        : await unpublishTest(t.id);
-      setNotice({
-        type: "success",
-        text: !publish
-          ? "Đã chuyển bài kiểm tra về Nháp."
-          : t.status === "ARCHIVED"
-            ? "Đã xuất bản lại bài kiểm tra."
-            : "Xuất bản bài kiểm tra thành công.",
-      });
-      if (viewing?.summary.id === t.id) setViewing(updated);
-      void fetchTests();
-    } catch (e) {
-      setNotice({ type: "error", text: errorMessage(e, LOAD_ERROR) });
-    } finally {
-      setWorking(false);
-    }
-  };
-
   // A5: xóa (BR-T7)
   const confirmDelete = async () => {
     if (!deleting) return;
@@ -255,6 +228,7 @@ export function TestManagementTab() {
     chapterId !== "" ||
     lessonId !== "";
 
+  // Trạng thái (Nháp / Đã xuất bản / Lưu trữ) đổi trong màn Sửa, không đặt nút ở danh sách
   const actions = (t: TestSummary) => (
     <div className="mod-text-actions">
       <button
@@ -264,62 +238,21 @@ export function TestManagementTab() {
       >
         Xem
       </button>
+      <button
+        type="button"
+        className="mod-btn-text-action edit"
+        onClick={() => void openEdit(t)}
+      >
+        Sửa
+      </button>
       {t.status !== "ARCHIVED" && (
-        <>
-          <button
-            type="button"
-            className="mod-btn-text-action edit"
-            onClick={() => void openEdit(t)}
-          >
-            Sửa
-          </button>
-          {t.status === "DRAFT" && (
-            <button
-              type="button"
-              className="mod-btn-text-action edit"
-              disabled={working}
-              onClick={() => void changeStatus(t, true)}
-            >
-              Xuất bản
-            </button>
-          )}
-          {t.status === "PUBLISHED" && t.attemptCount === 0 && (
-            <button
-              type="button"
-              className="mod-btn-text-action edit"
-              disabled={working}
-              onClick={() => void changeStatus(t, false)}
-            >
-              Về nháp
-            </button>
-          )}
-          <button
-            type="button"
-            className="mod-btn-text-action delete"
-            onClick={() => setDeleting(t)}
-          >
-            Xóa
-          </button>
-        </>
-      )}
-      {t.status === "ARCHIVED" && (
-        <>
-          <button
-            type="button"
-            className="mod-btn-text-action edit"
-            onClick={() => void openEdit(t)}
-          >
-            Sửa
-          </button>
-          <button
-            type="button"
-            className="mod-btn-text-action edit"
-            disabled={working}
-            onClick={() => void changeStatus(t, true)}
-          >
-            Xuất bản
-          </button>
-        </>
+        <button
+          type="button"
+          className="mod-btn-text-action delete"
+          onClick={() => setDeleting(t)}
+        >
+          Xóa
+        </button>
       )}
     </div>
   );
@@ -687,16 +620,6 @@ export function TestManagementTab() {
                 >
                   Đóng
                 </button>
-                {viewing.summary.status === "ARCHIVED" && (
-                  <button
-                    type="button"
-                    className="btn-modal-cancel"
-                    disabled={working}
-                    onClick={() => void changeStatus(viewing.summary, true)}
-                  >
-                    Xuất bản lại
-                  </button>
-                )}
                 <button
                   type="button"
                   className="btn-modal-submit"
@@ -773,7 +696,7 @@ export function TestManagementTab() {
           setFormOpen(false);
           setEditing(null);
           setNotice({
-            type: message.startsWith("Đã lưu bài kiểm tra ở trạng thái Nháp")
+            type: message.startsWith("Đã lưu bài kiểm tra ở trạng thái")
               ? "error"
               : "success",
             text: message,

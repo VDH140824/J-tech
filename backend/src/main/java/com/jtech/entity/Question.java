@@ -105,6 +105,7 @@ public class Question {
     }
 
     public enum QuestionStatus {
+        DRAFT,
         ACTIVE,
         ARCHIVED,
     }
