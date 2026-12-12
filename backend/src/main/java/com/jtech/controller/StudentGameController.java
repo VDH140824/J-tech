@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -41,10 +42,11 @@ public class StudentGameController {
     @PostMapping("/results")
     public StudentGameResultService.GameResult saveResult(
         Principal principal,
-        @Valid @RequestBody ResultRequest request
+        @Valid @RequestBody ResultRequest request,
+        @RequestHeader(name = "X-Study-Timing", required = false) String timing
     ) {
         long studentId = access.actor(principal, "STUDENT").getUserId();
-        return results.saveResult(studentId, request);
+        return results.saveResult(studentId, request, timing);
     }
 
     @GetMapping("/leaderboard")

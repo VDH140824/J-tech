@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createStudyTimer } from "../../api/gameApi";
 import axios from "axios";
 import type { LessonSummary } from "../../api/lessonApi";
 import { getStudentKanjiExercises, submitStudentKanjiExercises, type StudentKanjiExerciseAnswer, type StudentKanjiExerciseResult } from "../../api/studentKanjiApi";
@@ -22,6 +23,10 @@ export function StudentKanjiExercisePage({ lesson, documentIndex, onBack, onBack
     queryFn: ({ signal }) => getStudentKanjiExercises(lesson.id, signal), enabled: !!document,
     staleTime: "static", gcTime: 0 });
   const questions = query.data ?? [];
+  const finishTiming = useRef<ReturnType<typeof createStudyTimer>>();
+  useEffect(() => {
+    finishTiming.current = query.dataUpdatedAt ? createStudyTimer() : undefined;
+  }, [lesson.id, round, query.dataUpdatedAt]);
   function startNewRound() {
     setAnswers({});
     setResult(undefined);
@@ -45,7 +50,9 @@ export function StudentKanjiExercisePage({ lesson, documentIndex, onBack, onBack
         event.preventDefault();
         if (guard.current || result) return;
         guard.current = true; setBusy(true); setError("");
-        try { setResult(await submitStudentKanjiExercises(lesson.id, questions.map(q => q.id), answers)); }
+        try {
+          setResult(await submitStudentKanjiExercises(lesson.id, questions.map(q => q.id), answers, finishTiming.current?.()));
+        }
         catch (failure) {
           setError(axios.isAxiosError<{ message?: string }>(failure) ? failure.response?.data?.message || "Không nộp được bài. Vui lòng thử lại." : "Không nộp được bài.");
         } finally { guard.current = false; setBusy(false); }

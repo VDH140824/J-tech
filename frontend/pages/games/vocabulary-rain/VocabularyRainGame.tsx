@@ -17,7 +17,7 @@ interface VocabularyRainGameProps {
   title: string;
   words: RainWord[];
   onExit: () => void;
-  onComplete: (result: { sessionId: string; correctCount: number; totalCount: number; score: number }) => Promise<StudentGameResult>;
+  onComplete: (result: { sessionId: string; correctCount: number; totalCount: number; score: number; studyTiming: string }) => Promise<StudentGameResult>;
 }
 
 const RainCardContent = memo(function RainCardContent({ word, typedCount }: { word: RainWord; typedCount: number }) {
@@ -64,7 +64,10 @@ export function VocabularyRainGame({ title, words, onExit, onComplete }: Vocabul
     const submittingSession = sessionId.current;
     submittedSession.current = submittingSession;
     setRewardMessage("Đang lưu thành tích…");
-    void onComplete({ sessionId: sessionId.current, correctCount: round.correct, totalCount: words.length, score: roundScore(round) })
+    void onComplete({
+      sessionId: submittingSession, correctCount: round.correct, totalCount: words.length, score: roundScore(round),
+      studyTiming: `${submittingSession}:${Math.floor(round.elapsed / 1000)}`,
+    })
       .then((result) => {
         void queryClient.invalidateQueries({ queryKey: ["game-leaderboard", "VOCABULARY_RAIN"] });
         if (sessionId.current !== submittingSession) return;

@@ -77,7 +77,7 @@ function ManualPractice({ onBack }: { onBack: () => void }) {
         </div>
         {invalid && <p id="kanji-practice-input-error" role="alert">Hãy nhập đúng một chữ Kanji, ví dụ 日.</p>}
       </form>
-      {character && <StudentKanjiWritingPage key={character} characterText={character} sinoVietnamese={null} />}
+      {character && <StudentKanjiWritingPage key={character} characterText={character} sinoVietnamese={null} trackDuration />}
     </>
   );
 }
@@ -141,6 +141,7 @@ function ChapterWorkspace({
           key={entry.character}
           characterText={entry.character}
           sinoVietnamese={entry.sinoVietnamese}
+          trackDuration
           backLabel="Quay lại bảng Kanji"
           onBack={() => onChangeMode("table", undefined, true)}
         />

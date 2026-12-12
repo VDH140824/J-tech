@@ -1,5 +1,6 @@
 import axios from "axios";
 import { apiClient } from "../services/api";
+import { studyTimingRequest } from "./gameApi";
 
 // Màn Ngữ pháp của học viên — /api/student/grammar
 
@@ -131,8 +132,8 @@ export async function getGrammarExercise(lessonId: number, signal?: AbortSignal)
 }
 
 /** Chấm bài tập: questionIds = các câu đã được phát (5 câu ngẫu nhiên của lượt này). */
-export async function checkGrammarExercise(lessonId: number, questionIds: number[], answers: Record<string, string>) {
-  return (await apiClient.post<GrammarCheckResult>(`${base}/lessons/${lessonId}/exercise/check`, { questionIds, answers }))
+export async function checkGrammarExercise(lessonId: number, questionIds: number[], answers: Record<string, string>, timing?: string) {
+  return (await apiClient.post<GrammarCheckResult>(`${base}/lessons/${lessonId}/exercise/check`, { questionIds, answers }, studyTimingRequest(timing)))
     .data;
 }
 

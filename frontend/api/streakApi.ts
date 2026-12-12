@@ -1,4 +1,5 @@
 import { apiClient } from "../services/api";
+import { studyTimingRequest } from "./gameApi";
 
 type Milestone = { id: number; targetDays: number; coinAmount: number };
 export type StreakLeaderboardEntry = {
@@ -35,4 +36,8 @@ export async function getStreakReminder() {
 
 export async function updateStreakReminder(enabled: boolean) {
   return (await apiClient.patch<ReminderPreference>("/streak/reminder", { enabled })).data;
+}
+
+export async function recordKanjiWritingDuration(timing: string) {
+  await apiClient.post("/streak/kanji-writing/duration", null, studyTimingRequest(timing));
 }

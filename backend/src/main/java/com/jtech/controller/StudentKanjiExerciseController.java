@@ -26,7 +26,8 @@ public class StudentKanjiExerciseController {
         @NotNull Map<Long, StudentKanjiExerciseService.Answer> answers) {}
 
     @PostMapping("/submit")
-    public StudentKanjiExerciseService.Result submit(Principal p, @PathVariable long lessonId, @Valid @RequestBody Submission body) {
-        return service.submit(p, lessonId, body.questionIds(), body.answers());
+    public StudentKanjiExerciseService.Result submit(Principal p, @PathVariable long lessonId,
+            @Valid @RequestBody Submission body, @RequestHeader(name = "X-Study-Timing", required = false) String timing) {
+        return service.submit(p, lessonId, body.questionIds(), body.answers(), timing);
     }
 }

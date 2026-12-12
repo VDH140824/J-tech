@@ -1,4 +1,5 @@
 import { apiClient } from "../services/api";
+import { studyTimingRequest } from "./gameApi";
 
 export interface StudentKanjiExerciseQuestion {
   id: number;
@@ -17,8 +18,8 @@ export interface StudentKanjiExerciseResult {
 export async function getStudentKanjiExercises(lessonId: number, signal?: AbortSignal) {
   return (await apiClient.get<StudentKanjiExerciseQuestion[]>(`/student/lessons/${lessonId}/kanji-exercises`, { signal })).data;
 }
-export async function submitStudentKanjiExercises(lessonId: number, questionIds: number[], answers: Record<number, StudentKanjiExerciseAnswer>) {
-  return (await apiClient.post<StudentKanjiExerciseResult>(`/student/lessons/${lessonId}/kanji-exercises/submit`, { questionIds, answers })).data;
+export async function submitStudentKanjiExercises(lessonId: number, questionIds: number[], answers: Record<number, StudentKanjiExerciseAnswer>, timing?: string) {
+  return (await apiClient.post<StudentKanjiExerciseResult>(`/student/lessons/${lessonId}/kanji-exercises/submit`, { questionIds, answers }, studyTimingRequest(timing))).data;
 }
 
 export interface StudentKanjiTest {
