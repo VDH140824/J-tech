@@ -36,6 +36,9 @@ public class QuestionBankService {
     static final String NOT_FOUND = "Không tìm thấy câu hỏi.";
     static final Set<Question.Skill> BANK_SKILLS =
             Set.of(Question.Skill.VOCABULARY, Question.Skill.KANJI, Question.Skill.GRAMMAR);
+    static final String ARCHIVE_UNUSED = "Câu hỏi chưa được sử dụng nên không cần lưu trữ. Vui lòng xóa câu hỏi.";
+    static final String UNPUBLISH_NOT_ACTIVE = "Chỉ câu hỏi Đã xuất bản mới chuyển về Nháp được.";
+    static final String UNPUBLISH_USED = "Câu hỏi đã có học viên làm, đang thuộc bài kiểm tra hoặc có phản hồi nên không thể chuyển về Nháp.";
     static final String UNSUPPORTED_SKILL = "Ngân hàng câu hỏi chỉ quản lý câu hỏi Từ vựng, Kanji và Ngữ pháp.";
     static final String ANSWER_LOCKED = "Câu hỏi đã có học viên làm bài nên không thể thay đổi đáp án. "
             + "Bạn vẫn có thể sửa nội dung, giải thích và độ khó.";
@@ -98,7 +101,8 @@ public class QuestionBankService {
         q.setIsExerciseQuestion(exerciseFlag(request));
         q.setDisplayOrder(0);
         q.setAnswerData(writeAnswer(request.skill(), request.questionType(), answer, null));
-        q.setStatus(Question.QuestionStatus.ACTIVE);
+        // Câu mới luôn ở trạng thái Nháp (giống bài kiểm tra); học viên chỉ thấy câu Đã xuất bản
+        q.setStatus(Question.QuestionStatus.DRAFT);
         q.setCreatedBy(moderator.getUserId());
         q.setCreatedAt(LocalDateTime.now());
         Question saved = questions.save(q);
@@ -169,14 +173,38 @@ public class QuestionBankService {
         return new QuestionBankResponse.DeleteResult(id, false, null);
     }
 
+    /** Chỉ lưu trữ câu đã được dùng (có lượt làm, thuộc bài kiểm tra hoặc có phản hồi); câu chưa dùng thì xóa. */
     @Transactional
     public QuestionBankResponse.DeleteResult archive(long id, String moderatorEmail) {
         Question q = find(id);
-        markArchived(q, findModerator(moderatorEmail));
-        return new QuestionBankResponse.DeleteResult(id, true, null);
+        User moderator = findModerator(moderatorEmail);
+        String reason = retentionReason(q, queries.hasAttempts(id));
+        if (reason == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ARCHIVE_UNUSED);
+        }
+        markArchived(q, moderator);
+        return new QuestionBankResponse.DeleteResult(id, true, reason);
     }
 
-    /** Moderator đổi trạng thái Lưu trữ → Đã xuất bản (ACTIVE) để dùng lại câu hỏi. */
+    /** Đã xuất bản → Nháp: chỉ khi câu chưa được dùng (giống "Về nháp" của bài kiểm tra). */
+    @Transactional
+    public QuestionBankResponse.Detail unpublish(long id, String moderatorEmail) {
+        Question q = find(id);
+        if (q.getStatus() != Question.QuestionStatus.ACTIVE) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, UNPUBLISH_NOT_ACTIVE);
+        }
+        User moderator = findModerator(moderatorEmail);
+        if (retentionReason(q, queries.hasAttempts(id)) != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, UNPUBLISH_USED);
+        }
+        q.setStatus(Question.QuestionStatus.DRAFT);
+        q.setUpdatedBy(moderator.getUserId());
+        q.setUpdatedAt(LocalDateTime.now());
+        questions.saveAndFlush(q);
+        return detail(id);
+    }
+
+    /** Moderator xuất bản câu Nháp hoặc câu Lưu trữ (→ Đã xuất bản / ACTIVE). */
     @Transactional
     public QuestionBankResponse.Detail publish(long id, String moderatorEmail) {
         Question q = find(id);

@@ -1,0 +1,346 @@
+.kanji-practice {
+  --kanji-ink: #19283f;
+  --kanji-border: #c9d9e5;
+  --kanji-accent: #135b68;
+  --kanji-tint: #edf7f8;
+  width: min(100%, 70rem);
+  margin-inline: auto;
+  padding: clamp(1rem, 3vw, 2rem);
+  color: var(--kanji-ink);
+}
+
+.kanji-practice-heading,
+.kanji-practice-panel-heading,
+.kanji-practice-selection-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+
+.kanji-practice-heading {
+  margin-bottom: 1rem;
+}
+
+.kanji-practice-heading h1,
+.kanji-practice-panel h2 {
+  margin: 0;
+}
+
+.kanji-practice-panel h2 {
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.kanji-practice-navigation,
+.kanji-practice-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem;
+}
+
+.kanji-practice-navigation {
+  margin-bottom: 1rem;
+}
+
+.kanji-practice-navigation .kanji-practice-picker {
+  flex: 1 1 14rem;
+}
+
+.kanji-practice-picker {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-width: 0;
+}
+
+.kanji-practice-picker select {
+  flex: 1;
+  min-width: 0;
+}
+
+.kanji-practice-heading button,
+.kanji-practice-back,
+.kanji-practice-actions button,
+.kanji-practice-selection-footer button,
+.kanji-practice-error button,
+.kanji-practice-picker select,
+.kanji-practice-form input {
+  min-height: 2.65rem;
+  padding: .45rem .75rem;
+  border: 1px solid var(--kanji-border);
+  border-radius: .55rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.kanji-practice button:enabled {
+  cursor: pointer;
+}
+
+.kanji-practice button:disabled {
+  opacity: .55;
+}
+
+.kanji-practice button:focus-visible,
+.kanji-practice select:focus-visible,
+.kanji-practice input:focus-visible {
+  outline: 2px solid var(--kanji-accent);
+  outline-offset: 2px;
+}
+
+.kanji-practice button.kanji-practice-primary {
+  border-color: var(--kanji-accent);
+  background: var(--kanji-accent);
+  color: #fff;
+}
+
+.kanji-practice-panel,
+.kanji-practice-form {
+  padding: clamp(.85rem, 2.5vw, 1.4rem);
+  border: 1px solid var(--kanji-border);
+  border-radius: .85rem;
+  background: #fff;
+}
+
+.kanji-practice-back {
+  margin-bottom: .75rem;
+}
+
+.kanji-practice-form {
+  display: grid;
+  justify-items: start;
+  gap: .65rem;
+  margin-bottom: 1.5rem;
+}
+
+.kanji-practice-form input {
+  width: 6rem;
+}
+
+.kanji-practice-form [role="alert"],
+.kanji-practice-error {
+  color: #a52828;
+}
+
+.kanji-practice-error p,
+.kanji-practice-form [role="alert"] {
+  margin: .5rem 0;
+}
+
+.kanji-practice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(3.2rem, 1fr));
+  gap: .55rem;
+  margin: .9rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kanji-practice-cell {
+  position: relative;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: .3rem;
+  border: 1px solid #bfdbe0;
+  border-radius: .6rem;
+  background: var(--kanji-tint);
+  color: var(--kanji-ink);
+  font: 1.5rem/1 "Yu Gothic", "Hiragino Sans", "Noto Sans CJK JP", sans-serif;
+}
+
+.kanji-practice-cell:hover {
+  border-color: var(--kanji-accent);
+}
+
+.kanji-practice-cell[aria-pressed="true"] {
+  border-color: var(--kanji-accent);
+  background: var(--kanji-accent);
+  color: #fff;
+}
+
+.kanji-practice-cell[aria-pressed="true"]::after {
+  position: absolute;
+  inset: .3rem .3rem auto auto;
+  content: "✓" / "";
+  font: .65rem/1 sans-serif;
+}
+
+.kanji-practice-selection-footer {
+  margin-top: 1rem;
+}
+
+.kanji-practice-writing .kanji-writing {
+  margin-top: 1rem;
+}
+
+.kanji-practice-writing .kanji-text-button {
+  margin-bottom: .4rem;
+}
+
+.kanji-practice-writing .kanji-writing h2 {
+  margin-bottom: 1rem;
+}
+
+.kanji-practice-preview-controls {
+  margin-bottom: 1rem;
+}
+
+.kanji-worksheet {
+  box-sizing: border-box;
+  max-width: 210mm;
+  min-height: min(90vw, 55rem);
+  margin-inline: auto;
+  padding: clamp(.75rem, 5vw, 12mm);
+  border: 1px solid #d4dde5;
+  background: #fff;
+  color: #151515;
+  font: .88rem/1.35 system-ui, sans-serif;
+}
+
+.kanji-worksheet-header {
+  margin-bottom: 1rem;
+  text-align: center;
+}
+
+.kanji-worksheet-header h2,
+.kanji-worksheet-header p {
+  margin: 0 0 .3rem;
+}
+
+.kanji-worksheet-fields,
+.kanji-worksheet-fields span {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+
+.kanji-worksheet-fields {
+  justify-content: flex-end;
+  gap: .35rem 1rem;
+  margin-top: .8rem;
+}
+
+.kanji-worksheet-fields i {
+  width: clamp(4rem, 18vw, 9rem);
+  border-bottom: 1px solid #858585;
+}
+
+.kanji-worksheet-row {
+  margin-bottom: .9rem;
+  break-inside: avoid;
+}
+
+.kanji-worksheet-row h3 {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 .5rem;
+  margin: 0 0 .25rem;
+  font: inherit;
+}
+
+.kanji-worksheet-row h3 [lang="ja"] {
+  font-size: 1.15em;
+  font-weight: 700;
+}
+
+.kanji-worksheet-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  border: 1px solid #929292;
+}
+
+.kanji-worksheet-cell {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 1;
+  border-right: 1px solid #929292;
+  border-bottom: 1px solid #929292;
+}
+
+.kanji-worksheet-cell:nth-child(12n) {
+  border-right: 0;
+}
+
+.kanji-worksheet-cell:nth-last-child(-n + 12) {
+  border-bottom: 0;
+}
+
+.kanji-worksheet-cell path {
+  fill: none;
+  stroke: #171717;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.kanji-worksheet-cell .kanji-worksheet-guides {
+  stroke: #bdbdbd;
+  stroke-width: 1.2;
+  stroke-dasharray: 5 4;
+}
+
+.kanji-worksheet-cell .kanji-worksheet-new-stroke {
+  stroke: #c23b28;
+}
+
+.kanji-worksheet-cell text {
+  dominant-baseline: central;
+  text-anchor: middle;
+  font: 76px "Yu Gothic", "Hiragino Sans", "Noto Sans CJK JP", sans-serif;
+}
+
+.kanji-worksheet-credit {
+  color: #444;
+  font-size: .75rem;
+}
+
+@page kanji-worksheet {
+  size: A4;
+  margin: 12mm;
+}
+
+@media print {
+  html:has(.kanji-worksheet),
+  body:has(.kanji-worksheet) {
+    margin: 0;
+    background: #fff;
+  }
+
+  body:has(.kanji-worksheet) :is(#root, .dekiru-app-container, .dekiru-main-area, .main-layout-page, .kanji-practice) {
+    display: block;
+    width: auto;
+    min-height: 0;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    background: #fff;
+  }
+
+  body:has(.kanji-worksheet) > :not(:has(.kanji-worksheet)),
+  #root:has(.kanji-worksheet) > :not(:has(.kanji-worksheet)),
+  .dekiru-app-container:has(.kanji-worksheet) > :not(.dekiru-main-area),
+  .dekiru-main-area:has(.kanji-worksheet) > :not(.main-layout-page),
+  .main-layout-page:has(.kanji-worksheet) > :not(.kanji-practice),
+  .kanji-practice:has(.kanji-worksheet) > :not(.kanji-worksheet) {
+    display: none !important;
+  }
+
+  .kanji-worksheet {
+    page: kanji-worksheet;
+    width: auto;
+    max-width: none;
+    min-height: 0;
+    margin: 0 1mm;
+    padding: 0;
+    border: 0;
+    print-color-adjust: exact;
+  }
+}

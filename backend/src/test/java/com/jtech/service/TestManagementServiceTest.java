@@ -407,4 +407,20 @@ class TestManagementServiceTest {
         assertEquals(TestManagementService.LOCKED, ex.getReason());
         verify(queries, never()).updateStatus(anyLong(), any(), anyLong());
     }
+
+    // ===================== TM-07 archiveTest (ô Trạng thái khi sửa) =====================
+    @Test
+    void TM07_UTCID30_publishedWithOneAttempt_archived() {
+        givenTest(100L, "MINI_TEST", "VOCABULARY", "PUBLISHED", 1);
+        service.archive(100L, EMAIL);
+        verify(queries).updateStatus(100L, "ARCHIVED", 1L);
+    }
+
+    @Test
+    void TM07_UTCID31_publishedNoAttempts_conflict() {
+        givenTest(100L, "MINI_TEST", "VOCABULARY", "PUBLISHED", 0);
+        ResponseStatusException ex = assertStatus(HttpStatus.CONFLICT, () -> service.archive(100L, EMAIL));
+        assertEquals(TestManagementService.ARCHIVE_UNUSED, ex.getReason());
+        verify(queries, never()).updateStatus(anyLong(), any(), anyLong());
+    }
 }

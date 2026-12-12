@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
 import {
   getChapterKanjiCards,
@@ -7,6 +7,12 @@ import {
   type ChapterKanjiCard,
 } from "../../clients/studentKanjiApi";
 import { JapaneseAudioButton } from "../../components/learning/JapaneseAudioButton";
+
+const StudentKanjiWritingPage = lazy(() =>
+  import("./StudentKanjiWritingPage").then((module) => ({
+    default: module.StudentKanjiWritingPage,
+  })),
+);
 
 // Structured lines: Japanese word | kana reading | Vietnamese meaning.
 // Unstructured legacy lines are kept verbatim, and never passed to speech synthesis.
@@ -55,6 +61,7 @@ export function StudentKanjiFlashcards({
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [error, setError] = useState("");
+  const [writing, setWriting] = useState(false);
   const cards = query.data || [];
   const remembered = cards.filter((card) => card.remembered).length;
   const current = deck?.[index];
@@ -68,11 +75,35 @@ export function StudentKanjiFlashcards({
     setFlipped(false);
     setError("");
   };
-  const move = (next: number) => {
+  const move = useCallback((next: number) => {
     setIndex(next);
     setFlipped(false);
     setError("");
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!deck || !current || writing || readOnly || saving) return;
+
+    function handleArrowKey(event: KeyboardEvent) {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      if (
+        event.defaultPrevented || event.repeat || savingRef.current ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+      ) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || target.closest("input, textarea, select"))
+      ) return;
+
+      event.preventDefault();
+      if (event.key === "ArrowLeft" && index > 0) move(index - 1);
+      if (event.key === "ArrowRight") move(index + 1);
+    }
+
+    window.addEventListener("keydown", handleArrowKey);
+    return () => window.removeEventListener("keydown", handleArrowKey);
+  }, [current, deck, index, move, readOnly, saving, writing]);
   const mark = async (value: boolean) => {
     if (readOnly || !current || savingRef.current) return;
     savingRef.current = true;
@@ -103,6 +134,18 @@ export function StudentKanjiFlashcards({
     }
   };
 
+  if (writing && current && !readOnly) {
+    return (
+      <Suspense fallback={<p role="status">Đang mở màn luyện viết…</p>}>
+        <StudentKanjiWritingPage
+          key={current.id}
+          characterText={current.characterText}
+          sinoVietnamese={current.sinoVietnamese}
+          onBack={() => setWriting(false)}
+        />
+      </Suspense>
+    );
+  }
   if (query.isPending) return <p role="status">Đang tải flashcard Kanji…</p>;
   if (query.isError)
     return (
@@ -315,6 +358,14 @@ export function StudentKanjiFlashcards({
               </button>
               <button
                 type="button"
+                className="kanji-primary"
+                disabled={saving}
+                onClick={() => setWriting(true)}
+              >
+                Luyện viết
+              </button>
+              <button
+                type="button"
                 className="kanji-remembered"
                 disabled={saving}
                 onClick={() => void mark(true)}
@@ -327,6 +378,7 @@ export function StudentKanjiFlashcards({
             <button
               type="button"
               disabled={saving || index === 0}
+              aria-keyshortcuts={readOnly ? undefined : "ArrowLeft"}
               onClick={() => move(index - 1)}
             >
               ← Thẻ trước
@@ -341,6 +393,7 @@ export function StudentKanjiFlashcards({
             <button
               type="button"
               disabled={saving}
+              aria-keyshortcuts={readOnly ? undefined : "ArrowRight"}
               onClick={() => move(index + 1)}
             >
               {index === deck.length - 1 ? "Kết thúc lượt" : "Thẻ tiếp →"}
