@@ -23,13 +23,17 @@ import { useAudioRecorder, type RecorderError } from "../../hooks/useAudioRecord
 import "../home/StudentLearningPage.css";
 import "./SpeakingPage.css";
 
+/** Statuses whose message tells the learner what to change; retrying the same request would fail again. */
+const REJECTED_STATUSES = [400, 413, 422, 429];
+
 /**
- * Message of a turn the server rejected (unclear or inappropriate speech). Re-sending the same
- * recording gets the same answer, so the learner has to record again instead.
+ * Message of a request the server rejected (unclear or inappropriate speech, a recording that is too
+ * long, or a reached attempt/session limit). Re-sending the same request gets the same answer, so the
+ * learner has to record again or move on instead.
  */
 function rejection(error: unknown): string | null {
-  if (!axios.isAxiosError(error) || error.response?.status !== 422) return null;
-  const message = error.response.data?.message;
+  if (!axios.isAxiosError(error) || !REJECTED_STATUSES.includes(error.response?.status ?? 0)) return null;
+  const message = error.response?.data?.message;
   return typeof message === "string" && message ? message : null;
 }
 
@@ -836,7 +840,7 @@ export function SpeakingSessionPage() {
         role="alert"
       >
         <h3>Không thể bắt đầu phiên luyện nói</h3>
-        <p>Kết nối bị gián đoạn. Hãy thử lại sau ít phút.</p>
+        <p>{rejection(session.error) ?? "Kết nối bị gián đoạn. Hãy thử lại sau ít phút."}</p>
         {backButton}
         <button
           className="mod-btn-back"

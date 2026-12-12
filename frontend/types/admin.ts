@@ -59,6 +59,11 @@ export interface AdminDashboardStatsResponse {
   pendingUsers: number;
   rejectedUsers: number;
   lockedUsers: number;
+  geminiInputTokens: number;
+  geminiOutputTokens: number;
+  geminiTotalTokens: number;
+  geminiRateLimitEvents: number;
+  geminiRateLimitEventsLast30Days: number;
   userGrowthStats: MonthlyStat[];
 }
 

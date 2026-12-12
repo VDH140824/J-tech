@@ -19,6 +19,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.PreparedStatementCreator;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.http.HttpStatus;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
@@ -65,6 +66,7 @@ class SpeakingServiceTest {
     private JdbcTemplate jdbc;
     private AzurePronunciationClient azure;
     private SpeakingFeedbackClient feedback;
+    private AiUsageLimitService usageLimit;
     private SpeakingService service;
 
     @BeforeEach
@@ -73,6 +75,7 @@ class SpeakingServiceTest {
         jdbc = mock(JdbcTemplate.class);
         azure = mock(AzurePronunciationClient.class);
         feedback = mock(SpeakingFeedbackClient.class);
+        usageLimit = mock(AiUsageLimitService.class);
         TransactionTemplate tx = mock(TransactionTemplate.class);
         doAnswer(invocation -> {
             invocation.<Consumer<TransactionStatus>>getArgument(0).accept(null);
@@ -80,7 +83,7 @@ class SpeakingServiceTest {
         }).when(tx).executeWithoutResult(any());
         when(jdbc.queryForList(eq("SELECT id FROM user_account WHERE email = ?"), eq(Long.class), eq(EMAIL)))
                 .thenReturn(List.of(USER_ID));
-        service = new SpeakingService(jdbc, json, tx, azure, feedback);
+        service = new SpeakingService(jdbc, json, tx, azure, feedback, null, usageLimit);
     }
 
     // ---- Scenario list ----
@@ -168,6 +171,27 @@ class SpeakingServiceTest {
         var sql = ArgumentCaptor.forClass(String.class);
         verify(jdbc, times(2)).queryForList(sql.capture(), eq(String.class), eq(SCENARIO_ID));
         assertTrue(sql.getValue().contains("sc.status = 'PUBLISHED'"));
+        verify(jdbc, never()).update(any(PreparedStatementCreator.class), any(KeyHolder.class));
+    }
+
+    @Test
+    void startIsAllowedBelowTheDailySessionLimit() throws SQLException {
+        when(jdbc.queryForList(anyString(), eq(String.class), eq(SCENARIO_ID))).thenReturn(List.of(SCRIPT));
+        stubInsert(101L);
+
+        assertEquals(101L, service.start(SCENARIO_ID, false, EMAIL).id());
+        verify(usageLimit).checkLimit(USER_ID);
+    }
+
+    @Test
+    void startIsRejectedOnceTheDailySessionLimitIsReached() {
+        when(jdbc.queryForList(anyString(), eq(String.class), eq(SCENARIO_ID))).thenReturn(List.of(SCRIPT));
+        doThrow(new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "daily limit"))
+                .when(usageLimit).checkLimit(USER_ID);
+
+        assertStatus(429, "daily limit", () -> service.start(SCENARIO_ID, false, EMAIL));
+
+        verify(usageLimit).checkLimit(USER_ID);
         verify(jdbc, never()).update(any(PreparedStatementCreator.class), any(KeyHolder.class));
     }
 
@@ -339,6 +363,7 @@ class SpeakingServiceTest {
         Object[] args = singleUpdate("UPDATE speaking_session SET turns_data");
         List<TurnResult> saved = turns((String) args[1]);
         assertEquals(List.of(turn), saved);
+        assertEquals(1, turn.attempts());
         assertEquals(List.of(1, 120, 30, SESSION_ID), List.of(args).subList(2, 6));
     }
 
@@ -371,7 +396,43 @@ class SpeakingServiceTest {
         List<TurnResult> saved = turns((String) args[1]);
         assertEquals(List.of(1, 3), saved.stream().map(TurnResult::lineIndex).toList());
         assertEquals("お水をください", saved.getFirst().recognizedText());
+        assertEquals(2, saved.getFirst().attempts(), "an earlier turn without a count is its first attempt");
         assertEquals(2, args[2]);
+    }
+
+    @Test
+    void secondAttemptIsCountedOnTheSavedTurn() throws Exception {
+        String earlier = json.writeValueAsString(List.of(turn(1, "お水をくだしゃい", 60, 2)));
+        givenSession(sessionRow("IN_PROGRESS", false, earlier, null));
+        givenLockedSession("IN_PROGRESS", earlier);
+        givenSpokenLine1();
+
+        assertEquals(3, service.submitTurn(SESSION_ID, 1, WAV, EMAIL).attempts());
+        Object[] args = singleUpdate("UPDATE speaking_session SET turns_data");
+        assertEquals(3, turns((String) args[1]).getFirst().attempts());
+    }
+
+    @Test
+    void lineSpokenThreeTimesIsRejectedBeforeCallingAzureOrGemini() throws Exception {
+        String earlier = json.writeValueAsString(List.of(turn(1, "お水をください", 80, 3)));
+        givenSession(sessionRow("IN_PROGRESS", false, earlier, null));
+
+        assertStatus(429, SpeakingService.TOO_MANY_ATTEMPTS, () -> service.submitTurn(SESSION_ID, 1, WAV, EMAIL));
+
+        verifyNoInteractions(azure, feedback);
+        assertTrue(updates("UPDATE speaking_session SET turns_data").isEmpty());
+    }
+
+    @Test
+    void attemptLimitIsCheckedAgainUnderTheLock() throws Exception {
+        // Another request saved the third attempt while this one was being scored.
+        givenSession(sessionRow("IN_PROGRESS", false, json.writeValueAsString(List.of(turn(1, "お水", 70, 2))), null));
+        givenLockedSession("IN_PROGRESS", json.writeValueAsString(List.of(turn(1, "お水をください", 80, 3))));
+        givenSpokenLine1();
+
+        assertStatus(429, SpeakingService.TOO_MANY_ATTEMPTS, () -> service.submitTurn(SESSION_ID, 1, WAV, EMAIL));
+
+        assertTrue(updates("UPDATE speaking_session SET turns_data").isEmpty());
     }
 
     // ---- Finishing ----
@@ -557,8 +618,13 @@ class SpeakingServiceTest {
         return new Assessment(text, List.of(words), 85, 80, 100, 84);
     }
 
+    /** A turn saved before attempts were counted (attempts is null). */
     private static TurnResult turn(int line, String text, double pronScore) {
+        return turn(line, text, pronScore, null);
+    }
+
+    private static TurnResult turn(int line, String text, double pronScore, Integer attempts) {
         return new TurnResult(line, text, List.of(new WordScore(text, pronScore, null)),
-                pronScore, pronScore, 100, pronScore, null);
+                pronScore, pronScore, 100, pronScore, null, attempts);
     }
 }

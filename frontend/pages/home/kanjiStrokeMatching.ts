@@ -37,7 +37,7 @@ function compare(written: ReturnType<typeof measure>, reference: ReturnType<type
   const average = errors.reduce((sum, error) => sum + error, 0) / samples;
   const endpoint = Math.max(errors[0], errors[samples - 1]);
   const ratio = written.length / reference.length;
-  
+
   return {
     average,
     matches: ratio >= 0.45 && ratio <= 1.6 && average <= 6 && endpoint <= 12 && Math.max(...errors) <= 15,

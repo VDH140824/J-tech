@@ -36,26 +36,27 @@ class SystemSettingServiceTest {
             return null;
         }).when(repository).save(anyString(),eq(3L));
         when(repository.find()).thenAnswer(invocation -> Optional.ofNullable(row.get()));
-        var result=service.save(new SystemSettingUpdateRequest(true," Thông báo "," Nội dung ",false,false),() -> "admin@test.local");
+        var result=service.save(new SystemSettingUpdateRequest(true," Thông báo "," Nội dung ",false,false,20),() -> "admin@test.local");
         assertEquals("Thông báo",result.settings().announcementTitle());
         assertEquals(now,result.updatedAt()); assertEquals(3L,result.updatedBy());
         assertFalse(service.learningReminderEnabled()); assertFalse(service.feedbackEmailEnabled());
         assertEquals("Nội dung",service.announcement().content());
     }
     @Test void rejectsInvalidSettingsBeforeWriting() {
-        assertThrows(IllegalArgumentException.class,() -> service.save(new SystemSettingUpdateRequest(true," ","text",true,true),null));
-        assertThrows(IllegalArgumentException.class,() -> service.save(new SystemSettingUpdateRequest(false,"x".repeat(201),"",true,true),null));
-        assertThrows(IllegalArgumentException.class,() -> service.save(new SystemSettingUpdateRequest(null,"","",true,true),null));
+        assertThrows(IllegalArgumentException.class,() -> service.save(new SystemSettingUpdateRequest(true," ","text",true,true,20),null));
+        assertThrows(IllegalArgumentException.class,() -> service.save(new SystemSettingUpdateRequest(false,"x".repeat(201),"",true,true,20),null));
+        assertThrows(IllegalArgumentException.class,() -> service.save(new SystemSettingUpdateRequest(null,"","",true,true,20),null));
+        assertThrows(IllegalArgumentException.class,() -> service.save(new SystemSettingUpdateRequest(false,"","",true,true,0),null));
         verifyNoInteractions(repository,users);
     }
-    @Test void refusesSecretOrMalformedStoredSettings() {
+    @Test void refusesSecretAndFallsBackForMalformedStoredSettings() {
         when(repository.find()).thenReturn(Optional.of(new SystemSettingRepository.StoredSettings(null,true,null,null,null)));
         assertEquals(409,assertThrows(ResponseStatusException.class,service::get).getStatusCode().value());
         when(repository.find()).thenReturn(Optional.of(new SystemSettingRepository.StoredSettings("broken",false,null,null,null)));
-        assertEquals(500,assertThrows(ResponseStatusException.class,service::get).getStatusCode().value());
+        assertEquals(SystemSettingService.defaults(),service.get().settings());
     }
     @Test void disabledAnnouncementDoesNotExposeDraftOrAdminMetadata() throws Exception {
-        var config=new SystemSettingUpdateRequest(false,"Draft title","Draft content",true,true);
+        var config=new SystemSettingUpdateRequest(false,"Draft title","Draft content",true,true,20);
         when(repository.find()).thenReturn(Optional.of(new SystemSettingRepository.StoredSettings(json.writeValueAsString(config),false,3L,"Admin",null)));
         assertEquals(new SystemSettingService.Announcement(false,"",""),service.announcement());
     }
