@@ -267,6 +267,15 @@ function ChapterCard({
             <span>Chữ Hán</span>
           </Link>
         )}
+        {chapter.lessons.some(lesson => lesson.skillType === "VOCABULARY") && (
+          <Link
+            className="chapter-kanji-link"
+            to={`/courses/${courseId}/chapters/${chapter.id}?skill=VOCABULARY&vocabChapterView=test`}
+          >
+            <span className="chapter-kanji-play" aria-hidden="true">▷</span>
+            <span>Chapter Test Từ vựng</span>
+          </Link>
+        )}
       </div>
     </details>
   );

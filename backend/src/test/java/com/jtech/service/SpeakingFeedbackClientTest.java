@@ -33,9 +33,10 @@ class SpeakingFeedbackClientTest {
             "Gọi món", "Ở nhà hàng", "Nhân viên", "Khách",
             List.of(new ScriptLine("STUDENT", List.of(new ScriptSegment("お水をください。", null)), "Cho tôi nước.", null)));
     private static final List<TurnResult> TURNS = List.of(new TurnResult(0, "お水をください",
-            List.of(new WordScore("お水", 90, null)), 90, 85, 100, 88, null));
+            List.of(new WordScore("お水", 90, null)), 90, 85, 100, 88, null, 1));
 
     private final HttpClient http = mock(HttpClient.class);
+    private final GeminiRateLimitTracker rateLimitTracker = mock(GeminiRateLimitTracker.class);
 
     @Test
     void blankApiKeySkipsGemini() throws Exception {
@@ -81,6 +82,16 @@ class SpeakingFeedbackClientTest {
     }
 
     @Test
+    void rateLimitResponseIsRecorded() throws Exception {
+        doReturn(response(429, "{\"error\":\"rate limited\"}"),
+                response(500, "{\"error\":\"internal\"}")).when(http).send(any(), any());
+
+        assertNull(client("test-key").reviewSession(CONTEXT, TURNS, 88));
+
+        verify(rateLimitTracker).record(GeminiRateLimitTracker.Feature.AI_SPEAKING, "test-model");
+    }
+
+    @Test
     void networkFailureOrTimeoutReturnsNoFeedback() throws Exception {
         when(http.send(any(), any())).thenThrow(new IOException("connection reset"));
         assertNull(client("test-key").reviewSession(CONTEXT, TURNS, 88));
@@ -107,7 +118,7 @@ class SpeakingFeedbackClientTest {
         var context = new SpeakingFeedbackClient.Context("Gọi món", "Ở quán ramen", "Nhân viên", "Khách", List.of(
                 new ScriptLine("AI", List.of(new ScriptSegment("いらっしゃいませ。何名様ですか？", null)), "Mấy người ạ?", null),
                 new ScriptLine("STUDENT", List.of(new ScriptSegment("一人", true), new ScriptSegment("です。", null)), "Một người.", null)));
-        var turn = new TurnResult(1, "ああ何をしますか", List.of(new WordScore("何", 68, null)), 87, 99, 100, 92, null);
+        var turn = new TurnResult(1, "ああ何をしますか", List.of(new WordScore("何", 68, null)), 87, 99, 100, 92, null, 1);
 
         var reply = client("test-key").reviewTurn(context, 1, turn);
 
@@ -140,7 +151,7 @@ class SpeakingFeedbackClientTest {
     }
 
     private SpeakingFeedbackClient client(String apiKey) throws Exception {
-        var client = new SpeakingFeedbackClient(new ObjectMapper(), apiKey, "test-model", 5);
+        var client = new SpeakingFeedbackClient(new ObjectMapper(), apiKey, "test-model", 5, rateLimitTracker);
         Field field = SpeakingFeedbackClient.class.getDeclaredField("http");
         field.setAccessible(true);
         field.set(client, http);

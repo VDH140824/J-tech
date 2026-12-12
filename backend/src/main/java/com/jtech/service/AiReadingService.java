@@ -10,7 +10,6 @@ import com.jtech.repository.CoinTransactionRepository;
 import com.jtech.repository.LearningProgressRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -18,7 +17,6 @@ import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,12 +43,12 @@ public class AiReadingService {
     private final CoinRewardService coins;
     private final CoinTransactionRepository coinTransactions;
     private final ObjectMapper json;
-    private final int dailyLimit;
+    private final AiUsageLimitService usageLimit;
 
     public AiReadingService(AiReadingRepository readings, ReadingGeneratorClient generator,
             LearningProgressRepository progress, LearningActivityService activities, CoinRewardService coins,
             CoinTransactionRepository coinTransactions, ObjectMapper json,
-            @Value("${app.reading.daily-limit:10}") int dailyLimit) {
+            AiUsageLimitService usageLimit) {
         this.readings = readings;
         this.generator = generator;
         this.progress = progress;
@@ -58,7 +56,7 @@ public class AiReadingService {
         this.coins = coins;
         this.coinTransactions = coinTransactions;
         this.json = json;
-        this.dailyLimit = dailyLimit;
+        this.usageLimit = usageLimit;
     }
 
     /** Một câu hỏi đã lưu trong questions_data. */
@@ -75,11 +73,7 @@ public class AiReadingService {
             if (existing.isPresent()) return detail(existing.get(), scope);
         }
         LocalDateTime now = LocalDateTime.now(StreakService.LEARNING_ZONE);
-        LocalDateTime startOfDay = LocalDate.now(StreakService.LEARNING_ZONE).atStartOfDay();
-        if (readings.countCreatedSince(studentId, startOfDay) >= dailyLimit) {
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
-                "Bạn đã tạo đủ " + dailyLimit + " bài đọc hôm nay.");
-        }
+        usageLimit.checkLimit(studentId);
         var source = new ReadingGeneratorClient.Source(scopeLabel(scope),
             readings.findVocabulary(scope, VOCABULARY_LIMIT), readings.findGrammar(scope, GRAMMAR_LIMIT),
             readings.findKanji(scope, KANJI_LIMIT));

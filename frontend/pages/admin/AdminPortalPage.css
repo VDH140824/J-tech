@@ -859,6 +859,39 @@
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.02);
 }
 
+.gemini-usage-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.gemini-usage-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px;
+  background-color: #f8fafc;
+  border: 1px solid #f1f5f9;
+  border-radius: 14px;
+}
+
+.gemini-usage-label,
+.gemini-usage-detail,
+.gemini-usage-note {
+  color: #64748b;
+  font-size: 0.82rem;
+}
+
+.gemini-usage-value {
+  color: #0f172a;
+  font-size: 1.65rem;
+  font-weight: 800;
+}
+
+.gemini-usage-note {
+  margin: 14px 0 0;
+}
+
 .chart-card-header {
   display: flex;
   align-items: center;
@@ -1008,6 +1041,9 @@
 @media (max-width: 768px) {
   .admin-kpi-grid,
   .admin-status-boxes-grid {
+    grid-template-columns: 1fr;
+  }
+  .gemini-usage-grid {
     grid-template-columns: 1fr;
   }
   .admin-filter-form {

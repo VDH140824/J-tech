@@ -36,6 +36,8 @@ export interface StudentVocabularyChapterQuestion {
   questionType: "MCQ" | "FILL_IN" | "MATCHING";
   content: string;
   options: string[];
+  matchingPrompts: string[];
+  matchingOptions: string[];
 }
 export interface StudentVocabularyChapterAttemptSummary {
   id: number;
@@ -83,6 +85,8 @@ export interface StudentVocabularyChapterQuestionResult {
   questionType: string;
   content: string;
   options: string[];
+  matchingPrompts: string[];
+  matchingOptions: string[];
   yourAnswer: string | null;
   correctAnswer: string;
   correct: boolean;

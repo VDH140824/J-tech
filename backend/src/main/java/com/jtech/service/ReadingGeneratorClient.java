@@ -63,6 +63,7 @@ public class ReadingGeneratorClient {
     /** Primary model followed by the fallbacks tried when it stays busy or does not exist. */
     private final List<String> models;
     private final Duration timeout;
+    private final GeminiRateLimitTracker rateLimitTracker;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     /** Models found to reject thinkingConfig; requests to them are sent without it. */
     private final Set<String> rejectsThinkingConfig = ConcurrentHashMap.newKeySet();
@@ -72,11 +73,13 @@ public class ReadingGeneratorClient {
             @Value("${app.reading.gemini.model:gemini-3.1-flash-lite}") String model,
             @Value("${app.reading.gemini.fallback-models:${READING_GEMINI_FALLBACK_MODELS:gemini-3.5-flash-lite}}")
             String fallbackModels,
-            @Value("${app.reading.gemini.timeout-seconds:60}") long timeoutSeconds) {
+            @Value("${app.reading.gemini.timeout-seconds:60}") long timeoutSeconds,
+            GeminiRateLimitTracker rateLimitTracker) {
         this.json = json;
         this.apiKey = apiKey == null ? "" : apiKey;
         this.models = modelOrder(model, fallbackModels);
         this.timeout = Duration.ofSeconds(timeoutSeconds);
+        this.rateLimitTracker = rateLimitTracker;
     }
 
     public boolean isConfigured() {
@@ -264,6 +267,10 @@ public class ReadingGeneratorClient {
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body), StandardCharsets.UTF_8))
                 .build();
-        return http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        if (response.statusCode() == 429) {
+            rateLimitTracker.record(GeminiRateLimitTracker.Feature.AI_READING, model);
+        }
+        return response;
     }
 }

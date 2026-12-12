@@ -1,5 +1,8 @@
 package com.jtech.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jtech.dto.request.VocabularyChapterTestRequest;
 import com.jtech.dto.response.StudentVocabularyExercise;
 import com.jtech.dto.response.VocabularyTestResponse;
@@ -36,6 +39,7 @@ public class VocabularyChapterTestService {
     private final VocabularyTestQuestionLinkRepository links;
     private final VocabularyService access;
     private final VocabularyExerciseService exercises;
+    private final ObjectMapper json;
 
     public VocabularyChapterTestService(
         ChapterRepository chapters,
@@ -44,7 +48,8 @@ public class VocabularyChapterTestService {
         VocabularyTestQuestionRepository questions,
         VocabularyTestQuestionLinkRepository links,
         VocabularyService access,
-        VocabularyExerciseService exercises
+        VocabularyExerciseService exercises,
+        ObjectMapper json
     ) {
         this.chapters = chapters;
         this.lessons = lessons;
@@ -53,6 +58,7 @@ public class VocabularyChapterTestService {
         this.links = links;
         this.access = access;
         this.exercises = exercises;
+        this.json = json;
     }
 
     public Setup setup(Long chapterId) {
@@ -101,27 +107,90 @@ public class VocabularyChapterTestService {
                 .filter(question -> lessonIds.contains(question.getLessonId()))
                 .toList();
         }
-        return new StudentVocabularyExercise(
-            published.test().getId(),
-            lessonNo == null ? published.test().getTitle() : "Mini test từ vựng bài " + lessonNo,
-            published.test().getDescription(),
-            published.test().getDurationMinutes(),
-            published.test().getPassingScore(),
-            items
-                .stream()
-                .map(question -> {
-                    var answer = exercises.readAnswer(question);
-                    return new StudentVocabularyExercise.Question(
-                        question.getId(),
-                        question.getQuestionType(),
-                        question.getContent(),
-                        answer.options(),
-                        List.of(),
-                        List.of()
-                    );
-                })
-                .toList()
+        return studentExercise(
+            published.test(),
+            items,
+            lessonNo == null ? published.test().getTitle() : "Mini test từ vựng bài " + lessonNo
         );
+    }
+
+    public StudentVocabularyExercise studentChapterTest(Long chapterId) {
+        var combined = requirePublishedTest(chapterId, null, VocabularyTest.Skill.ALL);
+        if (
+            combined.questions().stream().map(VocabularyTestQuestion::getSkill).collect(Collectors.toSet())
+                .containsAll(List.of(
+                    VocabularyTestQuestion.Skill.VOCABULARY,
+                    VocabularyTestQuestion.Skill.KANJI,
+                    VocabularyTestQuestion.Skill.GRAMMAR
+                ))
+        ) {
+            return studentExercise(
+                combined.test(),
+                combined.questions(),
+                combined.test().getTitle()
+            );
+        }
+        throw new ResponseStatusException(
+            HttpStatus.NOT_FOUND,
+            "Test chương chưa có đủ kiến thức Từ vựng, Ngữ pháp và Kanji."
+        );
+    }
+
+    private StudentVocabularyExercise studentExercise(
+        VocabularyTest test,
+        List<VocabularyTestQuestion> items,
+        String title
+    ) {
+        return new StudentVocabularyExercise(
+            test.getId(),
+            title,
+            test.getDescription(),
+            test.getDurationMinutes(),
+            test.getPassingScore(),
+            items.stream().map(question -> {
+                var answer = answerData(question);
+                return new StudentVocabularyExercise.Question(
+                    question.getId(),
+                    question.getQuestionType(),
+                    question.getContent(),
+                    answer.options(),
+                    answer.matches().keySet().stream().toList(),
+                    answer.matches().values().stream().toList()
+                );
+            }).toList()
+        );
+    }
+
+    VocabularyExerciseService.AnswerData answerData(VocabularyTestQuestion question) {
+        if (question.getSkill() == VocabularyTestQuestion.Skill.VOCABULARY) {
+            return exercises.readAnswer(question);
+        }
+        try {
+            JsonNode root = json.readTree(question.getAnswerData());
+            JsonNode optionNode = root.path("options");
+            List<String> options = new ArrayList<>();
+            String correctAnswer = root.path("correctAnswer").asText(null);
+            if (optionNode.isObject()) {
+                var fields = optionNode.fields();
+                while (fields.hasNext()) {
+                    var field = fields.next();
+                    options.add(field.getValue().asText());
+                    if (field.getKey().equals(correctAnswer)) correctAnswer = field.getValue().asText();
+                }
+            } else if (optionNode.isArray()) {
+                optionNode.forEach(option -> options.add(option.asText()));
+            }
+            Map<String, String> matches = new LinkedHashMap<>();
+            root.path("matches").fields().forEachRemaining(
+                field -> matches.put(field.getKey(), field.getValue().asText())
+            );
+            return new VocabularyExerciseService.AnswerData(options, correctAnswer, matches);
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException(
+                "Đáp án câu " + question.getId() + " chưa đúng định dạng.",
+                ex
+            );
+        }
     }
 
     public VocabularyTestResponse.Result submitStudentTest(
@@ -250,10 +319,14 @@ public class VocabularyChapterTestService {
     }
 
     private VocabularyTest current(Long chapterId) {
+        return current(chapterId, VocabularyTest.Skill.VOCABULARY);
+    }
+
+    private VocabularyTest current(Long chapterId, VocabularyTest.Skill skill) {
         var found = tests.findByChapterIdAndTestTypeAndSkillOrderByIdDesc(
             chapterId,
             VocabularyTest.Type.CHAPTER_TEST,
-            VocabularyTest.Skill.VOCABULARY
+            skill
         );
         if (found.size() > 1) throw new IllegalStateException(
             "Chương đang có nhiều test Vocab cũ. Cần xử lý dữ liệu cũ trước khi áp dụng một test chương."
@@ -274,6 +347,14 @@ public class VocabularyChapterTestService {
     private record PublishedTest(VocabularyTest test, List<VocabularyTestQuestion> questions) {}
 
     private PublishedTest requirePublishedTest(Long chapterId, Long testId) {
+        return requirePublishedTest(chapterId, testId, VocabularyTest.Skill.VOCABULARY);
+    }
+
+    private PublishedTest requirePublishedTest(
+        Long chapterId,
+        Long testId,
+        VocabularyTest.Skill skill
+    ) {
         var chapter = chapters.findById(chapterId).orElseThrow(() ->
             new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bài test chương.")
         );
@@ -283,7 +364,7 @@ public class VocabularyChapterTestService {
         ) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bài test chương.");
         }
-        var test = current(chapterId);
+        var test = current(chapterId, skill);
         if (
             test == null ||
             test.getStatus() != VocabularyTest.Status.PUBLISHED ||
@@ -292,20 +373,31 @@ public class VocabularyChapterTestService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Chương chưa có bài test Vocab được xuất bản.");
         }
         var visibleLessons = lessons
-            .findByChapterIdAndSkillTypeOrderByDisplayOrderAscLessonNoAscIdAsc(
+            .findByChapterIdAndStatusOrderByDisplayOrderAscLessonNoAscIdAsc(
                 chapterId,
-                Lesson.SkillType.VOCABULARY
+                Course.Status.PUBLISHED
             )
             .stream()
             .filter(lesson -> lesson.getStatus() == Course.Status.PUBLISHED)
             .map(Lesson::getId)
             .collect(Collectors.toSet());
         var items = questions.findForTest(test.getId());
+        boolean validSkills = skill == VocabularyTest.Skill.ALL
+            ? items.stream().map(VocabularyTestQuestion::getSkill).collect(Collectors.toSet())
+                .containsAll(List.of(
+                    VocabularyTestQuestion.Skill.VOCABULARY,
+                    VocabularyTestQuestion.Skill.KANJI,
+                    VocabularyTestQuestion.Skill.GRAMMAR
+                ))
+            : items.stream().allMatch(question ->
+                question.getSkill() == VocabularyTestQuestion.Skill.VOCABULARY
+            );
         if (
             items.isEmpty() ||
+            !validSkills ||
             items.stream().anyMatch(question ->
-                question.getSkill() != VocabularyTestQuestion.Skill.VOCABULARY ||
-                question.getQuestionType() != VocabularyTestQuestion.Type.MCQ ||
+                (skill != VocabularyTest.Skill.ALL &&
+                    question.getQuestionType() != VocabularyTestQuestion.Type.MCQ) ||
                 question.getStatus() != VocabularyTestQuestion.Status.ACTIVE ||
                 !visibleLessons.contains(question.getLessonId())
             )

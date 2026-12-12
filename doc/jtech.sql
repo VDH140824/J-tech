@@ -40,6 +40,7 @@ DROP TABLE IF EXISTS game_session;
 DROP TABLE IF EXISTS game;
 
 -- NHÓM 4: CÂU HỎI, BÀI TẬP, KIỂM TRA VÀ TIẾN ĐỘ
+DROP TABLE IF EXISTS gemini_rate_limit_event;
 DROP TABLE IF EXISTS speaking_session;
 DROP TABLE IF EXISTS reading_session;
 DROP TABLE IF EXISTS lesson_section_progress;
@@ -518,6 +519,16 @@ CREATE TABLE speaking_session (
   PRIMARY KEY (id),
   FOREIGN KEY (user_id) REFERENCES user_account (id),
   FOREIGN KEY (scenario_id) REFERENCES speaking_scenario (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE gemini_rate_limit_event (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  feature ENUM('AI_READING', 'AI_SPEAKING') NOT NULL,
+  model VARCHAR(128) NOT NULL,
+  occurred_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_gemini_rate_limit_event_occurred_at (occurred_at),
+  KEY idx_gemini_rate_limit_event_feature_occurred (feature, occurred_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
