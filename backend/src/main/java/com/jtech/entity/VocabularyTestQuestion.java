@@ -36,6 +36,7 @@ public class VocabularyTestQuestion {
     public enum Status {
         ACTIVE,
         ARCHIVED,
+        DRAFT,
     }
 
     @Id

@@ -12,9 +12,9 @@ test('student role id from the database never grants admin access', () => {
   assert.equal(helpers.checkIsAdmin({ roleId: 1, role: 'STUDENT' }), false);
   assert.equal(helpers.checkIsAdmin({ roleId: 1 }), false);
 });
-test('role code takes precedence over numeric fallback', () => {
+test('admin access requires the role code', () => {
   assert.equal(helpers.checkIsAdmin({ roleId: 3, role: 'STUDENT' }), false);
   assert.equal(helpers.checkIsAdmin({ role: 'ROLE_ADMIN' }), true);
-  assert.equal(helpers.checkIsAdmin({ roleId: 3 }), true);
+  assert.equal(helpers.checkIsAdmin({ roleId: 3 }), false);
   assert.equal(helpers.checkIsAdmin(null), false);
 });

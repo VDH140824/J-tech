@@ -1,8 +1,8 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
-import { getCourse, getCourses } from "../../api/courseApi";
-import { getChapterKanjiCards, type ChapterKanjiCard } from "../../api/studentKanjiApi";
+import { getCourse, getCourses } from "../../clients/courseApi";
+import { getChapterKanjiCards, type ChapterKanjiCard } from "../../clients/studentKanjiApi";
 import { StudentKanjiWorksheet, type WorksheetKanji } from "./StudentKanjiWorksheet";
 import { StudentKanjiWritingPage } from "./StudentKanjiWritingPage";
 import { getKanjiCharacters } from "./kanjiStrokeData";

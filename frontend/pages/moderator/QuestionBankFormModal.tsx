@@ -23,7 +23,7 @@ import {
   type QuestionLevel,
   type QuestionSkill,
   type QuestionState,
-} from "../../api/questionBankApi";
+} from "../../clients/questionBankApi";
 import "./QuestionBank.css";
 
 // UC-39 Manage Question Bank — bước 3–11 (tạo), A3/A4 , A7 (hủy), E1 (lỗi dữ liệu).

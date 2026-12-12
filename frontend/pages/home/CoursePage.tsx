@@ -4,8 +4,8 @@ import { formatChapterLabel } from "../../utils/chapterLabel";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
-import { getSpeakingScenarios } from "../../api/speakingApi";
-import { getStudentKanjiTests } from "../../api/studentKanjiApi";
+import { getSpeakingScenarios } from "../../clients/speakingApi";
+import { getStudentKanjiTests } from "../../clients/studentKanjiApi";
 import {
   getStudentChapters,
   type StudentChapterList,

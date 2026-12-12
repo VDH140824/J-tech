@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 class JwtServiceTest {
 
     private JwtService jwtService;
-    private final String secret = "jtech-japanese-learning-website-jwt-secret-key-2026-very-secure";
+    private final String secret = "jtech-unit-test-fixture-key-0000000000";
     private final long expirationMs = 1800000; // 30 mins
 
     @BeforeEach
