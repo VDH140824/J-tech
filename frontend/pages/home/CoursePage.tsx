@@ -290,7 +290,7 @@ function ChapterCard({
             to={`/courses/${courseId}/chapters/${chapter.id}?skill=VOCABULARY&vocabChapterView=test`}
           >
             <span className="chapter-kanji-play" aria-hidden="true">▷</span>
-            <span>Chapter Test Từ vựng</span>
+            <span>Chapter Test</span>
           </Link>
         )}
       </div>
