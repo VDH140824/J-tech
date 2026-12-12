@@ -24,7 +24,7 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * Quản lý bài kiểm tra (Moderator): mini test theo bài học và test chương tổng hợp Kanji, Từ vựng, Ngữ pháp.
  * Câu hỏi chỉ chọn từ Ngân hàng câu hỏi (UC-39), không tạo câu mới.
- * Mini test: 5–20 câu. Test chương: 15–40 câu, đủ 3 kỹ năng. Thời gian làm bài 5–40 phút (BR77, BR78).
+ * Mini test: 5–20 câu. Test chương: 15–60 câu, đủ 3 kỹ năng. Thời gian làm bài 5–40 phút (BR77, BR78).
  * BR-T1 nguồn câu hỏi · BR-T2 phạm vi · BR-T3 không trùng · BR-T4 dữ liệu · BR-T5 xuất bản ·
  * BR-T6 khóa khi có lượt làm · BR-T7 xóa / lưu trữ · BR-T8 một đề xuất bản · BR-T9 câu đã lưu trữ.
  */
@@ -38,13 +38,14 @@ public class TestManagementService {
     static final String LOCKED = "Bài kiểm tra đã có học viên làm nên không thể thay đổi câu hỏi, thời gian và điểm đạt.";
     static final String ARCHIVED = "Bài kiểm tra đã lưu trữ, không thể thay đổi.";
     static final String ARCHIVE_REASON = "Bài kiểm tra đã có học viên làm.";
+    static final String ARCHIVE_UNUSED = "Bài kiểm tra chưa có học viên làm nên không cần lưu trữ. Vui lòng chuyển về Nháp hoặc xóa.";
     static final String INVALID_QUESTION =
             "Câu hỏi \"%s\" không phải câu kiểm tra đang dùng của bài học / chương này trong ngân hàng.";
-    static final String ARCHIVED_QUESTION = "Câu hỏi \"%s\" đã lưu trữ trong ngân hàng, không thể chọn vào đề.";
+    static final String ARCHIVED_QUESTION = "Câu hỏi \"%s\" chưa xuất bản hoặc đã lưu trữ trong ngân hàng, không thể chọn vào đề.";
     // BR-T4, BR-T5: giới hạn số câu và thời gian theo loại đề
-    // BR77: mini test 5–20 câu, test chương 15–40 câu (BR-127); BR78: thời gian làm bài 5–40 phút.
+    // BR77: mini test 5–20 câu, test chương 15–60 câu (BR-127); BR78: thời gian làm bài 5–40 phút.
     static final int MINI_MIN_QUESTIONS = 5, MINI_MAX_QUESTIONS = 20, MINI_MIN_MINUTES = 5, MINI_MAX_MINUTES = 40;
-    static final int CHAPTER_MIN_QUESTIONS = 15, CHAPTER_MAX_QUESTIONS = 40;
+    static final int CHAPTER_MIN_QUESTIONS = 15, CHAPTER_MAX_QUESTIONS = 60;
     static final int CHAPTER_MIN_MINUTES = 5, CHAPTER_MAX_MINUTES = 40;
     static final String TOO_FEW = "%s cần ít nhất %d câu hỏi để xuất bản (hiện có %d câu).";
     static final String TOO_MANY = "%s tối đa %d câu hỏi (đang chọn %d câu).";
@@ -159,6 +160,16 @@ public class TestManagementService {
         User moderator = findModerator(moderatorEmail);
         if (queries.countAttempts(id) > 0) throw conflict(LOCKED);
         queries.updateStatus(id, "DRAFT", moderator.getUserId());
+        return detail(id);
+    }
+
+    // ===== Lưu trữ từ ô Trạng thái khi sửa: chỉ đề đã có học viên làm =====
+    @Transactional
+    public TestManagementResponse.Detail archive(long id, String moderatorEmail) {
+        TestRow test = find(id);
+        User moderator = findModerator(moderatorEmail);
+        if (queries.countAttempts(id) == 0) throw conflict(ARCHIVE_UNUSED);
+        if (!"ARCHIVED".equals(test.status())) queries.updateStatus(id, "ARCHIVED", moderator.getUserId());
         return detail(id);
     }
 

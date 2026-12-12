@@ -32,7 +32,13 @@ import java.util.function.ToDoubleFunction;
  */
 @Service
 public class SpeakingService {
-    private static final int MAX_AUDIO_BYTES = 4 * 1024 * 1024; // about two minutes of 16 kHz mono PCM
+    public static final int MAX_AUDIO_BYTES = 4 * 1024 * 1024; // about two minutes of 16 kHz mono PCM
+    public static final String NO_AUDIO = "Không nhận được âm thanh. Hãy nói lại.";
+    public static final String AUDIO_TOO_LONG = "Đoạn ghi âm quá dài, hãy nói ngắn hơn.";
+    /** Same limit the session page shows (MAX_ATTEMPTS); each scored attempt costs Azure and Gemini calls. */
+    static final int MAX_ATTEMPTS_PER_LINE = 3;
+    static final String TOO_MANY_ATTEMPTS = "Bạn đã nói câu này " + MAX_ATTEMPTS_PER_LINE
+            + " lần. Hãy chuyển sang câu tiếp theo.";
     private static final double WEAK_WORD_SCORE = 85;
     private static final int MAX_WEAK_WORDS = 12;
     private static final TypeReference<List<ScriptLine>> SCRIPT = new TypeReference<>() {};
@@ -47,6 +53,7 @@ public class SpeakingService {
     private final AzurePronunciationClient azure;
     private final SpeakingFeedbackClient feedback;
     private final LearningActivityService activities;
+    private final AiUsageLimitService usageLimit;
     private final LearningProgressRepository progress;
     private final CoinRewardService coins;
     private final CoinTransactionRepository coinTransactions;
@@ -54,7 +61,7 @@ public class SpeakingService {
     @Autowired
     public SpeakingService(JdbcTemplate jdbc, ObjectMapper json, TransactionTemplate tx,
             AzurePronunciationClient azure, SpeakingFeedbackClient feedback, LearningActivityService activities,
-            LearningProgressRepository progress, CoinRewardService coins,
+            AiUsageLimitService usageLimit, LearningProgressRepository progress, CoinRewardService coins,
             CoinTransactionRepository coinTransactions) {
         this.jdbc = jdbc;
         this.json = json;
@@ -62,19 +69,21 @@ public class SpeakingService {
         this.azure = azure;
         this.feedback = feedback;
         this.activities = activities;
+        this.usageLimit = usageLimit;
         this.progress = progress;
         this.coins = coins;
         this.coinTransactions = coinTransactions;
     }
 
     SpeakingService(JdbcTemplate jdbc, ObjectMapper json, TransactionTemplate tx,
-            AzurePronunciationClient azure, SpeakingFeedbackClient feedback, LearningActivityService activities) {
-        this(jdbc, json, tx, azure, feedback, activities, null, null, null);
+            AzurePronunciationClient azure, SpeakingFeedbackClient feedback, LearningActivityService activities,
+            AiUsageLimitService usageLimit) {
+        this(jdbc, json, tx, azure, feedback, activities, usageLimit, null, null, null);
     }
 
     SpeakingService(JdbcTemplate jdbc, ObjectMapper json, TransactionTemplate tx,
             AzurePronunciationClient azure, SpeakingFeedbackClient feedback) {
-        this(jdbc, json, tx, azure, feedback, null);
+        this(jdbc, json, tx, azure, feedback, null, null, null, null, null);
     }
 
     /** Published scenarios of a published chapter that have a usable script. */
@@ -105,6 +114,9 @@ public class SpeakingService {
         String learner = swapped ? "AI" : "STUDENT";
         if (scripts.isEmpty() || readScript(scripts.getFirst()).stream().noneMatch(l -> learner.equals(l.speaker())))
             throw notFound("Không tìm thấy tình huống luyện nói.");
+
+        usageLimit.checkLimit(userId);
+
         var key = new GeneratedKeyHolder();
         jdbc.update(connection -> {
             var statement = connection.prepareStatement(
@@ -127,9 +139,11 @@ public class SpeakingService {
         if (lineIndex < 0 || lineIndex >= script.size() || !"STUDENT".equals(script.get(lineIndex).speaker()))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dòng này không phải lượt nói của bạn.");
         if (wav == null || wav.length < 1024)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Không nhận được âm thanh. Hãy nói lại.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, NO_AUDIO);
         if (wav.length > MAX_AUDIO_BYTES)
-            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "Đoạn ghi âm quá dài, hãy nói ngắn hơn.");
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, AUDIO_TOO_LONG);
+        // Checked before Azure/Gemini so a learner at the limit costs nothing; re-checked under the lock below.
+        checkAttempts(attempts(session.turns(), lineIndex));
 
         ScriptLine line = script.get(lineIndex);
         // Transcribe freely first: assessment against the script would bend the learner's own words
@@ -149,7 +163,7 @@ public class SpeakingService {
         List<WordScore> words = assessment.words().stream().map(w -> new WordScore(w.text(), w.accuracy(),
                 hasFree && !fixed.contains(w.text()) ? Boolean.TRUE : null)).toList();
         TurnResult scored = new TurnResult(lineIndex, assessment.recognizedText(), words, assessment.accuracy(),
-                assessment.fluency(), assessment.completeness(), assessment.pronScore(), null);
+                assessment.fluency(), assessment.completeness(), assessment.pronScore(), null, null);
 
         var review = feedback.reviewTurn(session.context(), lineIndex, scored);
         if (review != null && SpeakingFeedbackClient.INAPPROPRIATE.equals(review.value().verdict())) {
@@ -159,15 +173,20 @@ public class SpeakingService {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
                     "Câu vừa nói có từ ngữ không phù hợp với tình huống. Hãy nói lại một cách lịch sự.");
         }
-        TurnResult turn = review == null ? scored : new TurnResult(lineIndex, scored.recognizedText(), words,
-                scored.accuracy(), scored.fluency(), scored.completeness(), scored.pronScore(), review.value());
+        TurnFeedback turnFeedback = review == null ? null : review.value();
 
+        TurnResult[] saved = new TurnResult[1];
         tx.executeWithoutResult(status -> {
             var rows = jdbc.queryForList(
                     "SELECT status, turns_data FROM speaking_session WHERE id = ? FOR UPDATE", sessionId);
             if (!"IN_PROGRESS".equals(rows.getFirst().get("status")))
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Phiên luyện nói này đã kết thúc.");
             List<TurnResult> turns = new ArrayList<>(readTurns((String) rows.getFirst().get("turns_data")));
+            int previous = attempts(turns, lineIndex);
+            checkAttempts(previous);
+            TurnResult turn = new TurnResult(lineIndex, scored.recognizedText(), words, scored.accuracy(),
+                    scored.fluency(), scored.completeness(), scored.pronScore(), turnFeedback, previous + 1);
+            saved[0] = turn;
             turns.removeIf(t -> t.lineIndex() == lineIndex);
             turns.add(turn);
             turns.sort(Comparator.comparingInt(TurnResult::lineIndex));
@@ -177,7 +196,18 @@ public class SpeakingService {
                     """, write(turns), turns.size(), review == null ? 0 : review.inputTokens(),
                     review == null ? 0 : review.outputTokens(), sessionId);
         });
-        return turn;
+        return saved[0];
+    }
+
+    /** Scored attempts already saved for a line: 0 when never spoken, 1 for turns saved before counting began. */
+    private static int attempts(List<TurnResult> turns, int lineIndex) {
+        return turns.stream().filter(t -> t.lineIndex() == lineIndex).findFirst()
+                .map(t -> t.attempts() == null ? 1 : t.attempts()).orElse(0);
+    }
+
+    private static void checkAttempts(int previous) {
+        if (previous >= MAX_ATTEMPTS_PER_LINE)
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, TOO_MANY_ATTEMPTS);
     }
 
     /** Ends the session with an overall review. Finishing twice returns the same result. */

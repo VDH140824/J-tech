@@ -8,5 +8,6 @@ public record SystemSettingUpdateRequest(
     @NotNull @Size(max = 200) String announcementTitle,
     @NotNull @Size(max = 2000) String announcementContent,
     @NotNull Boolean learningReminderEnabled,
-    @NotNull Boolean feedbackEmailEnabled
+    @NotNull Boolean feedbackEmailEnabled,
+    @NotNull Integer maxDailyAiUsage
 ) {}

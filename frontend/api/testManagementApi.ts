@@ -156,6 +156,14 @@ export async function unpublishTest(id: number): Promise<TestDetail> {
   return data;
 }
 
+/** Lưu trữ đề đã có học viên làm (chọn ở ô Trạng thái khi sửa). */
+export async function archiveTest(id: number): Promise<TestDetail> {
+  const { data } = await apiClient.put<TestDetail>(
+    `/moderator/tests/${id}/archive`,
+  );
+  return data;
+}
+
 export async function deleteTest(id: number): Promise<TestDeleteResult> {
   const { data } = await apiClient.delete<TestDeleteResult>(
     `/moderator/tests/${id}`,
@@ -174,7 +182,7 @@ export const TEST_LIMITS: Record<
     defaultMinutes: number;
   }
 > = {
-  //  mini test 5–20 câu, test chương 15–40 câu;  thời gian 5–40 phút
+  // mini test 5–20 câu, test chương 15–60 câu; thời gian 5–40 phút
   MINI_TEST: {
     minQuestions: 5,
     maxQuestions: 20,
@@ -184,7 +192,7 @@ export const TEST_LIMITS: Record<
   },
   CHAPTER_TEST: {
     minQuestions: 15,
-    maxQuestions: 40,
+    maxQuestions: 60,
     minMinutes: 5,
     maxMinutes: 40,
     defaultMinutes: 30,

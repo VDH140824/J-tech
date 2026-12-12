@@ -4,6 +4,8 @@ import {
   FORMAT_LABEL,
   LEVEL_LABEL,
   SKILL_LABEL,
+  STATE_LABEL,
+  archiveBankQuestion,
   chapterLabel,
   chapterOfLesson,
   chaptersOf,
@@ -11,6 +13,8 @@ import {
   createBankQuestion,
   lessonLabel,
   lessonsOf,
+  publishBankQuestion,
+  unpublishBankQuestion,
   updateBankQuestion,
   type QuestionBankDetail,
   type QuestionBankInput,
@@ -18,6 +22,7 @@ import {
   type QuestionFormat,
   type QuestionLevel,
   type QuestionSkill,
+  type QuestionState,
 } from "../../api/questionBankApi";
 import "./QuestionBank.css";
 
@@ -40,7 +45,12 @@ interface Props {
   detail: QuestionBankDetail | null;
   targets: QuestionBankTargets | null;
   onClose: () => void;
-  onSaved: (saved: QuestionBankDetail, isEdit: boolean) => void;
+  /** statusError: đã lưu câu hỏi nhưng chưa đổi được trạng thái. */
+  onSaved: (
+    saved: QuestionBankDetail,
+    isEdit: boolean,
+    statusError?: string,
+  ) => void;
 }
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -74,6 +84,7 @@ export function QuestionBankFormModal({
   const [content, setContent] = useState("");
   const [explanation, setExplanation] = useState("");
   const [difficulty, setDifficulty] = useState<QuestionLevel | "">("");
+  const [status, setStatus] = useState<QuestionState>("DRAFT");
   const [options, setOptions] = useState<string[]>(["", "", "", ""]);
   const [correctIndex, setCorrectIndex] = useState<number | null>(null);
   const [fillAnswer, setFillAnswer] = useState("");
@@ -98,6 +109,7 @@ export function QuestionBankFormModal({
       setContent("");
       setExplanation("");
       setDifficulty("");
+      setStatus("DRAFT");
       setOptions(["", "", "", ""]);
       setCorrectIndex(null);
       setFillAnswer("");
@@ -117,6 +129,7 @@ export function QuestionBankFormModal({
     setContent(s.content);
     setExplanation(detail.explanation ?? "");
     setDifficulty(s.difficulty);
+    setStatus(s.status);
     const opts =
       detail.options.length > 0 ? [...detail.options] : ["", "", "", ""];
     setOptions(opts);
@@ -199,6 +212,30 @@ export function QuestionBankFormModal({
     return null;
   };
 
+  // Ô Trạng thái (giống Sửa thể chia / bài kiểm tra):
+  // Nháp ↔ Đã xuất bản; về Nháp chỉ khi câu chưa được dùng; Lưu trữ chỉ khi câu đã được dùng
+  // (có học viên làm, thuộc bài kiểm tra hoặc có phản hồi).
+  const current = detail?.summary.status ?? "DRAFT";
+  const used = isEdit && !detail.canDelete;
+  const statusOptions: QuestionState[] =
+    current === "DRAFT"
+      ? ["DRAFT", "ACTIVE"]
+      : current === "ACTIVE"
+        ? used
+          ? ["ACTIVE", "ARCHIVED"]
+          : ["DRAFT", "ACTIVE"]
+        : ["ACTIVE", "ARCHIVED"];
+
+  const applyStatus = async (
+    saved: QuestionBankDetail,
+  ): Promise<QuestionBankDetail> => {
+    const id = saved.summary.id;
+    if (status === "ACTIVE") return publishBankQuestion(id);
+    if (status === "DRAFT") return unpublishBankQuestion(id);
+    await archiveBankQuestion(id);
+    return { ...saved, summary: { ...saved.summary, status: "ARCHIVED" } };
+  };
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     const problem = validate();
@@ -235,14 +272,30 @@ export function QuestionBankFormModal({
     };
     setSaving(true);
     setError(null);
+    let saved: QuestionBankDetail;
     try {
-      const saved = isEdit
+      saved = isEdit
         ? await updateBankQuestion(detail.summary.id, payload)
         : await createBankQuestion(payload);
-      onSaved(saved, isEdit);
     } catch (e) {
       // E1 / E3 / A4: hiển thị lỗi, không báo thành công
       setError(errorMessage(e, "Không thể lưu câu hỏi. Vui lòng thử lại."));
+      setSaving(false);
+      return;
+    }
+    if (status === saved.summary.status) {
+      setSaving(false);
+      onSaved(saved, isEdit);
+      return;
+    }
+    try {
+      onSaved(await applyStatus(saved), isEdit);
+    } catch (e) {
+      onSaved(
+        saved,
+        isEdit,
+        `Đã lưu câu hỏi ở trạng thái ${STATE_LABEL[saved.summary.status]} nhưng chưa chuyển sang ${STATE_LABEL[status]} được: ${errorMessage(e, "lỗi hệ thống.")}`,
+      );
     } finally {
       setSaving(false);
     }
@@ -469,6 +522,21 @@ export function QuestionBankFormModal({
                   {LEVELS.map((l) => (
                     <option key={l} value={l}>
                       {LEVEL_LABEL[l]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="qb-field">
+                <span className="modal-label">Trạng thái *</span>
+                <select
+                  className="modal-input"
+                  value={status}
+                  disabled={busy}
+                  onChange={(e) => setStatus(e.target.value as QuestionState)}
+                >
+                  {statusOptions.map((s) => (
+                    <option key={s} value={s}>
+                      {STATE_LABEL[s]}
                     </option>
                   ))}
                 </select>

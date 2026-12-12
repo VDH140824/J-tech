@@ -35,6 +35,9 @@ public class RewardSchemaInitializer implements ApplicationRunner {
             if (!hasColumn(connection, "game_result", "score")) {
                 ScriptUtils.executeSqlScript(connection, migration("20261129_game_result_score.sql"));
             }
+            if (!hasTable(connection, "gemini_rate_limit_event")) {
+                ScriptUtils.executeSqlScript(connection, migration("20261209_gemini_rate_limit_tracking.sql"));
+            }
         }
     }
 
@@ -42,6 +45,13 @@ public class RewardSchemaInitializer implements ApplicationRunner {
             throws java.sql.SQLException {
         try (var columns = connection.getMetaData().getColumns(connection.getCatalog(), null, table, column)) {
             return columns.next();
+        }
+    }
+
+    private boolean hasTable(java.sql.Connection connection, String table)
+            throws java.sql.SQLException {
+        try (var tables = connection.getMetaData().getTables(connection.getCatalog(), null, table, new String[]{"TABLE"})) {
+            return tables.next();
         }
     }
 

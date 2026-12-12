@@ -26,7 +26,9 @@ public final class StudentVocabularyChapterTestResponse {
         Long id,
         String questionType,
         String content,
-        List<String> options
+        List<String> options,
+        List<String> matchingPrompts,
+        List<String> matchingOptions
     ) {}
 
     public record AttemptSummary(
@@ -78,6 +80,8 @@ public final class StudentVocabularyChapterTestResponse {
         String questionType,
         String content,
         List<String> options,
+        List<String> matchingPrompts,
+        List<String> matchingOptions,
         String yourAnswer,
         String correctAnswer,
         boolean correct,

@@ -385,11 +385,17 @@ class TestManagementServiceTest {
     }
 
     @Test
-    void TM05_UTCID27_chapterTest41Questions_rejected() {
+    void TM05_UTCID26A_chapterTest60Questions_accepted() {
+        assertDoesNotThrow(() -> TestManagementService.validateLimits(
+                row(200L, "CHAPTER_TEST", "ALL", "DRAFT"), 30, 60));
+    }
+
+    @Test
+    void TM05_UTCID27_chapterTest61Questions_rejected() {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> TestManagementService.validateLimits(
-                row(200L, "CHAPTER_TEST", "ALL", "DRAFT"), 30, 41));
+                row(200L, "CHAPTER_TEST", "ALL", "DRAFT"), 30, 61));
         assertEquals(HttpStatus.BAD_REQUEST, status(ex));
-        assertEquals(TestManagementService.TOO_MANY.formatted("Test chương", 40, 41), ex.getReason());
+        assertEquals(TestManagementService.TOO_MANY.formatted("Test chương", 60, 61), ex.getReason());
     }
 
     // ===================== TM-06 unpublishTest =====================
@@ -405,6 +411,22 @@ class TestManagementServiceTest {
         givenTest(100L, "MINI_TEST", "VOCABULARY", "PUBLISHED", 1);
         ResponseStatusException ex = assertStatus(HttpStatus.CONFLICT, () -> service.unpublish(100L, EMAIL));
         assertEquals(TestManagementService.LOCKED, ex.getReason());
+        verify(queries, never()).updateStatus(anyLong(), any(), anyLong());
+    }
+
+    // ===================== TM-07 archiveTest (ô Trạng thái khi sửa) =====================
+    @Test
+    void TM07_UTCID30_publishedWithOneAttempt_archived() {
+        givenTest(100L, "MINI_TEST", "VOCABULARY", "PUBLISHED", 1);
+        service.archive(100L, EMAIL);
+        verify(queries).updateStatus(100L, "ARCHIVED", 1L);
+    }
+
+    @Test
+    void TM07_UTCID31_publishedNoAttempts_conflict() {
+        givenTest(100L, "MINI_TEST", "VOCABULARY", "PUBLISHED", 0);
+        ResponseStatusException ex = assertStatus(HttpStatus.CONFLICT, () -> service.archive(100L, EMAIL));
+        assertEquals(TestManagementService.ARCHIVE_UNUSED, ex.getReason());
         verify(queries, never()).updateStatus(anyLong(), any(), anyLong());
     }
 }

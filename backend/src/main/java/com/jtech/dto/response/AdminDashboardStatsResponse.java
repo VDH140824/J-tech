@@ -9,6 +9,11 @@ public class AdminDashboardStatsResponse {
     private long pendingUsers;
     private long rejectedUsers;
     private long lockedUsers;
+    private long geminiInputTokens;
+    private long geminiOutputTokens;
+    private long geminiTotalTokens;
+    private long geminiRateLimitEvents;
+    private long geminiRateLimitEventsLast30Days;
 
     private List<MonthlyStat> userGrowthStats;
 
@@ -71,6 +76,46 @@ public class AdminDashboardStatsResponse {
 
     public void setLockedUsers(long lockedUsers) {
         this.lockedUsers = lockedUsers;
+    }
+
+    public long getGeminiInputTokens() {
+        return geminiInputTokens;
+    }
+
+    public void setGeminiInputTokens(long geminiInputTokens) {
+        this.geminiInputTokens = geminiInputTokens;
+    }
+
+    public long getGeminiOutputTokens() {
+        return geminiOutputTokens;
+    }
+
+    public void setGeminiOutputTokens(long geminiOutputTokens) {
+        this.geminiOutputTokens = geminiOutputTokens;
+    }
+
+    public long getGeminiTotalTokens() {
+        return geminiTotalTokens;
+    }
+
+    public void setGeminiTotalTokens(long geminiTotalTokens) {
+        this.geminiTotalTokens = geminiTotalTokens;
+    }
+
+    public long getGeminiRateLimitEvents() {
+        return geminiRateLimitEvents;
+    }
+
+    public void setGeminiRateLimitEvents(long geminiRateLimitEvents) {
+        this.geminiRateLimitEvents = geminiRateLimitEvents;
+    }
+
+    public long getGeminiRateLimitEventsLast30Days() {
+        return geminiRateLimitEventsLast30Days;
+    }
+
+    public void setGeminiRateLimitEventsLast30Days(long geminiRateLimitEventsLast30Days) {
+        this.geminiRateLimitEventsLast30Days = geminiRateLimitEventsLast30Days;
     }
 
     public List<MonthlyStat> getUserGrowthStats() {
