@@ -179,6 +179,14 @@
   font-size: 26px;
   line-height: 1;
 }
+.chapter-kanji-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.chapter-kanji-content small {
+  font-weight: 400;
+}
 .lesson-icon {
   color: #0f766e;
   font-size: 24px;

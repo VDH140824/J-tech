@@ -32,7 +32,6 @@ DROP TABLE IF EXISTS classroom;
 -- NHÓM 5: GAME, XU VÀ CỬA HÀNG
 DROP TABLE IF EXISTS flashcard_progress;
 DROP TABLE IF EXISTS streak_milestone;
-DROP TABLE IF EXISTS coin_reward_rule;
 DROP TABLE IF EXISTS user_inventory;
 DROP TABLE IF EXISTS store_item;
 DROP TABLE IF EXISTS coin_transaction;
@@ -104,7 +103,6 @@ CREATE TABLE user_account (
   last_study_date DATE NULL DEFAULT NULL,
   reminder_enabled BOOLEAN NOT NULL DEFAULT FALSE,
   reminder_time TIME NOT NULL DEFAULT '20:00:00',
-  last_learning_reminder_date DATE NULL,
   reviewed_by BIGINT UNSIGNED NULL,
   reviewed_at DATETIME NULL,
   created_by BIGINT UNSIGNED NULL,
@@ -535,6 +533,24 @@ CREATE TABLE gemini_rate_limit_event (
 -- =============================================================================
 -- NHÓM 5: GAME, XU VÀ CỬA HÀNG
 -- =============================================================================
+CREATE TABLE IF NOT EXISTS game_result (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id BIGINT UNSIGNED NOT NULL,
+  session_id VARCHAR(36) NOT NULL,
+  game_type ENUM('VOCABULARY_RAIN','KANJI_FRUIT') NOT NULL,
+  title VARCHAR(255) NOT NULL,
+  correct_count INT UNSIGNED NOT NULL,
+  total_count INT UNSIGNED NOT NULL,
+  coin_awarded INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_game_result_user_session (user_id, session_id),
+  KEY idx_game_result_user_created (user_id, created_at),
+  CONSTRAINT fk_game_result_user FOREIGN KEY (user_id) REFERENCES user_account (id),
+  CHECK (total_count > 0),
+  CHECK (correct_count <= total_count),
+  CHECK (coin_awarded = correct_count * 10)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE coin_transaction (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -789,6 +805,7 @@ CREATE TABLE notification (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id BIGINT UNSIGNED NOT NULL,
   type VARCHAR(50) NOT NULL,
+  reminder_date DATE NULL DEFAULT NULL,
   title VARCHAR(200) NOT NULL,
   content VARCHAR(1000) NOT NULL,
   link_url VARCHAR(500) NULL DEFAULT NULL,
@@ -796,6 +813,7 @@ CREATE TABLE notification (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   read_at DATETIME NULL DEFAULT NULL,
   PRIMARY KEY (id),
+  UNIQUE KEY uq_notification_reminder_day (user_id, type, reminder_date),
   FOREIGN KEY (user_id) REFERENCES user_account (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

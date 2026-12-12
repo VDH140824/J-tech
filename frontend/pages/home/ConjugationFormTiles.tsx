@@ -25,13 +25,18 @@ export function formIcon(form: Pick<ConjugationFormCard, "nameJp" | "nameVi">) {
   return ICONS.find(([pattern]) => pattern.test(text))?.[1] ?? "📝";
 }
 
-/** Lưới các thể chia (giống thanh chọn thể ở đầu màn luyện tập). */
+/**
+ * Lưới các thể chia (giống thanh chọn thể ở đầu màn luyện tập).
+ * compact = một hàng cuộn ngang, dùng ở màn luyện tập để trang vừa một màn hình.
+ */
 export function ConjugationFormTiles({
   activeId,
   onSelect,
+  compact = false,
 }: {
   activeId: number | null;
   onSelect: (form: ConjugationFormCard) => void;
+  compact?: boolean;
 }) {
   const forms = useQuery({
     queryKey: ["conjugation-forms", "", 0, "ALL"],
@@ -56,7 +61,7 @@ export function ConjugationFormTiles({
   if (!forms.data?.length) return <div className="cj2-empty">Chưa có thể chia nào.</div>;
 
   return (
-    <ul className="cj2-tiles" aria-label="Chọn thể chia">
+    <ul className={`cj2-tiles${compact ? " is-row" : ""}`} aria-label="Chọn thể chia">
       {forms.data.map((form) => {
         const active = form.id === activeId;
         const empty = form.questionCount === 0;

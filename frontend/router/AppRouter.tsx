@@ -46,6 +46,7 @@ import { TestResultsPage } from "../pages/progress/TestResultsPage";
 import { LastLessonTracker } from "../components/ui/LastLessonTracker";
 
 const Campus3DPage = lazy(() => import("../game_3d/Campus3DPage"));
+const StudentKanjiPracticePage = lazy(() => import("../pages/home/StudentKanjiPracticePage"));
 
 function KanjiFruitRoute() {
   const { isLoading } = useCurrentUser();
@@ -302,6 +303,26 @@ export function AppRouter() {
           }
         >
           <Route index element={<StudentKanaPage />} />
+        </Route>
+
+        <Route
+          path="/kanji-practice"
+          element={
+            <ProtectedRoute>
+              <StudentProtectedRoute>
+                <MainLayout />
+              </StudentProtectedRoute>
+            </ProtectedRoute>
+          }
+        >
+          <Route
+            index
+            element={
+              <Suspense fallback={<p role="status">Đang mở trang luyện kanji…</p>}>
+                <StudentKanjiPracticePage />
+              </Suspense>
+            }
+          />
         </Route>
 
         {/* Admin routes (Admin has its own dedicated portal layout) */}

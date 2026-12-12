@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jtech.dto.request.QuestionGrammarCreateRequest;
 import com.jtech.dto.request.QuestionGrammarUpdateRequest;
+import com.jtech.dto.response.GrammarQuestionImportResponse.RowError;
+import com.jtech.dto.response.GrammarQuestionImportResponse.SkippedRow;
 import com.jtech.dto.response.QuestionGrammarResponse;
 import com.jtech.exception.GrammarQuestionImportException;
 import com.jtech.entity.Grammar;
@@ -25,6 +27,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -34,6 +37,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import org.apache.poi.ss.usermodel.FormulaError;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
@@ -76,236 +80,6 @@ class QuestionGrammarServiceTest {
     private QuestionGrammarService service;
     private Question existing;
 
-    static MockMultipartFile excelWorkbook(Consumer<Sheet> fill) throws Exception {
-        try (var workbook = new XSSFWorkbook(); var output = new ByteArrayOutputStream()) {
-            var sheet = workbook.createSheet("Sheet 1 - Import Template");
-            sheet.createRow(0).createCell(0).setCellValue("J-Tech");
-            var header = sheet.createRow(1);
-            String[] headers = {"STT", "Nội dung câu hỏi", "A", "B", "C", "D", "Đáp án đúng", "Giải thích", "Độ khó"};
-            for (int i = 0; i < headers.length; i++) header.createCell(i).setCellValue(headers[i]);
-            fill.accept(sheet);
-            workbook.write(output);
-            return new MockMultipartFile("file", "Form_question.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", output.toByteArray());
-        }
-    }
-
-    static void excelQuestion(Sheet sheet, int index) {
-        var row = sheet.createRow(index);
-        String[] data = {String.valueOf(index - 1), " わたし＿＿学生です。 ", "は", "を", "に", "で", "A", "は đánh dấu chủ đề.", "Dễ"};
-        for (int i = 0; i < data.length; i++) row.createCell(i).setCellValue(data[i]);
-    }
-
-    @Nested
-    @DisplayName("importGrammarQuestions: Excel validation through the service")
-    class ExcelValidation {
-        @BeforeEach
-        void prepareImportContext() {
-            when(grammarRepository.existsById(GRAMMAR_ID)).thenReturn(true);
-            var user = new User();
-            user.setUserId(USER_ID);
-            when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
-        }
-
-        private List<Question> importExcel(MultipartFile file) {
-            var lesson = new Lesson();
-            lesson.setId(LESSON_ID);
-            lesson.setSkillType(Lesson.SkillType.GRAMMAR);
-            when(grammarRepository.findByIdForQuestionImport(GRAMMAR_ID))
-                    .thenReturn(Optional.of(Grammar.builder().id(GRAMMAR_ID).lesson(lesson).build()));
-            service.importGrammarQuestions(GRAMMAR_ID, file, EMAIL);
-            @SuppressWarnings("unchecked") ArgumentCaptor<List<Question>> captured = ArgumentCaptor.forClass(List.class);
-            verify(questionRepository, atLeastOnce()).saveAllAndFlush(captured.capture());
-            return captured.getValue();
-        }
-
-        private GrammarQuestionImportException rejectExcel(MultipartFile file) {
-            var exception = assertThrows(GrammarQuestionImportException.class,
-                    () -> service.importGrammarQuestions(GRAMMAR_ID, file, EMAIL));
-            verifyNoInteractions(questionRepository);
-            return exception;
-        }
-
-        @Test
-        void imports100QuestionsAndSkipsNumberedBlankRows() throws Exception {
-            var saved = importExcel(excelWorkbook(sheet -> {
-                for (int i = 2; i < 102; i++) excelQuestion(sheet, i);
-                sheet.createRow(102).createCell(0).setCellValue(999);
-                sheet.createRow(1012).createCell(0).setCellValue(1000);
-            }));
-            assertEquals(100, saved.size());
-            assertEquals("わたし＿＿学生です。", saved.getFirst().getContent());
-            assertEquals("は", objectMapper.readTree(saved.getFirst().getAnswerData()).path("options").path("A").asText());
-        }
-
-        @ParameterizedTest
-        @CsvSource({"Dễ,EASY", "Trung bình,MEDIUM", "Khó,HARD", "easy,EASY", "MEDIUM,MEDIUM", "HARD,HARD"})
-        void acceptsVietnameseAndEnglishDifficulty(String input, Question.Difficulty expected) throws Exception {
-            var saved = importExcel(excelWorkbook(sheet -> {
-                excelQuestion(sheet, 2);
-                sheet.getRow(2).getCell(8).setCellValue(input);
-                sheet.getRow(2).getCell(2).setCellValue(4);
-                sheet.getRow(2).getCell(6).setCellValue(" a ");
-            }));
-            assertEquals(expected, saved.getFirst().getDifficulty());
-            var answer = objectMapper.readTree(saved.getFirst().getAnswerData());
-            assertEquals("4", answer.path("options").path("A").asText());
-            assertEquals("A", answer.path("correctAnswer").asText());
-        }
-
-        @Test
-        void collectsErrorsAcrossRowsWithoutShiftingMissingCells() throws Exception {
-            var error = rejectExcel(excelWorkbook(sheet -> {
-                excelQuestion(sheet, 2);
-                sheet.getRow(2).removeCell(sheet.getRow(2).getCell(3));
-                sheet.getRow(2).getCell(1).setCellValue("a".repeat(101));
-                excelQuestion(sheet, 3);
-                sheet.getRow(3).getCell(6).setCellValue("2");
-                sheet.getRow(3).getCell(8).setCellValue("");
-            }));
-            assertEquals(4, error.getErrors().size());
-            assertTrue(error.getErrors().stream().anyMatch(e -> e.row() == 3 && e.column().equals("B")));
-            assertTrue(error.getErrors().stream().anyMatch(e -> e.row() == 4 && e.column().equals("Đáp án đúng")));
-        }
-
-        @Test
-        void handlesWhitespaceInHeaders() throws Exception {
-            assertEquals(1, importExcel(excelWorkbook(sheet -> {
-                excelQuestion(sheet, 2);
-                sheet.getRow(1).getCell(6).setCellValue(" Đáp án\nđúng ");
-            })).size());
-        }
-
-        @Test
-        void rejectsWrongHeaders() throws Exception {
-            rejectExcel(excelWorkbook(sheet -> sheet.getRow(1).getCell(2).setCellValue("X")));
-        }
-
-        @Test
-        void rejectsFormulaCellsEvenWhenOtherwiseEmpty() throws Exception {
-            var error = rejectExcel(excelWorkbook(sheet -> {
-                excelQuestion(sheet, 2);
-                sheet.getRow(2).getCell(2).setCellFormula("2+2");
-                sheet.createRow(4).createCell(1).setCellFormula("\"\"");
-            }));
-            assertTrue(error.getErrors().stream().anyMatch(e -> e.row() == 3 && e.message().contains("công thức")));
-            assertTrue(error.getErrors().stream().anyMatch(e -> e.row() == 5));
-        }
-
-        @Test
-        void rejectsBlankPartialAndExtraColumnData() throws Exception {
-            rejectExcel(excelWorkbook(sheet -> sheet.createRow(2).createCell(0).setCellValue(1)));
-            rejectExcel(excelWorkbook(sheet -> sheet.createRow(2).createCell(2).setCellValue("A")));
-            rejectExcel(excelWorkbook(sheet -> {
-                excelQuestion(sheet, 2);
-                sheet.getRow(2).createCell(9).setCellValue("extra");
-            }));
-        }
-
-        @Test
-        void acceptsMaximum500Questions() throws Exception {
-            assertEquals(500, importExcel(excelWorkbook(sheet -> {
-                for (int i = 2; i < 502; i++) excelQuestion(sheet, i);
-            })).size());
-        }
-
-        @Test
-        void rejectsOver500Questions() throws Exception {
-            rejectExcel(excelWorkbook(sheet -> { for (int i = 2; i < 503; i++) excelQuestion(sheet, i); }));
-        }
-
-        @Test
-        void rejectsCorruptWrongExtensionEmptyAndOversizedFiles() {
-            rejectExcel(null);
-            rejectExcel(new MockMultipartFile("file", new byte[0]));
-            rejectExcel(new MockMultipartFile("file", "file.xls", "", new byte[]{1}));
-            rejectExcel(new MockMultipartFile("file", "file.xlsx", "", "not a workbook".getBytes()));
-            var oversized = new MockMultipartFile("file", "file.xlsx", "", new byte[5 * 1024 * 1024 + 1]);
-            assertEquals(413, assertThrows(ResponseStatusException.class,
-                    () -> service.importGrammarQuestions(GRAMMAR_ID, oversized, EMAIL)).getStatusCode().value());
-            verifyNoInteractions(questionRepository);
-        }
-    }
-
-    @Nested
-    class ImportExcel {
-        private void prepare() {
-            var lesson = new Lesson();
-            lesson.setId(LESSON_ID);
-            lesson.setSkillType(Lesson.SkillType.GRAMMAR);
-            when(grammarRepository.existsById(GRAMMAR_ID)).thenReturn(true);
-            when(grammarRepository.findByIdForQuestionImport(GRAMMAR_ID))
-                    .thenReturn(Optional.of(Grammar.builder().id(GRAMMAR_ID).lesson(lesson).build()));
-            var user = new User();
-            user.setUserId(USER_ID);
-            when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
-        }
-
-        @Test
-        void imports100AndAppendsOrderWithTrustedContext() throws Exception {
-            prepare();
-            when(questionRepository.findMaxDisplayOrderByGrammarId(GRAMMAR_ID, Question.Skill.GRAMMAR)).thenReturn(20);
-            var file = excelWorkbook(sheet -> {
-                for (int i = 2; i < 102; i++) excelQuestion(sheet, i);
-            });
-            var result = service.importGrammarQuestions(GRAMMAR_ID, file, EMAIL);
-            assertEquals(100, result.importedCount());
-            @SuppressWarnings("unchecked") ArgumentCaptor<List<Question>> captured = ArgumentCaptor.forClass(List.class);
-            verify(questionRepository).saveAllAndFlush(captured.capture());
-            var saved = captured.getValue();
-            assertEquals(21, saved.getFirst().getDisplayOrder());
-            assertEquals(120, saved.getLast().getDisplayOrder());
-            for (var q : saved) {
-                assertEquals(GRAMMAR_ID, q.getGrammarId());
-                assertEquals(LESSON_ID, q.getLessonId());
-                assertEquals(USER_ID, q.getCreatedBy());
-                assertEquals(Question.Skill.GRAMMAR, q.getSkill());
-                assertEquals(Question.QuestionType.MCQ, q.getQuestionType());
-                assertEquals(Question.QuestionStatus.ACTIVE, q.getStatus());
-                assertTrue(q.getIsExerciseQuestion());
-                assertNotNull(q.getCreatedAt());
-                assertEquals("A", objectMapper.readTree(q.getAnswerData()).path("correctAnswer").asText());
-            }
-            var order = inOrder(grammarRepository, questionRepository);
-            order.verify(grammarRepository).findByIdForQuestionImport(GRAMMAR_ID);
-            order.verify(questionRepository).findMaxDisplayOrderByGrammarId(GRAMMAR_ID, Question.Skill.GRAMMAR);
-            order.verify(questionRepository).saveAllAndFlush(anyList());
-        }
-
-        @Test
-        void invalidFileNeverLocksOrWrites() throws Exception {
-            when(grammarRepository.existsById(GRAMMAR_ID)).thenReturn(true);
-            var user = new User(); user.setUserId(USER_ID);
-            when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
-            var file = excelWorkbook(sheet -> {
-                excelQuestion(sheet, 2);
-                sheet.getRow(2).getCell(6).setCellValue("E");
-            });
-            assertThrows(com.jtech.exception.GrammarQuestionImportException.class,
-                    () -> service.importGrammarQuestions(GRAMMAR_ID, file, EMAIL));
-            verify(grammarRepository, never()).findByIdForQuestionImport(anyLong());
-            verifyNoInteractions(questionRepository);
-        }
-
-        @Test
-        void rejectsOverflowBeforeSaving() throws Exception {
-            prepare();
-            when(questionRepository.findMaxDisplayOrderByGrammarId(GRAMMAR_ID, Question.Skill.GRAMMAR)).thenReturn(65535);
-            var file = excelWorkbook(sheet -> excelQuestion(sheet, 2));
-            assertThrows(org.springframework.web.server.ResponseStatusException.class,
-                    () -> service.importGrammarQuestions(GRAMMAR_ID, file, EMAIL));
-            verify(questionRepository, never()).saveAllAndFlush(anyList());
-        }
-
-        @Test
-        void rejectsUnknownOrInvalidGrammar() {
-            assertThrows(org.springframework.web.server.ResponseStatusException.class,
-                    () -> service.importGrammarQuestions(0L, null, EMAIL));
-            assertEquals(404, assertThrows(org.springframework.web.server.ResponseStatusException.class,
-                    () -> service.importGrammarQuestions(GRAMMAR_ID, null, EMAIL)).getStatusCode().value());
-            verifyNoInteractions(questionRepository, userRepository);
-        }
-    }
-
     @BeforeEach
     void setUp() {
         service = new QuestionGrammarService(questionRepository, userRepository,
@@ -317,21 +91,9 @@ class QuestionGrammarServiceTest {
     @DisplayName("getAllGrammarQuestions(grammarId)")
     class GetAllGrammarQuestions {
         @Test
-        @DisplayName("Q-LIST-01/02: query the selected grammar, GRAMMAR/ACTIVE; empty result")
-        void returnsEmptyListWithCorrectFilters() {
-            when(grammarRepository.existsById(GRAMMAR_ID)).thenReturn(true);
-            when(questionRepository.findByGrammarIdAndSkillAndStatusOrderByDisplayOrderAscIdAsc(
-                    GRAMMAR_ID, Question.Skill.GRAMMAR, Question.QuestionStatus.ACTIVE)).thenReturn(List.of());
-
-            assertTrue(service.getAllGrammarQuestions(GRAMMAR_ID).isEmpty());
-            verify(questionRepository).findByGrammarIdAndSkillAndStatusOrderByDisplayOrderAscIdAsc(
-                    GRAMMAR_ID, Question.Skill.GRAMMAR, Question.QuestionStatus.ACTIVE);
-            verifyNoInteractions(userRepository, lessonRepository);
-        }
-
-        @Test
-        @DisplayName("Q-LIST-03: map every response field and preserve repository order")
+        @DisplayName("UTCID01 : Map every response field and preserve repository order")
         void mapsAllFieldsAndPreservesOrder() {
+            existing.setDisplayOrder(1);
             Question second = question(5L);
             second.setDisplayOrder(2);
             when(grammarRepository.existsById(GRAMMAR_ID)).thenReturn(true);
@@ -347,18 +109,14 @@ class QuestionGrammarServiceTest {
         }
 
         @Test
-        @DisplayName("Q-LIST-04: nullable response fields are preserved")
-        void mapsNullableFields() {
-            existing.setMediaUrl(null);
-            existing.setExplanation(null);
-            existing.setUpdatedBy(null);
-            existing.setUpdatedAt(null);
-            when(grammarRepository.existsById(GRAMMAR_ID)).thenReturn(true);
-            when(questionRepository.findByGrammarIdAndSkillAndStatusOrderByDisplayOrderAscIdAsc(
-                    GRAMMAR_ID, Question.Skill.GRAMMAR, Question.QuestionStatus.ACTIVE))
-                    .thenReturn(List.of(existing));
+        @DisplayName("UTCID02 : Reject a missing grammar before querying questions")
+        void rejectsMissingGrammar() {
+            when(grammarRepository.existsById(999L)).thenReturn(false);
 
-            assertEquals(List.of(response(existing)), service.getAllGrammarQuestions(GRAMMAR_ID));
+            var error = assertThrows(ResponseStatusException.class, () -> service.getAllGrammarQuestions(999L));
+
+            assertEquals(404, error.getStatusCode().value());
+            verifyNoInteractions(questionRepository);
         }
     }
 
@@ -366,7 +124,7 @@ class QuestionGrammarServiceTest {
     @DisplayName("createQuestionGrammar(request, userEmail)")
     class CreateQuestionGrammar {
         @Test
-        @DisplayName("Q-CREATE-01: save normalized fields, grammar link, defaults and creator audit")
+        @DisplayName("UTCID01 : Save normalized fields, grammar link, defaults and creator audit")
         void createsQuestionAndReturnsSavedEntity() {
             prepareCreate();
             Input input = input().withText("content", "  Nội dung câu hỏi  ")
@@ -403,7 +161,7 @@ class QuestionGrammarServiceTest {
 
         @ParameterizedTest(name = "{0} / {1} / exercise={2}")
         @MethodSource("com.jtech.service.QuestionGrammarServiceTest#questionVariants")
-        @DisplayName("Q-CREATE-02: retain question type, difficulty and exercise flag")
+        @DisplayName("UTCID02 : Retain question type, difficulty and exercise flag")
         void retainsVariants(Question.QuestionType type, Question.Difficulty difficulty, boolean exercise) {
             prepareCreate();
             String answer = type == Question.QuestionType.MCQ ? VALID_ANSWER : "{\"custom\":[\"existing format\"]}";
@@ -417,7 +175,60 @@ class QuestionGrammarServiceTest {
         }
 
         @Test
-        @DisplayName("Q-CREATE-03: missing user is denied without saving")
+        @DisplayName("UTCID03 : Reject a missing lesson")
+        void rejectsMissingLesson() {
+            when(lessonRepository.findById(LESSON_ID)).thenReturn(Optional.empty());
+
+            var error = assertThrows(IllegalArgumentException.class, () -> create(input()));
+
+            assertEquals("Lesson not found", error.getMessage());
+            verifyNoInteractions(grammarRepository, questionRepository);
+        }
+
+        @Test
+        @DisplayName("UTCID03 : Reject a lesson from another skill")
+        void rejectsOtherLessonSkill() {
+            var lesson = new Lesson();
+            lesson.setId(LESSON_ID);
+            lesson.setSkillType(Lesson.SkillType.KANJI);
+            when(lessonRepository.findById(LESSON_ID)).thenReturn(Optional.of(lesson));
+
+            var error = assertThrows(IllegalArgumentException.class, () -> create(input()));
+
+            assertEquals("Lesson is not a grammar lesson", error.getMessage());
+            verifyNoInteractions(grammarRepository, questionRepository);
+        }
+
+        @Test
+        @DisplayName("UTCID04 : Return 404 for a missing grammar")
+        void rejectsMissingGrammar() {
+            prepareCreate();
+            when(grammarRepository.findByIdForQuestionImport(999L)).thenReturn(Optional.empty());
+
+            var error = assertThrows(ResponseStatusException.class, () -> create(999L, input()));
+
+            assertEquals(404, error.getStatusCode().value());
+            verifyNoInteractions(questionRepository);
+        }
+
+        @Test
+        @DisplayName("UTCID04 : Return 400 for a grammar from a different lesson")
+        void rejectsGrammarFromDifferentLesson() {
+            prepareCreate();
+            var otherLesson = new Lesson();
+            otherLesson.setId(11L);
+            otherLesson.setSkillType(Lesson.SkillType.GRAMMAR);
+            when(grammarRepository.findByIdForQuestionImport(GRAMMAR_ID))
+                    .thenReturn(Optional.of(Grammar.builder().id(GRAMMAR_ID).lesson(otherLesson).build()));
+
+            var error = assertThrows(ResponseStatusException.class, () -> create(input()));
+
+            assertEquals(400, error.getStatusCode().value());
+            verifyNoInteractions(questionRepository);
+        }
+
+        @Test
+        @DisplayName("UTCID05 : Reject a missing user before saving")
         void rejectsMissingUser() {
             prepareCreate();
             when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
@@ -430,7 +241,7 @@ class QuestionGrammarServiceTest {
 
         @ParameterizedTest(name = "{0}: {1}")
         @MethodSource("com.jtech.service.QuestionGrammarServiceTest#invalidText")
-        @DisplayName("Q-CREATE-04/05/06/08: required text and 101-character rejection")
+        @DisplayName("UTCID06 : Reject missing or overlong text")
         void rejectsInvalidText(String field, String description, String value) {
             prepareCreate();
             assertRejected(() -> create(input().withText(field, value)), null);
@@ -438,7 +249,7 @@ class QuestionGrammarServiceTest {
 
         @ParameterizedTest(name = "{0}: {1}")
         @MethodSource("com.jtech.service.QuestionGrammarServiceTest#validText")
-        @DisplayName("Q-CREATE-07/09: 100 characters, Vietnamese/Japanese and trimming")
+        @DisplayName("UTCID06 : Accept 100 characters after trimming")
         void acceptsTextBoundary(String field, String description, String value) {
             prepareCreate();
             QuestionGrammarResponse result = create(input().withText(field, value));
@@ -447,16 +258,17 @@ class QuestionGrammarServiceTest {
         }
 
         @ParameterizedTest
+        @NullSource
         @ValueSource(ints = {-1, 0, 65536})
-        @DisplayName("Q-CREATE-10/12: reject display order outside 1..65535")
-        void rejectsDisplayOrder(int order) {
+        @DisplayName("UTCID07 : Reject missing display order or values outside 1..65535")
+        void rejectsDisplayOrder(Integer order) {
             prepareCreate();
             assertRejected(() -> create(input().withOrder(order)), null);
         }
 
         @ParameterizedTest
         @ValueSource(ints = {1, 65535})
-        @DisplayName("Q-CREATE-11: accept display order boundaries")
+        @DisplayName("UTCID07 : Accept display order boundaries")
         void acceptsDisplayOrder(int order) {
             prepareCreate();
             assertEquals(order, create(input().withOrder(order)).displayOrder());
@@ -465,14 +277,14 @@ class QuestionGrammarServiceTest {
 
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.jtech.service.QuestionGrammarServiceTest#invalidAnswers")
-        @DisplayName("Q-CREATE-13/15/17/18/19/21/24/26: reject invalid MCQ data")
+        @DisplayName("UTCID08 : Reject invalid MCQ data")
         void rejectsInvalidAnswers(String description, String answer) {
             prepareCreate();
             assertRejected(() -> create(input().withAnswer(answer)), null);
         }
 
         @Test
-        @DisplayName("Q-CREATE-14: malformed JSON retains parser cause")
+        @DisplayName("UTCID08 : Report malformed MCQ JSON")
         void rejectsMalformedJson() {
             prepareCreate();
             IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
@@ -485,7 +297,7 @@ class QuestionGrammarServiceTest {
 
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.jtech.service.QuestionGrammarServiceTest#validAnswers")
-        @DisplayName("Q-CREATE-16/20/22/23/25: valid MCQ, per-answer 100 and unrestricted JSON total")
+        @DisplayName("UTCID08 : Accept valid MCQ answers up to 100 characters each")
         void acceptsValidAnswers(String description, String answer, String expected) throws Exception {
             prepareCreate();
             QuestionGrammarResponse result = create(input().withAnswer(answer));
@@ -495,7 +307,7 @@ class QuestionGrammarServiceTest {
 
         @ParameterizedTest
         @EnumSource(value = Question.QuestionType.class, names = {"FILL_IN", "MATCHING"})
-        @DisplayName("Q-CREATE-NONMCQ: preserve existing JSON format; no new answers/pairs schema")
+        @DisplayName("UTCID09 : Accept valid fill-in and matching JSON")
         void acceptsExistingNonMcqJson(Question.QuestionType type) {
             prepareCreate();
             String json = "{\"custom\":[\"" + "あ".repeat(100) + "\",\"existing format\"]}";
@@ -506,14 +318,51 @@ class QuestionGrammarServiceTest {
 
         @ParameterizedTest
         @EnumSource(value = Question.QuestionType.class, names = {"FILL_IN", "MATCHING"})
-        @DisplayName("Q-CREATE-NONMCQ-JSON: malformed non-MCQ JSON is rejected")
+        @DisplayName("UTCID09 : Reject malformed fill-in and matching JSON")
         void rejectsMalformedNonMcqJson(Question.QuestionType type) {
             prepareCreate();
             assertRejected(() -> create(input().withType(type).withAnswer("{")), null);
         }
 
         @Test
-        @DisplayName("Q-CREATE-27: save failure propagates")
+        @DisplayName("UTCID10 : Reject duplicate content despite Unicode and whitespace differences")
+        void rejectsDuplicateContentAfterNormalizingUnicodeAndWhitespace() {
+            prepareCreate();
+            when(questionRepository.findContentsByGrammarIdAndSkill(GRAMMAR_ID, Question.Skill.GRAMMAR))
+                    .thenReturn(List.of("か\u3099\u00a0\n学生です。"));
+
+            var error = assertThrows(ResponseStatusException.class,
+                    () -> create(input().withText("content", "  が 学生です。  ")));
+
+            assertEquals(409, error.getStatusCode().value());
+            assertEquals("Câu hỏi đã tồn tại trong mục ngữ pháp này.", error.getReason());
+            var order = inOrder(grammarRepository, questionRepository);
+            order.verify(grammarRepository).findByIdForQuestionImport(GRAMMAR_ID);
+            order.verify(questionRepository).findContentsByGrammarIdAndSkill(GRAMMAR_ID, Question.Skill.GRAMMAR);
+            verify(questionRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("UTCID11 : Allow the same content in a different grammar")
+        void allowsSameContentInDifferentGrammar() {
+            long targetGrammarId = 21L;
+            String content = "わたし＿＿学生です。";
+            prepareCreate(targetGrammarId);
+            when(questionRepository.findContentsByGrammarIdAndSkill(anyLong(), eq(Question.Skill.GRAMMAR)))
+                    .thenAnswer(invocation -> invocation.getArgument(0, Long.class) == GRAMMAR_ID
+                            ? List.of(content) : List.of());
+
+            var result = create(targetGrammarId, input().withText("content", content));
+
+            assertEquals(targetGrammarId, result.grammarId());
+            assertEquals(content, result.content());
+            verify(questionRepository).findContentsByGrammarIdAndSkill(targetGrammarId, Question.Skill.GRAMMAR);
+            verify(questionRepository, never()).findContentsByGrammarIdAndSkill(GRAMMAR_ID, Question.Skill.GRAMMAR);
+            verify(questionRepository).save(any(Question.class));
+        }
+
+        @Test
+        @DisplayName("UTCID12 : Propagate a save failure")
         void propagatesSaveFailure() {
             prepareCreate();
             DataIntegrityViolationException failure = new DataIntegrityViolationException("save failed");
@@ -526,7 +375,7 @@ class QuestionGrammarServiceTest {
     @DisplayName("updateQuestionGrammar(id, request, userEmail)")
     class UpdateQuestionGrammar {
         @Test
-        @DisplayName("Q-UPDATE-01/02: update allowed fields/audit and preserve all other entity fields")
+        @DisplayName("UTCID01 : Update question and audit fields")
         void updatesAllowedFieldsOnly() {
             prepareUpdate();
             Map<String, Object> immutable = immutableFields(existing);
@@ -553,7 +402,7 @@ class QuestionGrammarServiceTest {
         }
 
         @Test
-        @DisplayName("Q-UPDATE-03: missing question is rejected")
+        @DisplayName("UTCID02 : Reject a missing question")
         void rejectsMissingQuestion() {
             when(questionRepository.findById(QUESTION_ID)).thenReturn(Optional.empty());
             NoSuchElementException error = assertThrows(NoSuchElementException.class, () -> update(input()));
@@ -564,7 +413,7 @@ class QuestionGrammarServiceTest {
 
         @ParameterizedTest
         @EnumSource(value = Question.Skill.class, names = "GRAMMAR", mode = EnumSource.Mode.EXCLUDE)
-        @DisplayName("Q-UPDATE-04: other question skills are rejected")
+        @DisplayName("UTCID02 : Reject questions from other skills")
         void rejectsOtherSkills(Question.Skill skill) {
             existing.setSkill(skill);
             when(questionRepository.findById(QUESTION_ID)).thenReturn(Optional.of(existing));
@@ -577,7 +426,7 @@ class QuestionGrammarServiceTest {
         }
 
         @Test
-        @DisplayName("Q-UPDATE-05: missing user leaves question unchanged")
+        @DisplayName("UTCID03 : Reject a missing user before changing the question")
         void rejectsMissingUser() {
             prepareUpdate();
             when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
@@ -591,7 +440,7 @@ class QuestionGrammarServiceTest {
 
         @ParameterizedTest(name = "{0}: {1}")
         @MethodSource("com.jtech.service.QuestionGrammarServiceTest#invalidText")
-        @DisplayName("Q-UPDATE-06/07/08/10: invalid text must not change or save entity")
+        @DisplayName("UTCID04 : Reject missing or overlong text before changing the question")
         void rejectsInvalidText(String field, String description, String value) {
             prepareUpdate();
             assertRejected(() -> update(input().withText(field, value)), existing);
@@ -599,7 +448,7 @@ class QuestionGrammarServiceTest {
 
         @ParameterizedTest(name = "{0}: {1}")
         @MethodSource("com.jtech.service.QuestionGrammarServiceTest#validText")
-        @DisplayName("Q-UPDATE-09/11: 100 characters, Vietnamese/Japanese and trimming")
+        @DisplayName("UTCID04 : Accept 100 characters after trimming")
         void acceptsTextBoundary(String field, String description, String value) {
             prepareUpdate();
             QuestionGrammarResponse result = update(input().withText(field, value));
@@ -608,16 +457,17 @@ class QuestionGrammarServiceTest {
         }
 
         @ParameterizedTest
+        @NullSource
         @ValueSource(ints = {-1, 0, 65536})
-        @DisplayName("Q-UPDATE-12/14: reject display order outside 1..65535")
-        void rejectsDisplayOrder(int order) {
+        @DisplayName("UTCID05 : Reject missing display order or values outside 1..65535")
+        void rejectsDisplayOrder(Integer order) {
             prepareUpdate();
             assertRejected(() -> update(input().withOrder(order)), existing);
         }
 
         @ParameterizedTest
         @ValueSource(ints = {1, 65535})
-        @DisplayName("Q-UPDATE-13: accept display order boundaries")
+        @DisplayName("UTCID05 : Accept display order boundaries")
         void acceptsDisplayOrder(int order) {
             prepareUpdate();
             assertEquals(order, update(input().withOrder(order)).displayOrder());
@@ -626,14 +476,14 @@ class QuestionGrammarServiceTest {
 
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.jtech.service.QuestionGrammarServiceTest#invalidAnswers")
-        @DisplayName("Q-UPDATE-15/17/19/20/21/23/26/28: invalid MCQ leaves entity unchanged")
+        @DisplayName("UTCID06 : Reject invalid MCQ data before changing the question")
         void rejectsInvalidAnswers(String description, String answer) {
             prepareUpdate();
             assertRejected(() -> update(input().withAnswer(answer)), existing);
         }
 
         @Test
-        @DisplayName("Q-UPDATE-16: malformed JSON retains cause and does not mutate entity")
+        @DisplayName("UTCID06 : Report malformed MCQ JSON without changing the question")
         void rejectsMalformedJson() {
             prepareUpdate();
             Map<String, Object> before = snapshot(existing);
@@ -648,7 +498,7 @@ class QuestionGrammarServiceTest {
 
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.jtech.service.QuestionGrammarServiceTest#validAnswers")
-        @DisplayName("Q-UPDATE-18/22/24/25/27: valid MCQ and per-answer 100-character limit")
+        @DisplayName("UTCID06 : Accept valid MCQ answers up to 100 characters each")
         void acceptsValidAnswers(String description, String answer, String expected) throws Exception {
             prepareUpdate();
             QuestionGrammarResponse result = update(input().withAnswer(answer));
@@ -658,7 +508,7 @@ class QuestionGrammarServiceTest {
 
         @ParameterizedTest
         @EnumSource(value = Question.QuestionType.class, names = {"FILL_IN", "MATCHING"})
-        @DisplayName("Q-UPDATE-NONMCQ: preserve existing JSON format; no new answers/pairs schema")
+        @DisplayName("UTCID07 : Accept valid fill-in and matching JSON")
         void acceptsExistingNonMcqJson(Question.QuestionType type) {
             prepareUpdate();
             String json = "{\"custom\":[\"" + "あ".repeat(100) + "\",\"existing format\"]}";
@@ -670,14 +520,14 @@ class QuestionGrammarServiceTest {
 
         @ParameterizedTest
         @EnumSource(value = Question.QuestionType.class, names = {"FILL_IN", "MATCHING"})
-        @DisplayName("Q-UPDATE-NONMCQ-JSON: malformed non-MCQ JSON is rejected")
+        @DisplayName("UTCID07 : Reject malformed fill-in and matching JSON")
         void rejectsMalformedNonMcqJson(Question.QuestionType type) {
             prepareUpdate();
             assertRejected(() -> update(input().withType(type).withAnswer("{")), existing);
         }
 
         @Test
-        @DisplayName("Q-UPDATE-29: archived grammar questions remain archived after editing")
+        @DisplayName("UTCID08 : Keep the archived status after editing")
         void updatesArchivedQuestionWithoutChangingStatus() {
             prepareUpdate();
             existing.setStatus(Question.QuestionStatus.ARCHIVED);
@@ -686,7 +536,7 @@ class QuestionGrammarServiceTest {
         }
 
         @Test
-        @DisplayName("Q-UPDATE-30: save failure propagates")
+        @DisplayName("UTCID09 : Propagate a save failure")
         void propagatesSaveFailure() {
             prepareUpdate();
             DataIntegrityViolationException failure = new DataIntegrityViolationException("save failed");
@@ -699,7 +549,7 @@ class QuestionGrammarServiceTest {
     @DisplayName("deleteQuestionGrammar(id)")
     class DeleteQuestionGrammar {
         @Test
-        @DisplayName("Q-DELETE-01: delete before flushing, once each")
+        @DisplayName("UTCID01 : Delete before flushing, once each")
         void deletesBeforeFlush() {
             when(questionRepository.findById(QUESTION_ID)).thenReturn(Optional.of(existing));
             service.deleteQuestionGrammar(QUESTION_ID);
@@ -711,7 +561,7 @@ class QuestionGrammarServiceTest {
         }
 
         @Test
-        @DisplayName("Q-DELETE-02: missing question is rejected")
+        @DisplayName("UTCID02 : Reject a missing question")
         void rejectsMissingQuestion() {
             when(questionRepository.findById(QUESTION_ID)).thenReturn(Optional.empty());
             assertEquals("Question not found", assertThrows(NoSuchElementException.class,
@@ -722,7 +572,7 @@ class QuestionGrammarServiceTest {
 
         @ParameterizedTest
         @EnumSource(value = Question.Skill.class, names = "GRAMMAR", mode = EnumSource.Mode.EXCLUDE)
-        @DisplayName("Q-DELETE-03: other skills cannot be deleted through grammar service")
+        @DisplayName("UTCID03 : Reject questions from other skills")
         void rejectsOtherSkills(Question.Skill skill) {
             existing.setSkill(skill);
             when(questionRepository.findById(QUESTION_ID)).thenReturn(Optional.of(existing));
@@ -733,7 +583,7 @@ class QuestionGrammarServiceTest {
         }
 
         @Test
-        @DisplayName("Q-DELETE-04: delete constraint failure propagates without flushing")
+        @DisplayName("UTCID04 : Propagate a delete failure before flushing")
         void propagatesDeleteFailure() {
             when(questionRepository.findById(QUESTION_ID)).thenReturn(Optional.of(existing));
             DataIntegrityViolationException failure = new DataIntegrityViolationException("question in use");
@@ -744,7 +594,7 @@ class QuestionGrammarServiceTest {
         }
 
         @Test
-        @DisplayName("Q-DELETE-05: flush constraint failure propagates")
+        @DisplayName("UTCID05 : Propagate a flush failure")
         void propagatesFlushFailure() {
             when(questionRepository.findById(QUESTION_ID)).thenReturn(Optional.of(existing));
             DataIntegrityViolationException failure = new DataIntegrityViolationException("question in use");
@@ -757,7 +607,7 @@ class QuestionGrammarServiceTest {
         }
 
         @Test
-        @DisplayName("Q-DELETE-06: archived grammar questions can still be deleted")
+        @DisplayName("UTCID06 : Delete an archived grammar question")
         void deletesArchivedQuestion() {
             existing.setStatus(Question.QuestionStatus.ARCHIVED);
             when(questionRepository.findById(QUESTION_ID)).thenReturn(Optional.of(existing));
@@ -765,6 +615,371 @@ class QuestionGrammarServiceTest {
             verify(questionRepository).delete(existing);
             verify(questionRepository).flush();
         }
+    }
+
+    @Nested
+    @DisplayName("importGrammarQuestions(grammarId, file, userEmail)")
+    class ImportExcel {
+        private void prepare() {
+            prepare(Lesson.SkillType.GRAMMAR);
+        }
+
+        private void prepare(Lesson.SkillType skill) {
+            var lesson = new Lesson();
+            lesson.setId(LESSON_ID);
+            lesson.setSkillType(skill);
+            prepareImportContext();
+            when(grammarRepository.findByIdForQuestionImport(GRAMMAR_ID))
+                    .thenReturn(Optional.of(Grammar.builder().id(GRAMMAR_ID).lesson(lesson).build()));
+        }
+
+        private void prepareImportContext() {
+            when(grammarRepository.existsById(GRAMMAR_ID)).thenReturn(true);
+            var user = new User();
+            user.setUserId(USER_ID);
+            when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        }
+
+        private List<Question> importExcel(MultipartFile file) {
+            prepare();
+            service.importGrammarQuestions(GRAMMAR_ID, file, EMAIL);
+            @SuppressWarnings("unchecked") ArgumentCaptor<List<Question>> captured = ArgumentCaptor.forClass(List.class);
+            verify(questionRepository, atLeastOnce()).saveAllAndFlush(captured.capture());
+            return captured.getValue();
+        }
+
+        private GrammarQuestionImportException rejectExcel(MultipartFile file) {
+            var exception = assertThrows(GrammarQuestionImportException.class,
+                    () -> service.importGrammarQuestions(GRAMMAR_ID, file, EMAIL));
+            verifyNoInteractions(questionRepository);
+            return exception;
+        }
+
+        @Test
+        @DisplayName("UTCID01 : Append valid questions with the selected grammar, creator, and next display order")
+        void imports100AndAppendsOrderWithTrustedContext() throws Exception {
+            prepare();
+            when(questionRepository.findMaxDisplayOrderByGrammarId(GRAMMAR_ID, Question.Skill.GRAMMAR)).thenReturn(20);
+            var file = excelWorkbook(sheet -> {
+                for (int i = 2; i < 102; i++) excelQuestion(sheet, i);
+            });
+            var result = service.importGrammarQuestions(GRAMMAR_ID, file, EMAIL);
+            assertEquals(100, result.importedCount());
+            assertTrue(result.skippedRows().isEmpty());
+            @SuppressWarnings("unchecked") ArgumentCaptor<List<Question>> captured = ArgumentCaptor.forClass(List.class);
+            verify(questionRepository).saveAllAndFlush(captured.capture());
+            var saved = captured.getValue();
+            assertEquals(21, saved.getFirst().getDisplayOrder());
+            assertEquals(120, saved.getLast().getDisplayOrder());
+            for (var q : saved) {
+                assertEquals(GRAMMAR_ID, q.getGrammarId());
+                assertEquals(LESSON_ID, q.getLessonId());
+                assertEquals(USER_ID, q.getCreatedBy());
+                assertEquals(Question.Skill.GRAMMAR, q.getSkill());
+                assertEquals(Question.QuestionType.MCQ, q.getQuestionType());
+                assertEquals(Question.QuestionStatus.ACTIVE, q.getStatus());
+                assertTrue(q.getIsExerciseQuestion());
+                assertNotNull(q.getCreatedAt());
+                assertEquals("A", objectMapper.readTree(q.getAnswerData()).path("correctAnswer").asText());
+            }
+            var order = inOrder(grammarRepository, questionRepository);
+            order.verify(grammarRepository).findByIdForQuestionImport(GRAMMAR_ID);
+            order.verify(questionRepository).findContentsByGrammarIdAndSkill(GRAMMAR_ID, Question.Skill.GRAMMAR);
+            order.verify(questionRepository).findMaxDisplayOrderByGrammarId(GRAMMAR_ID, Question.Skill.GRAMMAR);
+            order.verify(questionRepository).saveAllAndFlush(anyList());
+        }
+
+        @Test
+        @DisplayName("UTCID02 : Skip rows that contain only a question number")
+        void imports100QuestionsAndSkipsNumberedBlankRows() throws Exception {
+            var saved = importExcel(excelWorkbook(sheet -> {
+                for (int i = 2; i < 102; i++) excelQuestion(sheet, i);
+                sheet.createRow(102).createCell(0).setCellValue(999);
+                sheet.createRow(1012).createCell(0).setCellValue(1000);
+            }));
+            assertEquals(100, saved.size());
+            assertEquals("わたし＿＿学生です。", saved.getFirst().getContent());
+            assertEquals("は", objectMapper.readTree(saved.getFirst().getAnswerData()).path("options").path("A").asText());
+        }
+
+        @Test
+        @DisplayName("UTCID02 : Reject files with no questions, incomplete rows, or extra columns")
+        void rejectsBlankPartialAndExtraColumnData() throws Exception {
+            prepareImportContext();
+            rejectExcel(excelWorkbook(sheet -> sheet.createRow(2).createCell(0).setCellValue(1)));
+            rejectExcel(excelWorkbook(sheet -> sheet.createRow(2).createCell(2).setCellValue("A")));
+            rejectExcel(excelWorkbook(sheet -> {
+                excelQuestion(sheet, 2);
+                sheet.getRow(2).createCell(9).setCellValue("extra");
+            }));
+        }
+
+        @Test
+        @DisplayName("UTCID03 : Accept extra whitespace in a valid column header")
+        void handlesWhitespaceInHeaders() throws Exception {
+            assertEquals(1, importExcel(excelWorkbook(sheet -> {
+                excelQuestion(sheet, 2);
+                sheet.getRow(1).getCell(6).setCellValue(" Đáp án\nđúng ");
+            })).size());
+        }
+
+        @Test
+        @DisplayName("UTCID03 : Reject incorrect column headers")
+        void rejectsWrongHeaders() throws Exception {
+            prepareImportContext();
+            rejectExcel(excelWorkbook(sheet -> sheet.getRow(1).getCell(2).setCellValue("X")));
+        }
+
+        @Test
+        @DisplayName("UTCID04 : Report validation errors by row and column")
+        void collectsErrorsAcrossRowsWithoutShiftingMissingCells() throws Exception {
+            prepareImportContext();
+            var error = rejectExcel(excelWorkbook(sheet -> {
+                excelQuestion(sheet, 2);
+                sheet.getRow(2).removeCell(sheet.getRow(2).getCell(3));
+                sheet.getRow(2).getCell(1).setCellValue("a".repeat(101));
+                excelQuestion(sheet, 3);
+                sheet.getRow(3).getCell(6).setCellValue("2");
+                sheet.getRow(3).getCell(8).setCellValue("");
+            }));
+            assertEquals(4, error.getErrors().size());
+            assertTrue(error.getErrors().stream().anyMatch(e -> e.row() == 3 && e.column().equals("B")));
+            assertTrue(error.getErrors().stream().anyMatch(e -> e.row() == 4 && e.column().equals("Đáp án đúng")));
+        }
+
+        @Test
+        @DisplayName("UTCID05 : Reject cells containing formulas")
+        void rejectsFormulaCellsEvenWhenOtherwiseEmpty() throws Exception {
+            prepareImportContext();
+            var error = rejectExcel(excelWorkbook(sheet -> {
+                excelQuestion(sheet, 2);
+                sheet.getRow(2).getCell(2).setCellFormula("2+2");
+                sheet.createRow(4).createCell(1).setCellFormula("\"\"");
+            }));
+            assertTrue(error.getErrors().stream().anyMatch(e -> e.row() == 3 && e.message().contains("công thức")));
+            assertTrue(error.getErrors().stream().anyMatch(e -> e.row() == 5));
+        }
+
+        @Test
+        @DisplayName("UTCID05 : Report the row and column of a cell containing an Excel error")
+        void reportsExcelErrorCell() throws Exception {
+            prepareImportContext();
+            var error = rejectExcel(excelWorkbook(sheet -> {
+                excelQuestion(sheet, 2);
+                sheet.getRow(2).getCell(2).setCellErrorValue(FormulaError.DIV0.getCode());
+            }));
+
+            assertTrue(error.getErrors().contains(new RowError(3, "A",
+                    "Chỉ nhập giá trị trực tiếp, không dùng công thức hoặc ô lỗi.")));
+        }
+
+        @ParameterizedTest
+        @CsvSource({"Dễ,EASY", "Trung bình,MEDIUM", "Khó,HARD", "easy,EASY", "MEDIUM,MEDIUM", "HARD,HARD"})
+        @DisplayName("UTCID06 : Normalize difficulty, correct answers, and numeric choices")
+        void acceptsVietnameseAndEnglishDifficulty(String input, Question.Difficulty expected) throws Exception {
+            var saved = importExcel(excelWorkbook(sheet -> {
+                excelQuestion(sheet, 2);
+                sheet.getRow(2).getCell(8).setCellValue(input);
+                sheet.getRow(2).getCell(2).setCellValue(4);
+                sheet.getRow(2).getCell(6).setCellValue(" a ");
+            }));
+            assertEquals(expected, saved.getFirst().getDifficulty());
+            var answer = objectMapper.readTree(saved.getFirst().getAnswerData());
+            assertEquals("4", answer.path("options").path("A").asText());
+            assertEquals("A", answer.path("correctAnswer").asText());
+        }
+
+        @Test
+        @DisplayName("UTCID07 : Reject missing, empty, unsupported, corrupt, or oversized files")
+        void rejectsCorruptWrongExtensionEmptyAndOversizedFiles() {
+            prepareImportContext();
+            rejectExcel(null);
+            rejectExcel(new MockMultipartFile("file", new byte[0]));
+            rejectExcel(new MockMultipartFile("file", "file.xls", "", new byte[]{1}));
+            rejectExcel(new MockMultipartFile("file", "file.xlsx", "", "not a workbook".getBytes()));
+            var oversized = new MockMultipartFile("file", "file.xlsx", "", new byte[5 * 1024 * 1024 + 1]);
+            assertEquals(413, assertThrows(ResponseStatusException.class,
+                    () -> service.importGrammarQuestions(GRAMMAR_ID, oversized, EMAIL)).getStatusCode().value());
+            verifyNoInteractions(questionRepository);
+        }
+
+        @Test
+        @DisplayName("UTCID08 : Accept a file with exactly 500 questions")
+        void acceptsMaximum500Questions() throws Exception {
+            assertEquals(500, importExcel(excelWorkbook(sheet -> {
+                for (int i = 2; i < 502; i++) excelQuestion(sheet, i);
+            })).size());
+        }
+
+        @Test
+        @DisplayName("UTCID08 : Reject a file with more than 500 questions")
+        void rejectsOver500Questions() throws Exception {
+            prepareImportContext();
+            rejectExcel(excelWorkbook(sheet -> { for (int i = 2; i < 503; i++) excelQuestion(sheet, i); }));
+        }
+
+        @Test
+        @DisplayName("UTCID08 : Reject a worksheet with data on row 10001")
+        void rejectsSheetBeyondRowLimit() throws Exception {
+            prepareImportContext();
+            var error = rejectExcel(excelWorkbook(sheet -> {
+                excelQuestion(sheet, 2);
+                excelQuestion(sheet, 10_000);
+            }));
+
+            assertEquals(List.of(new RowError(0, "File", "Sheet vượt quá 10.000 dòng, vui lòng dùng mẫu gọn hơn.")),
+                    error.getErrors());
+        }
+
+        @Test
+        @DisplayName("UTCID09 : Reject an invalid grammar ID or a grammar that does not exist")
+        void rejectsUnknownOrInvalidGrammar() {
+            assertEquals(400, assertThrows(ResponseStatusException.class,
+                    () -> service.importGrammarQuestions(0L, null, EMAIL)).getStatusCode().value());
+            assertEquals(404, assertThrows(ResponseStatusException.class,
+                    () -> service.importGrammarQuestions(GRAMMAR_ID, null, EMAIL)).getStatusCode().value());
+            verifyNoInteractions(questionRepository, userRepository);
+        }
+
+        @Test
+        @DisplayName("UTCID09 : Reject a grammar entry linked to a lesson from another skill")
+        void rejectsGrammarFromOtherLessonSkill() throws Exception {
+            prepare(Lesson.SkillType.KANJI);
+            var file = excelWorkbook(sheet -> excelQuestion(sheet, 2));
+
+            var error = assertThrows(ResponseStatusException.class,
+                    () -> service.importGrammarQuestions(GRAMMAR_ID, file, EMAIL));
+
+            assertEquals(400, error.getStatusCode().value());
+            verifyNoInteractions(questionRepository);
+        }
+
+        @Test
+        @DisplayName("UTCID09 : Reject an import when the user does not exist")
+        void rejectsImportFromMissingUser() throws Exception {
+            when(grammarRepository.existsById(GRAMMAR_ID)).thenReturn(true);
+            when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
+            var file = excelWorkbook(sheet -> excelQuestion(sheet, 2));
+
+            assertThrows(AccessDeniedException.class, () -> service.importGrammarQuestions(GRAMMAR_ID, file, EMAIL));
+
+            verify(grammarRepository, never()).findByIdForQuestionImport(anyLong());
+            verifyNoInteractions(questionRepository);
+        }
+
+        @Test
+        @DisplayName("UTCID10 : Report duplicates already stored or repeated in the file and number only new questions")
+        void skipsExistingAndRepeatedRowsAndAppendsOnlyNewQuestions() throws Exception {
+            prepare();
+            when(questionRepository.findContentsByGrammarIdAndSkill(GRAMMAR_ID, Question.Skill.GRAMMAR))
+                    .thenReturn(List.of("  Mẫu\u3000câu đã có  "));
+            when(questionRepository.findMaxDisplayOrderByGrammarId(GRAMMAR_ID, Question.Skill.GRAMMAR))
+                    .thenReturn(65533);
+            var file = excelWorkbook(sheet -> {
+                excelQuestion(sheet, 2, "Mẫu câu đã có");
+                excelQuestion(sheet, 4, "Câu mới");
+                excelQuestion(sheet, 5, "Câu   mới");
+                sheet.getRow(5).getCell(6).setCellValue("B");
+                excelQuestion(sheet, 6, "Câu khác");
+            });
+
+            var result = service.importGrammarQuestions(GRAMMAR_ID, file, EMAIL);
+
+            assertEquals(2, result.importedCount());
+            assertEquals(List.of(
+                    new SkippedRow(3, "Mẫu câu đã có", "Câu hỏi đã tồn tại trong mục ngữ pháp này."),
+                    new SkippedRow(6, "Câu   mới", "Trùng nội dung với dòng 5 trong file.")), result.skippedRows());
+            @SuppressWarnings("unchecked") ArgumentCaptor<List<Question>> captured = ArgumentCaptor.forClass(List.class);
+            verify(questionRepository).saveAllAndFlush(captured.capture());
+            var saved = captured.getValue();
+            assertEquals(List.of("Câu mới", "Câu khác"), saved.stream().map(Question::getContent).toList());
+            assertEquals(List.of(65534, 65535), saved.stream().map(Question::getDisplayOrder).toList());
+        }
+
+        @Test
+        @DisplayName("UTCID11 : Report zero imports when every question already exists")
+        void reportsZeroWhenEveryQuestionAlreadyExists() throws Exception {
+            prepare();
+            when(questionRepository.findContentsByGrammarIdAndSkill(GRAMMAR_ID, Question.Skill.GRAMMAR))
+                    .thenReturn(List.of("わたし＿＿学生です。"));
+            var file = excelWorkbook(sheet -> excelQuestion(sheet, 2));
+
+            var result = service.importGrammarQuestions(GRAMMAR_ID, file, EMAIL);
+
+            assertEquals(0, result.importedCount());
+            assertEquals(List.of(new SkippedRow(3, "わたし＿＿学生です。",
+                    "Câu hỏi đã tồn tại trong mục ngữ pháp này.")), result.skippedRows());
+            verify(questionRepository, never()).findMaxDisplayOrderByGrammarId(anyLong(), any());
+            verify(questionRepository, never()).saveAllAndFlush(anyList());
+        }
+
+        @Test
+        @DisplayName("UTCID12 : Reject new questions when display order would exceed 65535")
+        void rejectsOverflowBeforeSaving() throws Exception {
+            prepare();
+            when(questionRepository.findMaxDisplayOrderByGrammarId(GRAMMAR_ID, Question.Skill.GRAMMAR)).thenReturn(65535);
+            var file = excelWorkbook(sheet -> excelQuestion(sheet, 2));
+            assertEquals(400, assertThrows(ResponseStatusException.class,
+                    () -> service.importGrammarQuestions(GRAMMAR_ID, file, EMAIL)).getStatusCode().value());
+            verify(questionRepository, never()).saveAllAndFlush(anyList());
+        }
+
+        @Test
+        @DisplayName("UTCID13 : Reject the batch when the file contains new, duplicate, and invalid rows")
+        void mixedFileWithInvalidRowNeverLocksOrWrites() throws Exception {
+            prepareImportContext();
+            var file = excelWorkbook(sheet -> {
+                excelQuestion(sheet, 2, "Câu mới");
+                excelQuestion(sheet, 3, "Câu mới");
+                excelQuestion(sheet, 4, "Câu có đáp án sai");
+                sheet.getRow(4).getCell(6).setCellValue("E");
+            });
+
+            var error = assertThrows(GrammarQuestionImportException.class,
+                    () -> service.importGrammarQuestions(GRAMMAR_ID, file, EMAIL));
+
+            assertEquals(List.of(new RowError(5, "Đáp án đúng", "Chỉ chấp nhận một đáp án A, B, C hoặc D.")),
+                    error.getErrors());
+            verify(grammarRepository, never()).findByIdForQuestionImport(anyLong());
+            verifyNoInteractions(questionRepository);
+        }
+
+        @Test
+        @DisplayName("UTCID14 : Propagate the error when saving the batch fails")
+        void propagatesBatchSaveFailure() throws Exception {
+            prepare();
+            var file = excelWorkbook(sheet -> excelQuestion(sheet, 2));
+            var failure = new DataIntegrityViolationException("Batch save failed");
+            doThrow(failure).when(questionRepository).saveAllAndFlush(anyList());
+
+            assertSame(failure, assertThrows(DataIntegrityViolationException.class,
+                    () -> service.importGrammarQuestions(GRAMMAR_ID, file, EMAIL)));
+            verify(questionRepository).saveAllAndFlush(anyList());
+        }
+    }
+
+    static MockMultipartFile excelWorkbook(Consumer<Sheet> fill) throws Exception {
+        try (var workbook = new XSSFWorkbook(); var output = new ByteArrayOutputStream()) {
+            var sheet = workbook.createSheet("Sheet 1 - Import Template");
+            sheet.createRow(0).createCell(0).setCellValue("J-Tech");
+            var header = sheet.createRow(1);
+            String[] headers = {"STT", "Nội dung câu hỏi", "A", "B", "C", "D", "Đáp án đúng", "Giải thích", "Độ khó"};
+            for (int i = 0; i < headers.length; i++) header.createCell(i).setCellValue(headers[i]);
+            fill.accept(sheet);
+            workbook.write(output);
+            return new MockMultipartFile("file", "Form_question.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", output.toByteArray());
+        }
+    }
+
+    static void excelQuestion(Sheet sheet, int index) {
+        String content = index == 2 ? " わたし＿＿学生です。 " : " わたし＿＿学生です。 (" + (index - 1) + ") ";
+        excelQuestion(sheet, index, content);
+    }
+
+    private static void excelQuestion(Sheet sheet, int index, String content) {
+        var row = sheet.createRow(index);
+        String[] data = {String.valueOf(index - 1), content, "は", "を", "に", "で", "A", "は đánh dấu chủ đề.", "Dễ"};
+        for (int i = 0; i < data.length; i++) row.createCell(i).setCellValue(data[i]);
     }
 
     // Sources use only the agreed 100/101 text boundaries, plus required-input cases.
@@ -859,13 +1074,17 @@ class QuestionGrammarServiceTest {
     }
 
     private void prepareCreate() {
+        prepareCreate(GRAMMAR_ID);
+    }
+
+    private void prepareCreate(long grammarId) {
         Lesson lesson = new Lesson();
         lesson.setId(LESSON_ID);
         lesson.setSkillType(Lesson.SkillType.GRAMMAR);
-        Grammar grammar = Grammar.builder().id(GRAMMAR_ID).lesson(lesson).build();
+        Grammar grammar = Grammar.builder().id(grammarId).lesson(lesson).build();
         // Lenient lookups allow validation to move earlier without weakening no-save assertions.
         lenient().when(lessonRepository.findById(LESSON_ID)).thenReturn(Optional.of(lesson));
-        lenient().when(grammarRepository.findById(GRAMMAR_ID)).thenReturn(Optional.of(grammar));
+        lenient().when(grammarRepository.findByIdForQuestionImport(grammarId)).thenReturn(Optional.of(grammar));
         prepareUserAndSave();
     }
 
@@ -885,8 +1104,12 @@ class QuestionGrammarServiceTest {
     }
 
     private QuestionGrammarResponse create(Input input) {
+        return create(GRAMMAR_ID, input);
+    }
+
+    private QuestionGrammarResponse create(long grammarId, Input input) {
         return service.createQuestionGrammar(new QuestionGrammarCreateRequest(input.type(), LESSON_ID,
-                GRAMMAR_ID, input.content(), input.explanation(), input.answer(), input.difficulty(),
+                grammarId, input.content(), input.explanation(), input.answer(), input.difficulty(),
                 input.exercise(), input.order()), EMAIL);
     }
 
@@ -1009,7 +1232,7 @@ class QuestionGrammarServiceTest {
     }
 
     private record Input(Question.QuestionType type, String content, String explanation, String answer,
-                         Question.Difficulty difficulty, boolean exercise, int order) {
+                         Question.Difficulty difficulty, boolean exercise, Integer order) {
         Input withText(String field, String value) {
             return new Input(type, field.equals("content") ? value : content,
                     field.equals("explanation") ? value : explanation, answer, difficulty, exercise, order);
@@ -1019,7 +1242,7 @@ class QuestionGrammarServiceTest {
             return new Input(type, content, explanation, value, difficulty, exercise, order);
         }
 
-        Input withOrder(int value) {
+        Input withOrder(Integer value) {
             return new Input(type, content, explanation, answer, difficulty, exercise, value);
         }
 

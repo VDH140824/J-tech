@@ -1,0 +1,141 @@
+.kanji-writing {
+  max-width: 52rem;
+  margin-inline: auto;
+}
+
+.kanji-writing h2 {
+  margin: .7rem 0 1rem;
+}
+
+.kanji-writing-boards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.kanji-writing-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .65rem;
+  min-width: 0;
+}
+
+.kanji-writing-panel h3,
+.kanji-writing-panel p {
+  margin: 0;
+}
+
+.kanji-writing-reading {
+  color: #19283f;
+  font-size: clamp(1.6rem, 4vw, 2.25rem);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.kanji-writing-board {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background: #fff;
+  border: 1px solid #b9c7da;
+  border-radius: .65rem;
+  overflow: hidden;
+}
+
+.kanji-writing-input {
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+}
+
+.kanji-writing-board path {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.kanji-writing-board .kanji-writing-grid {
+  stroke: #d4dce7;
+  stroke-width: .35;
+  stroke-dasharray: 2 2;
+}
+
+.kanji-writing-glyph {
+  fill: #19283f;
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-family: "Yu Gothic", "Hiragino Sans", "Noto Sans CJK JP", sans-serif;
+  font-size: 78px;
+}
+
+.kanji-writing-trace-glyph { fill: #c9d1de; }
+.kanji-writing-model { stroke: #19283f; }
+.kanji-writing-trace { stroke: #c9d1de; }
+.kanji-writing-next { stroke: #699be3; }
+.kanji-writing-ink { stroke: #124c99; }
+.kanji-writing-rejected { stroke: #bc2f2f; }
+
+.kanji-writing-playing .kanji-writing-model {
+  stroke-dasharray: 1 1;
+  animation: kanji-writing-reveal linear both;
+}
+
+@keyframes kanji-writing-reveal {
+  from { stroke-dashoffset: 1; opacity: 0; }
+  1% { opacity: 1; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+
+.kanji-writing-actions,
+.kanji-writing-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: center;
+}
+
+.kanji-writing-picker { margin-bottom: .75rem; }
+
+.kanji-writing-panel button,
+.kanji-writing-actions button,
+.kanji-writing-picker select {
+  min-height: 2.5rem;
+  padding: .35rem .65rem;
+  border: 1px solid #b9c7da;
+  border-radius: .5rem;
+  background: #fff;
+  color: #19283f;
+  font: inherit;
+}
+
+.kanji-writing-actions button[aria-pressed="true"] {
+  background: #124c99;
+  border-color: #124c99;
+  color: #fff;
+}
+
+.kanji-writing button:disabled { opacity: .55; }
+.kanji-writing-feedback { min-height: 2.8em; }
+.kanji-writing-feedback.is-error { color: #ba3630; }
+.kanji-writing-credit { font-size: .85rem; }
+
+@media (max-width: 36rem) {
+  .kanji-writing-boards { grid-template-columns: minmax(0, 1fr); }
+  .kanji-writing-panel { width: min(100%, 22rem); }
+  .kanji-writing-example {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr);
+    align-items: center;
+    justify-items: start;
+  }
+  .kanji-writing-example h3,
+  .kanji-writing-example p { grid-column: 1 / -1; }
+  .kanji-writing-recall > button:first-of-type { grid-column: 1 / -1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kanji-writing-playing .kanji-writing-model { animation-timing-function: step-end; }
+}

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { getSpeakingScenarios } from "../../api/speakingApi";
+import { getStudentKanjiTests } from "../../api/studentKanjiApi";
 import {
   getStudentChapters,
   type StudentChapterList,
@@ -136,6 +137,15 @@ function ChapterCard({
   const sum = (field: "videoCount" | "exerciseCount" | "testCount") =>
     sources.reduce((n, l) => n + l[field], 0);
   const groups = lessonGroups(chapter, items);
+  const kanjiLessons = chapter.lessons.filter(lesson => lesson.skillType === "KANJI");
+  const kanjiDocumentCount = kanjiLessons.reduce((total, lesson) => total + parseLessonDocuments(lesson.documents).length, 0);
+  const kanjiExerciseCount = kanjiLessons.filter(lesson => lesson.exerciseCount > 0).length;
+  const kanjiTests = useQuery({
+    queryKey: ["student-chapter-kanji-tests", chapter.id],
+    queryFn: ({ signal }) => getStudentKanjiTests(chapter.id, signal),
+    enabled: kanjiLessons.length > 0,
+    refetchOnMount: "always",
+  });
   const speaking = useQuery({
     queryKey: ["speaking-scenarios", chapter.id],
     queryFn: () => getSpeakingScenarios(chapter.id),
@@ -261,10 +271,17 @@ function ChapterCard({
             </ul>
           </details>
         )}
-        {chapter.lessons.some(lesson => lesson.skillType === "KANJI") && (
+        {kanjiLessons.length > 0 && (
           <Link className="chapter-kanji-link" to={`/courses/${courseId}/chapters/${chapter.id}?skill=KANJI`}>
             <span className="chapter-kanji-play" aria-hidden="true">▷</span>
-            <span>Chữ Hán</span>
+            <span className="lesson-content chapter-kanji-content">
+              <span>Chữ Hán</span>
+              <small>
+                {kanjiDocumentCount} tài liệu · {kanjiExerciseCount} bài tập ·{" "}
+                {kanjiTests.isPending ? "Đang tải bài kiểm tra…" : kanjiTests.isError
+                  ? "Chưa tải được số bài kiểm tra" : `${kanjiTests.data.length} bài kiểm tra`}
+              </small>
+            </span>
           </Link>
         )}
         {chapter.lessons.some(lesson => lesson.skillType === "VOCABULARY") && (

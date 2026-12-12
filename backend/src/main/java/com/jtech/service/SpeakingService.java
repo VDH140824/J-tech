@@ -10,6 +10,8 @@ import com.jtech.dto.response.SpeakingResponses.SessionStarted;
 import com.jtech.dto.response.SpeakingResponses.TurnFeedback;
 import com.jtech.dto.response.SpeakingResponses.TurnResult;
 import com.jtech.dto.response.SpeakingResponses.WordScore;
+import com.jtech.repository.CoinTransactionRepository;
+import com.jtech.repository.LearningProgressRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -52,10 +54,15 @@ public class SpeakingService {
     private final SpeakingFeedbackClient feedback;
     private final LearningActivityService activities;
     private final AiUsageLimitService usageLimit;
+    private final LearningProgressRepository progress;
+    private final CoinRewardService coins;
+    private final CoinTransactionRepository coinTransactions;
 
     @Autowired
     public SpeakingService(JdbcTemplate jdbc, ObjectMapper json, TransactionTemplate tx,
-            AzurePronunciationClient azure, SpeakingFeedbackClient feedback, LearningActivityService activities, AiUsageLimitService usageLimit) {
+            AzurePronunciationClient azure, SpeakingFeedbackClient feedback, LearningActivityService activities,
+            AiUsageLimitService usageLimit, LearningProgressRepository progress, CoinRewardService coins,
+            CoinTransactionRepository coinTransactions) {
         this.jdbc = jdbc;
         this.json = json;
         this.tx = tx;
@@ -63,11 +70,20 @@ public class SpeakingService {
         this.feedback = feedback;
         this.activities = activities;
         this.usageLimit = usageLimit;
+        this.progress = progress;
+        this.coins = coins;
+        this.coinTransactions = coinTransactions;
+    }
+
+    SpeakingService(JdbcTemplate jdbc, ObjectMapper json, TransactionTemplate tx,
+            AzurePronunciationClient azure, SpeakingFeedbackClient feedback, LearningActivityService activities,
+            AiUsageLimitService usageLimit) {
+        this(jdbc, json, tx, azure, feedback, activities, usageLimit, null, null, null);
     }
 
     SpeakingService(JdbcTemplate jdbc, ObjectMapper json, TransactionTemplate tx,
             AzurePronunciationClient azure, SpeakingFeedbackClient feedback) {
-        this(jdbc, json, tx, azure, feedback, null, null);
+        this(jdbc, json, tx, azure, feedback, null, null, null, null, null);
     }
 
     /** Published scenarios of a published chapter that have a usable script. */
@@ -199,6 +215,7 @@ public class SpeakingService {
         Session session = session(sessionId, userId(email));
         if ("COMPLETED".equals(session.status())) {
             if (activities != null) activities.recordSpeakingCompletion(session.userId(), sessionId, session.endedAt());
+            awardSpeakingCoins(session);
             return result(session);
         }
         if (!"IN_PROGRESS".equals(session.status()))
@@ -216,6 +233,7 @@ public class SpeakingService {
                 review == null ? 0 : review.outputTokens(), sessionId);
         Session completed = session(sessionId, session.userId());
         if (activities != null) activities.recordSpeakingCompletion(completed.userId(), sessionId, completed.endedAt());
+        awardSpeakingCoins(completed);
         return result(completed);
     }
 
@@ -231,7 +249,28 @@ public class SpeakingService {
         return new SessionResult(session.id(), session.scenarioId(), session.context().title(), turns.size(),
                 average(turns, TurnResult::pronScore), average(turns, TurnResult::accuracy),
                 average(turns, TurnResult::fluency), average(turns, TurnResult::completeness),
-                session.overallFeedback(), weak);
+                session.overallFeedback(), weak, findSpeakingCoins(session));
+    }
+
+    private void awardSpeakingCoins(Session session) {
+        if (progress == null || coins == null) return;
+        String awardKey = speakingAwardKey(session);
+        if (coinTransactions != null && coinTransactions.findByAwardKey(awardKey).isPresent()) return;
+        var amount = progress.findEnabledCoinReward("SPEAKING");
+        if (amount.isEmpty()) return;
+        coins.awardCoins(session.userId(),
+                new CoinRewardService.ActivityRef(CoinRewardService.SourceType.PRACTICE, session.id()),
+                new CoinRewardService.RewardAllocation(amount.get(), 0), awardKey);
+    }
+
+    private long findSpeakingCoins(Session session) {
+        if (coinTransactions == null) return 0;
+        return coinTransactions.findByAwardKey(speakingAwardKey(session))
+                .map(CoinTransactionRepository.CoinTransaction::amount).orElse(0L);
+    }
+
+    private static String speakingAwardKey(Session session) {
+        return "SPEAKING:" + session.userId() + ":" + session.id();
     }
 
     private record Session(long id, long userId, long scenarioId, String status, String overallFeedback,

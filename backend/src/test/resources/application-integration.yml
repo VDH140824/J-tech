@@ -1,0 +1,26 @@
+spring:
+  datasource:
+    username: ${JTECH_MYSQL_TEST_USER}
+    password: ${JTECH_MYSQL_TEST_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  sql:
+    init:
+      mode: never
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: integration-test
+            client-secret: integration-test
+cloudinary:
+  cloud-name: integration-test
+  api-key: unused
+  api-secret: unused
+app:
+  jwt:
+    secret: integration-only-jtech-signing-key-for-isolated-tests-0123456789
+  reading:
+    daily-limit: 2

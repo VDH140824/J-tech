@@ -212,6 +212,9 @@ public class PostService {
             throw new IllegalArgumentException("Loại bài đăng không hợp lệ.");
         }
         LocalDateTime dueAt = request.dueAt();
+        if (postType.equals("ASSIGNMENT") && dueAt == null) {
+            throw new IllegalArgumentException("Vui lòng chọn hạn nộp cho bài tập.");
+        }
         if (postType.equals("ANNOUNCEMENT") && dueAt != null) {
             throw new IllegalArgumentException("Thông báo lớp không có hạn nộp.");
         }

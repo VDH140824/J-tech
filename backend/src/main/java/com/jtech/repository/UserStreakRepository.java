@@ -39,15 +39,19 @@ public class UserStreakRepository {
                     SELECT 1 FROM study_session s WHERE s.user_id=u.id AND s.study_date=?
                         AND s.status='COMPLETED' AND s.is_qualified=TRUE AND s.completed_at IS NOT NULL
                 )
-                AND (u.last_learning_reminder_date IS NULL OR u.last_learning_reminder_date < ?)
+                AND NOT EXISTS (
+                    SELECT 1 FROM notification n WHERE n.user_id=u.id
+                        AND n.type='LEARNING_REMINDER' AND n.reminder_date=?
+                )
             """, day, day);
     }
 
     public boolean markLearningReminderSent(long studentId, LocalDate day) {
         return db.update("""
-            UPDATE user_account SET last_learning_reminder_date=?
-            WHERE id=? AND (last_learning_reminder_date IS NULL OR last_learning_reminder_date < ?)
-            """, day, studentId, day) == 1;
+            INSERT IGNORE INTO notification(user_id,type,title,content,reminder_date)
+            VALUES(?,'LEARNING_REMINDER','Nhắc học hôm nay',
+                'Hôm nay bạn chưa có hoạt động học được ghi nhận. Hãy học tiếng Nhật để duy trì chuỗi ngày học nhé!',?)
+            """, studentId, day) == 1;
     }
 
     public void saveCompletedSession(long studentId, String type, String referenceColumn,

@@ -17,7 +17,7 @@ import org.springframework.http.HttpStatus;
 public class RewardAdminService {
     public record Item(String itemType,String name,String description,Long coinPrice,String status) {}
     public record Rule(String activityType,Long coinAmount,boolean enabled) {}
-    public static final List<String> ACTIVITIES=List.of("EXERCISE","LESSON_TEST","CHAPTER_TEST","LISTENING","READING","CONJUGATION","GAME");
+    public static final List<String> ACTIVITIES=List.of("EXERCISE","LESSON_TEST","CHAPTER_TEST","LISTENING","READING","SPEAKING","CONJUGATION","GAME");
     private final JdbcTemplate db; private final FeedbackService access; private final Cloudinary cloud;
     private final SystemSettingRepository settings;
 

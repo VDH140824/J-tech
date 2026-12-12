@@ -156,6 +156,14 @@ export async function unpublishTest(id: number): Promise<TestDetail> {
   return data;
 }
 
+/** Lưu trữ đề đã có học viên làm (chọn ở ô Trạng thái khi sửa). */
+export async function archiveTest(id: number): Promise<TestDetail> {
+  const { data } = await apiClient.put<TestDetail>(
+    `/moderator/tests/${id}/archive`,
+  );
+  return data;
+}
+
 export async function deleteTest(id: number): Promise<TestDeleteResult> {
   const { data } = await apiClient.delete<TestDeleteResult>(
     `/moderator/tests/${id}`,

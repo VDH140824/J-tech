@@ -69,8 +69,11 @@ export function EditPostModal({ classroom, post, onClose, onUpdated }: EditPostM
     if (!trimmedTitle || !trimmedContent) return setError("Nội dung * là bắt buộc, không được để trống.");
     if (trimmedTitle.length > 200) return setError("Tiêu đề không được vượt quá 200 ký tự.");
     if (!postType) return setError("Vui lòng chọn loại bài đăng.");
-    if (postType === "ASSIGNMENT" && dueAt && dueAt !== originalDueAt && dueAt < currentMinuteLocal()) {
-      return setError("Hạn nộp không được trước thời điểm hiện tại.");
+    if (postType === "ASSIGNMENT") {
+      if (!dueAt) return setError("Vui lòng chọn hạn nộp cho bài tập.");
+      if (dueAt !== originalDueAt && dueAt < currentMinuteLocal()) {
+        return setError("Hạn nộp không được trước thời điểm hiện tại.");
+      }
     }
     submitting.current = true;
     setBusy(true);
@@ -78,7 +81,7 @@ export function EditPostModal({ classroom, post, onClose, onUpdated }: EditPostM
     try {
       await updatePost(classroom.id, post.id, {
         postType, title: trimmedTitle, content: trimmedContent,
-        dueAt: postType === "ASSIGNMENT" && dueAt ? dueAt : null,
+        dueAt: postType === "ASSIGNMENT" ? dueAt : null,
       }, attachment);
       onUpdated();
     } catch (cause) {
@@ -144,9 +147,9 @@ export function EditPostModal({ classroom, post, onClose, onUpdated }: EditPostM
 
         {postType === "ASSIGNMENT" && (
           <>
-            <label htmlFor="edit-post-due">Thời hạn nộp (chỉ dành cho bài tập)</label>
+            <label htmlFor="edit-post-due">Thời hạn nộp *</label>
             <input id="edit-post-due" type="datetime-local" value={dueAt}
-              min={minDueAt}
+              min={minDueAt} required
               disabled={busy} onChange={(event) => setDueAt(event.target.value)} />
           </>
         )}
