@@ -175,7 +175,6 @@ export function VocabularyRainPage() {
         <div>
           <span className="jtech-kanji-eyebrow">LUYỆN TẬP THEO NỘI DUNG</span>
           <h1>Mưa Từ Vựng</h1>
-          <p>Chọn bài hoặc chương làm bộ từ chính, rồi thêm từ muốn ôn từ các khóa học khác.</p>
         </div>
         <span className="jtech-kanji-heading-icon" aria-hidden="true">語</span>
       </header>

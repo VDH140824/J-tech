@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { isAxiosError } from "axios";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { getStreakLeaderboard, getStreakSummary, type StreakLeaderboardEntry, type StreakSummary } from "../../api/streakApi";
+import { getStreakLeaderboard, getStreakReminder, getStreakSummary, updateStreakReminder, type StreakLeaderboardEntry, type StreakSummary } from "../../api/streakApi";
 import { useAuthStore } from "../../store/authStore";
 import "./StudentStreakPage.css";
 
@@ -104,6 +104,37 @@ function StreakLeaderboard({ entries, currentUserId }: { entries: StreakLeaderbo
   </article>;
 }
 
+function StreakReminder({ userId }: { userId: number }) {
+  const queryClient = useQueryClient();
+  const queryKey = ["streak-reminder", userId];
+  const preference = useQuery({ queryKey, queryFn: getStreakReminder });
+  const update = useMutation({
+    mutationFn: updateStreakReminder,
+    onSuccess: async (saved) => {
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData(queryKey, saved);
+    },
+  });
+
+  const enabled = preference.data?.enabled;
+  const loadFailed = enabled === undefined && preference.isError;
+  const busy = update.isPending || (enabled === undefined && preference.isFetching);
+
+  return <div className="streak-reminder">
+    <button type="button" className="streak-reminder-button"
+      aria-label={loadFailed ? "Tải lại cài đặt nhắc học" : "Nhắc học qua email"}
+      aria-pressed={enabled} aria-busy={busy} disabled={busy}
+      onClick={() => enabled === undefined ? preference.refetch() : update.mutate(!enabled)}>
+      <span aria-hidden="true">{enabled ? "🔔" : "🔕"}</span>
+      {loadFailed ? "Thử lại" : update.isPending ? "Đang lưu…" :
+        enabled === undefined ? "Đang tải…" : enabled ? "Nhắc học: Bật" : "Nhắc học: Tắt"}
+    </button>
+    {(loadFailed || update.isError) && <span className="streak-reminder-error" role="alert">
+      {loadFailed ? "Không tải được cài đặt." : "Không lưu được. Vui lòng thử lại."}
+    </span>}
+  </div>;
+}
+
 export function StudentStreakPage() {
   const [view, setView] = useState<"streak" | "leaderboard">("streak");
   const userId = useAuthStore(s => s.user?.id);
@@ -120,7 +151,10 @@ export function StudentStreakPage() {
   }
   return <section className="student-streak-page">
     <Link to="/home">← Trang chủ</Link>
-    <header><h1>Chuỗi ngày học</h1><p>Duy trì thói quen học tiếng Nhật mỗi ngày.</p></header>
+    <header className="streak-page-header">
+      <div><h1>Chuỗi ngày học</h1><p>Duy trì thói quen học tiếng Nhật mỗi ngày.</p></div>
+      {userId != null && <StreakReminder key={userId} userId={userId} />}
+    </header>
     <nav className="streak-view-switch" aria-label="Nội dung chuỗi ngày học">
       <button type="button" className={view === "streak" ? "active" : ""} aria-pressed={view === "streak"}
         onClick={() => setView("streak")}>🔥 Chuỗi ngày học</button>

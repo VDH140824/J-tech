@@ -11,6 +11,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 public class StreakController {
+    public record ReminderPreferenceRequest(Boolean enabled) {}
+
     private final FeedbackService access;
     private final StreakService streaks;
     public StreakController(FeedbackService access, StreakService streaks) {
@@ -31,6 +33,21 @@ public class StreakController {
             }
             throw error;
         }
+    }
+
+    @GetMapping("/streak/reminder")
+    public StreakService.ReminderPreference reminder(Principal principal) {
+        return streaks.getReminderPreference(access.actor(principal, "STUDENT").getUserId());
+    }
+
+    @PatchMapping("/streak/reminder")
+    public StreakService.ReminderPreference updateReminder(
+            Principal principal, @RequestBody ReminderPreferenceRequest request) {
+        long studentId = access.actor(principal, "STUDENT").getUserId();
+        if (request.enabled() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cần chọn bật hoặc tắt nhắc học.");
+        }
+        return streaks.updateReminderPreference(studentId, request.enabled());
     }
 
     @GetMapping("/streak/leaderboard")

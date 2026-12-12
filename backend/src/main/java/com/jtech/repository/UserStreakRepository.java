@@ -15,6 +15,15 @@ public class UserStreakRepository {
     private final JdbcTemplate db;
     public UserStreakRepository(JdbcTemplate db) { this.db = db; }
 
+    public boolean isReminderEnabled(long studentId) {
+        return Boolean.TRUE.equals(db.queryForObject(
+            "SELECT reminder_enabled FROM user_account WHERE id=?", Boolean.class, studentId));
+    }
+
+    public void setReminderEnabled(long studentId, boolean enabled) {
+        db.update("UPDATE user_account SET reminder_enabled=? WHERE id=?", enabled, studentId);
+    }
+
     public List<LocalDate> findLearningDays(long studentId) {
         return db.query("SELECT DISTINCT study_date FROM study_session WHERE user_id=? AND status='COMPLETED' AND is_qualified=TRUE AND completed_at IS NOT NULL ORDER BY study_date",
             (rs, row) -> rs.getDate(1).toLocalDate(), studentId);
