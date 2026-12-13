@@ -40,8 +40,12 @@ public final class SpeakingResponses {
      */
     public record TurnFeedback(String verdict, String comment, String suggestion, List<Tip> tips) {}
 
+    /**
+     * {@code attempts} counts how many times this line was scored in the session; results saved
+     * before the field existed read back with it null, which counts as one attempt.
+     */
     public record TurnResult(int lineIndex, String recognizedText, List<WordScore> words, double accuracy,
-            double fluency, double completeness, double pronScore, TurnFeedback feedback) {}
+            double fluency, double completeness, double pronScore, TurnFeedback feedback, Integer attempts) {}
 
     public record SessionResult(long id, long scenarioId, String scenarioTitle, int turnCount, double pronScore,
             double accuracy, double fluency, double completeness, String overallFeedback,

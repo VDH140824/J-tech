@@ -5,6 +5,46 @@ import { getSystemLog, getSystemLogs } from "../../clients/adminApi";
 import type { SystemLog, SystemLogPage } from "../../types/admin";
 import "./AdminSystemLogsPage.css";
 
+// Translate historical controller/method names without changing stored audit records.
+const actionLabels: Record<string, string> = {
+  "AdminSystemSettingController.update": "Cập nhật cấu hình hệ thống",
+  "AdminUserController.approveUser": "Phê duyệt tài khoản",
+  "AdminUserController.rejectUser": "Từ chối tài khoản",
+  "AdminUserController.updateUserStatus": "Cập nhật trạng thái tài khoản",
+  "AdminUserController.changeUserRole": "Thay đổi quyền tài khoản",
+  "AdminUserController.preCreateUser": "Tạo tài khoản",
+  "AdminUserController.deleteUser": "Xóa tài khoản",
+  "RewardAdminController.create": "Thêm vật phẩm đổi quà",
+  "RewardAdminController.update": "Chỉnh sửa vật phẩm đổi quà",
+  "RewardAdminController.delete": "Xóa vật phẩm đổi quà",
+  "RewardAdminController.saveRules": "Cập nhật quy tắc thưởng",
+  "StreakMilestoneAdminController.create": "Thêm mốc học liên tiếp",
+  "StreakMilestoneAdminController.update": "Chỉnh sửa mốc học liên tiếp",
+  "StreakMilestoneAdminController.delete": "Xóa hoặc tắt mốc học liên tiếp",
+  "FeedbackController.resolve": "Xử lý phản hồi",
+  "LessonController.createLesson": "Tạo bài học",
+  "LessonController.updateLesson": "Chỉnh sửa bài học",
+  "LessonController.deleteLesson": "Xóa bài học",
+  "LessonController.uploadVocabularyPdf": "Thêm tài liệu bài học",
+  "LessonController.renameVocabularyPdf": "Đổi tên tài liệu bài học",
+  "LessonController.deleteVocabularyPdf": "Xóa tài liệu bài học",
+  "GrammarController.createGrammar": "Thêm nội dung ngữ pháp",
+  "GrammarController.updateGrammar": "Chỉnh sửa nội dung ngữ pháp",
+  "GrammarController.deleteGrammar": "Xóa nội dung ngữ pháp",
+  "AuthController.refresh": "Làm mới phiên đăng nhập (lịch sử)",
+  "AuthController.logout": "Đăng xuất (lịch sử)",
+  "AuthController.exchange": "Xác thực phiên đăng nhập (lịch sử)",
+  KANJI_CREATE: "Thêm Hán tự", KANJI_UPDATE: "Chỉnh sửa Hán tự",
+  KANJI_DELETE: "Xóa Hán tự", KANJI_ARCHIVE: "Lưu trữ Hán tự",
+};
+const actionLabel = (action: string) => actionLabels[action] ?? action;
+const entityLabels: Record<string, string> = {
+  AdminSystemSetting: "Cấu hình hệ thống", AdminUser: "Tài khoản", RewardAdmin: "Phần thưởng",
+  StreakMilestoneAdmin: "Mốc học liên tiếp", Feedback: "Phản hồi", Lesson: "Bài học",
+  Grammar: "Ngữ pháp", Kanji: "Hán tự", Auth: "Phiên đăng nhập",
+};
+const entityLabel = (entity: string | null) => entity ? entityLabels[entity] ?? entity : "—";
+
 const displayDate = (value: string) => {
   // Database DATETIME values follow the application's Asia/Ho_Chi_Minh timezone.
   const date = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(value) ? value : `${value}+07:00`);
@@ -76,7 +116,8 @@ export function AdminSystemLogsPage() {
   return <section className="admin-page-container system-logs">
     <div className="admin-page-header">
       <div><h2 className="admin-main-title">{id ? "Chi tiết nhật ký" : "Nhật ký hệ thống"}</h2>
-        <p className="admin-main-subtitle">Lịch sử thao tác và kết quả xử lý của hệ thống.</p></div>
+        <p className="admin-main-subtitle">Lịch sử thao tác và kết quả xử lý của hệ thống.</p>
+        <p className="admin-main-subtitle">Nhật ký nghiệp vụ được lưu 12 tháng. Hệ thống tự dọn log quá hạn và log phiên đăng nhập cũ lúc 02:00 mỗi ngày (giờ Việt Nam). Dữ liệu đã dọn không thể khôi phục trên hệ thống.</p></div>
       <button type="button" onClick={() => setRevision(value => value + 1)} disabled={loading}>Làm mới</button>
     </div>
     {id ? <Link to={base}>← Quay lại danh sách</Link> : <form key={query} onSubmit={applyFilters} className="system-log-filters">
@@ -97,8 +138,8 @@ export function AdminSystemLogsPage() {
       <dl>{([
         ["Mã nhật ký", detail.id], ["Thời gian (Việt Nam)", displayDate(detail.createdAt)],
         ["Người thực hiện", detail.fullName || detail.email || "Hệ thống / không xác định"],
-        ["Email", detail.email], ["ID người thực hiện", detail.userId], ["Hành động", detail.action],
-        ["Loại đối tượng", detail.entityType], ["ID đối tượng", detail.entityId], ["Mức độ", detail.level],
+        ["Email", detail.email], ["ID người thực hiện", detail.userId], ["Hành động", actionLabel(detail.action)],
+        ["Loại đối tượng", entityLabel(detail.entityType)], ["ID đối tượng", detail.entityId], ["Mức độ", detail.level],
         ["Địa chỉ IP", detail.ipAddress], ["User Agent", detail.userAgent],
       ] as const).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? "—"}</dd></div>)}</dl>
       <h3>Nội dung chi tiết</h3><pre>{JSON.stringify(detail.detail, null, 2) ?? "Không có nội dung chi tiết."}</pre>
@@ -108,7 +149,7 @@ export function AdminSystemLogsPage() {
         <thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Hành động</th><th>Đối tượng</th><th>Mức độ</th><th>Chi tiết</th></tr></thead>
         <tbody>{data.content.map(log => <tr key={log.id}>
           <td>{displayDate(log.createdAt)}</td><td>{log.fullName || log.email || "Hệ thống / không xác định"}</td>
-          <td>{log.action}</td><td>{log.entityType ?? "—"}{log.entityId != null ? ` #${log.entityId}` : ""}</td>
+          <td>{actionLabel(log.action)}</td><td>{entityLabel(log.entityType)}{log.entityId != null ? ` #${log.entityId}` : ""}</td>
           <td><span className={`system-log-level ${log.level.toLowerCase()}`}>{log.level}</span></td>
           <td><Link to={`/admin/system-logs/${log.id}${query ? `?${query}` : ""}`} aria-label={`Xem nhật ký ${log.id}`}>Xem</Link></td>
         </tr>)}</tbody>

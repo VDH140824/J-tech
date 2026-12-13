@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -50,8 +51,8 @@ public class StudentGrammarController {
     /** Grammar Exercise: chấm bài luyện tập. */
     @PostMapping("/lessons/{lessonId}/exercise/check")
     public ResponseEntity<StudentGrammarResponse.ExerciseResult> check(@PathVariable long lessonId,
-            @RequestBody ExerciseAnswers body, Principal principal) {
-        return ResponseEntity.ok(service.checkExercise(lessonId, body.questionIds(), body.answers(), principal.getName()));
+            @RequestBody ExerciseAnswers body, Principal principal, @RequestHeader(name = "X-Study-Timing", required = false) String timing) {
+        return ResponseEntity.ok(service.checkExercise(lessonId, body.questionIds(), body.answers(), principal.getName(), timing));
     }
 
     /** Mini test Grammar: bắt đầu hoặc tiếp tục lượt làm. */

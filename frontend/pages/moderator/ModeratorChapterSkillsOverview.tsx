@@ -10,6 +10,7 @@ interface ModeratorChapterSkillsOverviewProps {
   readOnly?: boolean;
   /** Shows the AI speaking practice card when provided (learner view only). */
   onOpenSpeaking?: () => void;
+  onManageSpeaking?: () => void;
 }
 
 const SPEAKING_CARD = {
@@ -30,6 +31,7 @@ export function ModeratorChapterSkillsOverview({
   onBack,
   readOnly = false,
   onOpenSpeaking,
+  onManageSpeaking,
 }: ModeratorChapterSkillsOverviewProps) {
   const chapterLabel = formatChapterLabel(chapterNo, chapterTitle);
   const sections = readOnly ? SECTIONS : MODERATOR_SECTIONS;
@@ -48,6 +50,19 @@ export function ModeratorChapterSkillsOverview({
             isNew: true,
             action: "Chọn tình huống →",
             open: onOpenSpeaking,
+          },
+        ]
+      : []),
+    ...(!readOnly && onManageSpeaking
+      ? [
+          {
+            ...SPEAKING_CARD,
+            key: "speaking-management",
+            label: "Quản lý Speaking",
+            description: "Quản lý tình huống và kịch bản hội thoại AI của chương",
+            isNew: false,
+            action: "Quản lý tình huống →",
+            open: onManageSpeaking,
           },
         ]
       : []),

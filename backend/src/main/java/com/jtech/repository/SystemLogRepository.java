@@ -6,6 +6,7 @@ import com.jtech.dto.response.SystemLogResponse;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
 import org.springframework.data.domain.*;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -40,6 +41,25 @@ public class SystemLogRepository {
 
     public Optional<SystemLogResponse> findById(long id) {
         return db.query(SELECT+FROM+" WHERE a.id=?", this::map, id).stream().findFirst();
+    }
+
+    /** One autocommitted batch; never holds a transaction across the cleanup loop. */
+    public int deleteExpiredBatch(LocalDateTime cutoff, int limit) {
+        validateCleanupBatch(limit);
+        Objects.requireNonNull(cutoff, "cutoff");
+        return db.update("DELETE FROM audit_log WHERE created_at < ? ORDER BY created_at,id LIMIT ?", cutoff,limit);
+    }
+
+    public int deleteTechnicalBatch(int limit) {
+        validateCleanupBatch(limit);
+        // Exact, case-sensitive legacy action names only; business events are preserved.
+        return db.update("""
+            DELETE FROM audit_log WHERE BINARY action IN (?,?,?) ORDER BY id LIMIT ?
+            """, "AuthController.refresh","AuthController.exchange","AuthController.logout",limit);
+    }
+
+    private void validateCleanupBatch(int limit) {
+        if (limit<1 || limit>1000) throw new IllegalArgumentException("Cleanup batch must contain 1 to 1000 rows");
     }
 
     private SystemLogResponse map(ResultSet r, int row) throws SQLException {

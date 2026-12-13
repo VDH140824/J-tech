@@ -15,6 +15,7 @@ import { ModeratorSkillItemListPage } from "./ModeratorSkillItemListPage";
 import { ModeratorKanjiPage } from "./kanji/ModeratorKanjiPage";
 import { ModeratorKanjiTestPage } from "./kanji/ModeratorKanjiTestPage";
 import { StudentKanjiFlashcardPage } from "../home/StudentKanjiFlashcardPage";
+import { ModeratorSpeakingScenarioPage } from "./ModeratorSpeakingScenarioPage";
 
 // Re-export for external consumers
 export { SECTIONS, type LessonSection, type SectionConfig };
@@ -90,8 +91,11 @@ export function ModeratorChapterDetailPage({
     };
   }, [courseId, chapterId]);
 
+  const showingSpeaking = searchParams.get("speakingView") === "1";
   const skillFromUrl = searchParams.get("skill");
-  const activeConfig = MODERATOR_SECTIONS.find((section) => section.key === skillFromUrl);
+  const activeConfig = showingSpeaking
+    ? undefined
+    : MODERATOR_SECTIONS.find((section) => section.key === skillFromUrl);
   const selectedSection = activeConfig?.key;
 
   const handleSelectSection = (sec: LessonSection | null) => {
@@ -104,6 +108,7 @@ export function ModeratorChapterDetailPage({
           next.delete("lessonId");
           next.delete("grammarId");
           next.delete("questionList");
+          next.delete("speakingView");
           return next;
         },
         { replace: true },
@@ -117,6 +122,7 @@ export function ModeratorChapterDetailPage({
           next.delete("lessonId");
           next.delete("grammarId");
           next.delete("questionList");
+          next.delete("speakingView");
           return next;
         },
         { replace: true },
@@ -209,6 +215,25 @@ export function ModeratorChapterDetailPage({
   const grammarIdParam = searchParams.get("grammarId");
   const grammarId = grammarIdParam && /^\d+$/.test(grammarIdParam) ? Number(grammarIdParam) : null;
 
+  if (showingSpeaking) {
+    return (
+      <ModeratorSpeakingScenarioPage
+        key={chapterId}
+        chapterId={chapterId}
+        courseName={courseName}
+        chapterNo={chapterNo}
+        chapterTitle={chapterTitle}
+        onBack={() => {
+          setSearchParams((previous) => {
+            const next = new URLSearchParams(previous);
+            next.delete("speakingView");
+            return next;
+          }, { replace: true });
+        }}
+      />
+    );
+  }
+
   // Show the selected lesson's grammar detail directly.
   if (selectedSection !== "kanji" && lessonIdParam && (lessonLoading || lessonError)) {
     return <div className="admin-page-container">
@@ -222,6 +247,7 @@ export function ModeratorChapterDetailPage({
         const next = new URLSearchParams(previous);
         next.delete("lessonId");
         next.delete("vocabTab");
+        next.delete("speakingView");
         const key=activeConfig?.key==="kanji" ? "kanjiChapterView" : "vocabChapterView";
         next.delete("kanjiChapterView");next.delete("vocabChapterView");
         if (view) next.set(key, view);
@@ -344,6 +370,17 @@ export function ModeratorChapterDetailPage({
         chapterTitle={chapterTitle}
         onSelectSkill={(secKey) => handleSelectSection(secKey)}
         onBack={onBack}
+        onManageSpeaking={() => {
+          setSearchParams((previous) => {
+            const next = new URLSearchParams(previous);
+            next.delete("skill");
+            next.delete("lessonId");
+            next.delete("grammarId");
+            next.delete("questionList");
+            next.set("speakingView", "1");
+            return next;
+          }, { replace: true });
+        }}
       />
     );
   }

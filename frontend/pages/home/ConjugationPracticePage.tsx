@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { createStudyTimer } from "../../api/gameApi";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -135,7 +136,9 @@ export function ConjugationPracticePage() {
   const inputRef = useRef<HTMLInputElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
 
+  const finishTiming = useRef<ReturnType<typeof createStudyTimer>>();
   const startRun = (next: Run) => {
+    if (next.kind === "main") finishTiming.current = createStudyTimer();
     setRun(next);
     setIndex(0);
     setInput("");
@@ -236,6 +239,7 @@ export function ConjugationPracticePage() {
         difficulty,
         mode,
         finalAnswers,
+        finishTiming.current?.(),
       );
       setResult(res);
       setSaveState("idle");

@@ -141,6 +141,12 @@ public class StudentConjugationService {
     @Transactional
     public StudentConjugationResponse.Result submit(long formId, long studentId,
             StudentConjugationResponse.SubmitRequest request) {
+        return submit(formId, studentId, request, null);
+    }
+
+    @Transactional
+    public StudentConjugationResponse.Result submit(long formId, long studentId,
+            StudentConjugationResponse.SubmitRequest request, String timing) {
         ConjugationForm form = requirePublished(formId);
         int group = group(request == null || request.verbGroup() == null ? 0 : request.verbGroup());
         Question.Difficulty level = difficulty(request == null ? null : request.difficulty());
@@ -171,6 +177,7 @@ public class StudentConjugationService {
             .divide(BigDecimal.valueOf(details.size()), 2, RoundingMode.HALF_UP);
         var record = activities.recordConjugationPracticeCompletion(studentId, formId, group, levelName(level), practiceMode,
             details.size(), correct, score, saved);
+        activities.recordClientDuration(studentId, timing);
         boolean passed = score.compareTo(PASSING_SCORE) >= 0;
         long coinsAwarded = passed ? awardFirstPass(studentId, formId, record.attemptId()) : 0;
         return new StudentConjugationResponse.Result(formId, group, details.size(), correct, score,

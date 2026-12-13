@@ -70,6 +70,11 @@ public class ListeningService {
 
     @Transactional
     public ListeningResponses.Result submit(long lessonId, long studentId, ListeningSubmitRequest request) {
+        return submit(lessonId, studentId, request, null);
+    }
+
+    @Transactional
+    public ListeningResponses.Result submit(long lessonId, long studentId, ListeningSubmitRequest request, String timing) {
         var exercise = requireExercise(lessonId);
         Map<Long, Item> pool = new LinkedHashMap<>();
         for (Item item : items(exercise.exerciseId())) pool.put(item.row().id(), item);
@@ -110,6 +115,7 @@ public class ListeningService {
             write(saved), submitted);
         // Khóa tài khoản và ghi nhận ngày học trước khi thưởng xu (cùng transaction).
         activities.recordPracticeCompletion(studentId, attemptId);
+        activities.recordClientDuration(studentId, timing);
 
         long coinsAwarded = 0;
         if (passed) {

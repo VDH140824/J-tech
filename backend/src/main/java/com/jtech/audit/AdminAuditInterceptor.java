@@ -18,6 +18,38 @@ import org.springframework.web.servlet.HandlerMapping;
 public class AdminAuditInterceptor implements HandlerInterceptor {
     private static final Logger LOG = LoggerFactory.getLogger(AdminAuditInterceptor.class);
     private static final String ACTOR = AdminAuditInterceptor.class.getName()+".actor";
+    // Explicit business operations only. Authentication, uploads for temporary previews,
+    // learning attempts and other technical requests are not administrative changes.
+    private static final Map<String,String> ACTIONS = Map.ofEntries(
+        Map.entry("AdminSystemSettingController.update", "Cập nhật cấu hình hệ thống"),
+        Map.entry("AdminUserController.approveUser", "Phê duyệt tài khoản"),
+        Map.entry("AdminUserController.rejectUser", "Từ chối tài khoản"),
+        Map.entry("AdminUserController.updateUserStatus", "Cập nhật trạng thái tài khoản"),
+        Map.entry("AdminUserController.changeUserRole", "Thay đổi quyền tài khoản"),
+        Map.entry("AdminUserController.preCreateUser", "Tạo tài khoản"),
+        Map.entry("AdminUserController.deleteUser", "Xóa tài khoản"),
+        Map.entry("RewardAdminController.create", "Thêm vật phẩm đổi quà"),
+        Map.entry("RewardAdminController.update", "Chỉnh sửa vật phẩm đổi quà"),
+        Map.entry("RewardAdminController.delete", "Xóa vật phẩm đổi quà"),
+        Map.entry("RewardAdminController.saveRules", "Cập nhật quy tắc thưởng"),
+        Map.entry("StreakMilestoneAdminController.create", "Thêm mốc học liên tiếp"),
+        Map.entry("StreakMilestoneAdminController.update", "Chỉnh sửa mốc học liên tiếp"),
+        Map.entry("StreakMilestoneAdminController.delete", "Xóa hoặc tắt mốc học liên tiếp"),
+        Map.entry("FeedbackController.resolve", "Xử lý phản hồi"),
+        Map.entry("LessonController.createLesson", "Tạo bài học"),
+        Map.entry("LessonController.updateLesson", "Chỉnh sửa bài học"),
+        Map.entry("LessonController.deleteLesson", "Xóa bài học"),
+        Map.entry("LessonController.uploadVocabularyPdf", "Thêm tài liệu bài học"),
+        Map.entry("LessonController.renameVocabularyPdf", "Đổi tên tài liệu bài học"),
+        Map.entry("LessonController.deleteVocabularyPdf", "Xóa tài liệu bài học"),
+        Map.entry("GrammarController.createGrammar", "Thêm nội dung ngữ pháp"),
+        Map.entry("GrammarController.updateGrammar", "Chỉnh sửa nội dung ngữ pháp"),
+        Map.entry("GrammarController.deleteGrammar", "Xóa nội dung ngữ pháp")
+    );
+    private String businessAction(Object handler) {
+        if (!(handler instanceof HandlerMethod method)) return null;
+        return ACTIONS.get(method.getBeanType().getSimpleName()+"."+method.getMethod().getName());
+    }
     private final UserRepository users;
     private final SystemLogRepository logs;
     private final ObjectMapper json;
@@ -27,7 +59,7 @@ public class AdminAuditInterceptor implements HandlerInterceptor {
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         var auth=SecurityContextHolder.getContext().getAuthentication();
-        if (handler instanceof HandlerMethod && Set.of("POST","PUT","PATCH","DELETE").contains(request.getMethod())
+        if (businessAction(handler)!=null && Set.of("POST","PUT","PATCH","DELETE").contains(request.getMethod())
             && auth!=null && auth.isAuthenticated() && auth.getAuthorities().stream()
                 .anyMatch(a -> Set.of("ROLE_ADMIN","ADMIN").contains(a.getAuthority()))) {
             users.findByEmail(auth.getName()).ifPresent(user -> request.setAttribute(ACTOR,user.getUserId()));
@@ -38,7 +70,8 @@ public class AdminAuditInterceptor implements HandlerInterceptor {
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
         Object actor=request.getAttribute(ACTOR);
         if (!(actor instanceof Long actorId) || !(handler instanceof HandlerMethod method)) return;
-        String action=clip(method.getBeanType().getSimpleName()+"."+method.getMethod().getName(),100);
+        String action=businessAction(handler);
+        if (action==null) return;
         try {
             int status=ex!=null ? 500 : response.getStatus();
             String level=status>=500 ? "ERROR" : status>=400 ? "WARNING" : "INFO";

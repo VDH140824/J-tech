@@ -182,7 +182,7 @@ export const TEST_LIMITS: Record<
     defaultMinutes: number;
   }
 > = {
-  //  mini test 5–20 câu, test chương 15–40 câu;  thời gian 5–40 phút
+  // mini test 5–20 câu, test chương 15–60 câu; thời gian 5–40 phút
   MINI_TEST: {
     minQuestions: 5,
     maxQuestions: 20,
@@ -192,7 +192,7 @@ export const TEST_LIMITS: Record<
   },
   CHAPTER_TEST: {
     minQuestions: 15,
-    maxQuestions: 40,
+    maxQuestions: 60,
     minMinutes: 5,
     maxMinutes: 40,
     defaultMinutes: 30,

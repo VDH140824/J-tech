@@ -1,6 +1,7 @@
 import { isAxiosError } from "axios";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createStudyTimer } from "../../api/gameApi";
 import {
   getStudentVocabularyExercise,
   exerciseError,
@@ -19,13 +20,18 @@ export function StudentVocabularyExerciseTab({ lessonId, onBack }: {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
+  const finishTiming = useRef<ReturnType<typeof createStudyTimer>>();
 
   useEffect(() => {
     const request = new AbortController();
     setLoading(true);
     setError("");
     getStudentVocabularyExercise(lessonId, request.signal)
-      .then(setExercise)
+      .then(data => {
+        if (request.signal.aborted) return;
+        finishTiming.current = createStudyTimer();
+        setExercise(data);
+      })
       .catch((failure) => {
         if (request.signal.aborted) return;
         setExercise(null);
@@ -57,7 +63,7 @@ export function StudentVocabularyExerciseTab({ lessonId, onBack }: {
       onBack={onBack}
       onRestart={() => setReload((value) => value + 1)}
       grade={async (answers) => {
-        const result = await submitStudentVocabularyExercise(exercise, answers);
+        const result = await submitStudentVocabularyExercise(exercise, answers, finishTiming.current?.());
         void queryClient.invalidateQueries({ queryKey: ["streak"] });
         return result;
       }}

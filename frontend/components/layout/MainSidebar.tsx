@@ -183,6 +183,9 @@ export function MainSidebar({
     enabled: isModerator,
   });
   const path = location.pathname.replace(/\/$/, "");
+  // Trang Speaking của một chương (?speakingView=1) thuộc mục "Luyện nói"
+  const speakingView =
+    new URLSearchParams(location.search).get("speakingView") === "1";
 
   function NavItem({
     icon,
@@ -335,8 +338,15 @@ export function MainSidebar({
                 label="Khóa học"
                 to="/moderator"
                 active={
-                  path === "/moderator" || path.startsWith("/moderator/courses")
+                  !speakingView &&
+                  (path === "/moderator" || path.startsWith("/moderator/courses"))
                 }
+              />
+              <NavItem
+                icon="speak"
+                label="Luyện nói"
+                to="/moderator/speaking"
+                active={path === "/moderator/speaking" || speakingView}
               />
               <NavItem
                 icon="conj"

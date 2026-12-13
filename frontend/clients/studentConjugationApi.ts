@@ -1,4 +1,5 @@
 import { apiClient } from "../services/api";
+import { studyTimingRequest } from "./gameApi";
 
 /** 0 = Tất cả nhóm, 1–3 = Nhóm 1–3. */
 export type VerbGroupFilter = 0 | 1 | 2 | 3;
@@ -128,6 +129,7 @@ export async function submitConjugationPractice(
   difficulty: DifficultyFilter,
   mode: PracticeMode,
   answers: Record<string, string>,
+  timing?: string,
 ) {
   return (
     await apiClient.post<ConjugationPracticeResult>(`${BASE}/${formId}/submit`, {
@@ -135,6 +137,6 @@ export async function submitConjugationPractice(
       difficulty,
       mode,
       answers,
-    })
+    }, studyTimingRequest(timing))
   ).data;
 }

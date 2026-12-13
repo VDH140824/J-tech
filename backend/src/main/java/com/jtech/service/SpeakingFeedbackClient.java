@@ -51,6 +51,7 @@ public class SpeakingFeedbackClient {
     private final String apiKey;
     private final String model;
     private final Duration timeout;
+    private final GeminiRateLimitTracker rateLimitTracker;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     /** Turned off once the configured model is found to reject thinkingConfig. */
     private volatile boolean sendThinkingConfig = true;
@@ -58,11 +59,13 @@ public class SpeakingFeedbackClient {
     public SpeakingFeedbackClient(ObjectMapper json,
             @Value("${app.speaking.gemini.api-key:}") String apiKey,
             @Value("${app.speaking.gemini.model:gemini-3.8-flash}") String model,
-            @Value("${app.speaking.gemini.timeout-seconds:60}") long timeoutSeconds) {
+            @Value("${app.speaking.gemini.timeout-seconds:60}") long timeoutSeconds,
+            GeminiRateLimitTracker rateLimitTracker) {
         this.json = json;
         this.apiKey = apiKey;
         this.model = model;
         this.timeout = Duration.ofSeconds(timeoutSeconds);
+        this.rateLimitTracker = rateLimitTracker;
     }
 
     /** Reviews what the learner said for script line {@code lineIndex}. */
@@ -269,6 +272,10 @@ public class SpeakingFeedbackClient {
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body), StandardCharsets.UTF_8))
                 .build();
-        return http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        if (response.statusCode() == 429) {
+            rateLimitTracker.record(GeminiRateLimitTracker.Feature.AI_SPEAKING, model);
+        }
+        return response;
     }
 }

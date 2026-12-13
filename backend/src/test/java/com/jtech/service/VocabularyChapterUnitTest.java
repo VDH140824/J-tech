@@ -35,7 +35,8 @@ class VocabularyChapterUnitTest {
         questions,
         links,
         mock(VocabularyService.class),
-        mock(VocabularyExerciseService.class)
+        mock(VocabularyExerciseService.class),
+        new ObjectMapper()
     );
 
     @BeforeEach

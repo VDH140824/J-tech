@@ -14,7 +14,10 @@ export function AdminDashboardTab() {
       const data = await getAdminDashboardStats();
       setStats(data);
     } catch (err: any) {
-      setError(err?.response?.data?.message || "Không thể tải dữ liệu thống kê hệ thống.");
+      setError(
+        err?.response?.data?.message ||
+          "Không thể tải dữ liệu thống kê hệ thống.",
+      );
     } finally {
       setLoading(false);
     }
@@ -52,7 +55,10 @@ export function AdminDashboardTab() {
     );
   }
 
-  const maxGrowthValue = Math.max(...(stats?.userGrowthStats.map((g) => g.value) || [1]), 1);
+  const maxGrowthValue = Math.max(
+    ...(stats?.userGrowthStats.map((g) => g.value) || [1]),
+    1,
+  );
 
   return (
     <div className="admin-page-container">
@@ -61,7 +67,8 @@ export function AdminDashboardTab() {
         <div className="admin-header-titles">
           <h2 className="admin-main-title">Sơ đồ & Thống kê sinh thái</h2>
           <p className="admin-main-subtitle">
-            Tổng quan dữ liệu người dùng, biểu đồ tăng trưởng và trạng thái hệ thống J-Tech.
+            Tổng quan dữ liệu người dùng, biểu đồ tăng trưởng và trạng thái hệ
+            thống J-Tech.
           </p>
         </div>
         <button
@@ -82,9 +89,13 @@ export function AdminDashboardTab() {
           <div className="kpi-icon-bubble bubble-pink">👥</div>
           <div className="kpi-info-group">
             <span className="kpi-title-label">Tổng người dùng</span>
-            <span className="kpi-number-val">{stats?.totalUsers.toLocaleString()}</span>
+            <span className="kpi-number-val">
+              {stats?.totalUsers.toLocaleString()}
+            </span>
             <div className="kpi-sub-pills">
-              <span className="pill-mini pill-mini-success">● {stats?.activeUsers} Hoạt động</span>
+              <span className="pill-mini pill-mini-success">
+                ● {stats?.activeUsers} Hoạt động
+              </span>
               <span className="pill-mini pill-mini-danger">
                 ● {stats?.rejectedUsers} Bị từ chối
               </span>
@@ -97,9 +108,13 @@ export function AdminDashboardTab() {
           <div className="kpi-icon-bubble bubble-green">✅</div>
           <div className="kpi-info-group">
             <span className="kpi-title-label">Đang hoạt động</span>
-            <span className="kpi-number-val">{stats?.activeUsers.toLocaleString()}</span>
+            <span className="kpi-number-val">
+              {stats?.activeUsers.toLocaleString()}
+            </span>
             <div className="kpi-sub-pills">
-              <span className="pill-mini pill-mini-success">Sẵn sàng truy cập</span>
+              <span className="pill-mini pill-mini-success">
+                Sẵn sàng truy cập
+              </span>
             </div>
           </div>
         </div>
@@ -110,11 +125,17 @@ export function AdminDashboardTab() {
           <div className="kpi-info-group">
             <span className="kpi-title-label">Tài khoản bị hạn chế</span>
             <span className="kpi-number-val">
-              {((stats?.lockedUsers || 0) + (stats?.rejectedUsers || 0)).toLocaleString()}
+              {(
+                (stats?.lockedUsers || 0) + (stats?.rejectedUsers || 0)
+              ).toLocaleString()}
             </span>
             <div className="kpi-sub-pills">
-              <span className="pill-mini pill-mini-warning">Khóa: {stats?.lockedUsers}</span>
-              <span className="pill-mini pill-mini-danger">Từ chối: {stats?.rejectedUsers}</span>
+              <span className="pill-mini pill-mini-warning">
+                Khóa: {stats?.lockedUsers}
+              </span>
+              <span className="pill-mini pill-mini-danger">
+                Từ chối: {stats?.rejectedUsers}
+              </span>
             </div>
           </div>
         </div>
@@ -124,7 +145,9 @@ export function AdminDashboardTab() {
           <div className="kpi-icon-bubble bubble-amber">⏳</div>
           <div className="kpi-info-group">
             <span className="kpi-title-label">Chờ duyệt</span>
-            <span className="kpi-number-val">{stats?.pendingUsers.toLocaleString()}</span>
+            <span className="kpi-number-val">
+              {stats?.pendingUsers.toLocaleString()}
+            </span>
             <div className="kpi-sub-pills">
               <span className="pill-mini pill-mini-info">Cần theo dõi</span>
             </div>
@@ -132,24 +155,63 @@ export function AdminDashboardTab() {
         </div>
       </div>
 
+      <div className="admin-chart-card gemini-usage-card">
+        <div className="chart-card-header">
+          <div className="chart-title-group">
+            <h3 className="chart-title">Thống kê sử dụng Gemini</h3>
+            <span className="chart-subtitle">
+              Token cộng dồn từ AI Reading và AI Speaking; rate limit là số phản
+              hồi HTTP 429 J-Tech ghi nhận.
+            </span>
+          </div>
+        </div>
+        <div className="gemini-usage-grid">
+          <div className="gemini-usage-metric">
+            <span className="gemini-usage-label">Tổng token đã sử dụng</span>
+            <strong className="gemini-usage-value">
+              {(stats?.geminiTotalTokens ?? 0).toLocaleString()}
+            </strong>
+            <span className="gemini-usage-detail">
+              Input {(stats?.geminiInputTokens ?? 0).toLocaleString()} · Output{" "}
+              {(stats?.geminiOutputTokens ?? 0).toLocaleString()}
+            </span>
+          </div>
+          <div className="gemini-usage-metric">
+            <span className="gemini-usage-label">Rate limit (HTTP 429)</span>
+            <strong className="gemini-usage-value">
+              {(stats?.geminiRateLimitEvents ?? 0).toLocaleString()}
+            </strong>
+            <span className="gemini-usage-detail">
+              {(stats?.geminiRateLimitEventsLast30Days ?? 0).toLocaleString()}{" "}
+              lần trong 30 ngày qua
+            </span>
+          </div>
+        </div>
+        <p className="gemini-usage-note">
+          Số lần HTTP 429 chỉ được theo dõi từ khi áp dụng migration; đây không
+          phải quota RPM/TPM hoặc quota còn lại của Google.
+        </p>
+      </div>
+
       {/* 3. Bar Chart Card: Tăng trưởng người dùng */}
       <div className="admin-chart-card">
         <div className="chart-card-header">
           <div className="chart-title-group">
             <h3 className="chart-title">📈 Biểu đồ tăng trưởng người dùng</h3>
-            <span className="chart-subtitle">Thống kê theo chu kỳ 6 tháng gần nhất</span>
+            <span className="chart-subtitle">
+              Thống kê theo chu kỳ 6 tháng gần nhất
+            </span>
           </div>
           <span className="chart-realtime-badge">● Thời gian thực</span>
         </div>
 
         <div className="admin-barchart-container">
           {stats?.userGrowthStats.map((item) => {
-            const heightPercent = Math.round((item.value / maxGrowthValue) * 100);
+            const heightPercent = Math.round(
+              (item.value / maxGrowthValue) * 100,
+            );
             return (
-              <div
-                key={item.label}
-                className="barchart-column"
-              >
+              <div key={item.label} className="barchart-column">
                 <span className="barchart-tooltip">{item.value}</span>
                 <div className="barchart-track">
                   <div
@@ -168,7 +230,9 @@ export function AdminDashboardTab() {
       <div className="admin-chart-card">
         <div className="chart-card-header">
           <div className="chart-title-group">
-            <h3 className="chart-title">🛡️ Phân bổ trạng thái tài khoản hệ thống</h3>
+            <h3 className="chart-title">
+              🛡️ Phân bổ trạng thái tài khoản hệ thống
+            </h3>
             <span className="chart-subtitle">
               Chi tiết mức độ phân bổ quyền & an toàn tài khoản
             </span>
