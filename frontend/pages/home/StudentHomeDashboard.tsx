@@ -2,10 +2,19 @@ import { useEffect, type ReactNode } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
 import { getCourses } from "../../api/courseApi";
-import { getStudentChapters, type StudentChapterList, type StudentLesson } from "../../api/studentChapterApi";
+import {
+  getStudentChapters,
+  type StudentChapterList,
+  type StudentLesson,
+} from "../../api/studentChapterApi";
 import { getStreakSummary } from "../../api/streakApi";
 import { getEnrolledClasses } from "../../api/classApi";
-import { getCoinBalance, getCourseTestStatuses, getLastLesson } from "../../api/studentHomeApi";
+import {
+  getCoinBalance,
+  getCourseReadingStats,
+  getCourseTestStatuses,
+  getLastLesson,
+} from "../../api/studentHomeApi";
 import { useAuthStore } from "../../store/authStore";
 import { parseLessonDocuments } from "../../utils/lessonDocuments";
 import "./StudentHomeDashboard.css";
@@ -23,9 +32,11 @@ const SKILLS: ReadonlyArray<{ type: string; name: string; color: string }> = [
   { type: "LISTENING", name: "Nghe hiểu", color: "#0891B2" },
   { type: "READING", name: "Đọc hiểu", color: "#DB2777" },
 ];
-const SKILL_NAME: Record<string, string> = Object.fromEntries(SKILLS.map((s) => [s.type, s.name]));
-// Khung "Tiến độ" ở trang chủ không hiển thị Đọc hiểu
-const PROGRESS_SKILLS = SKILLS.filter((s) => s.type !== "READING");
+const SKILL_NAME: Record<string, string> = Object.fromEntries(
+  SKILLS.map((s) => [s.type, s.name]),
+);
+// Khung "Tiến độ" ở trang chủ hiển thị đủ 5 kỹ năng (có Đọc hiểu)
+const PROGRESS_SKILLS = SKILLS;
 const WEEK = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 
 // ===== Biểu tượng (SVG nét, không dùng emoji) =====
@@ -34,8 +45,17 @@ const path: Record<string, ReactNode> = {
 };
 function Icon({ name, size = 20 }: { name: string; size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       {path[name]}
     </svg>
   );
@@ -48,15 +68,24 @@ type Section = { lesson: StudentLesson; chapterId: number; chapterNo: number };
 function sectionsOf(data: StudentChapterList | undefined): Section[] {
   return (data?.chapters ?? []).flatMap((chapter) =>
     chapter.lessons.flatMap((lesson) =>
-      (lesson.skillType === "KANJI" ? parseLessonDocuments(lesson.documents).map(() => lesson) : [lesson]).map(
-        (l) => ({ lesson: l, chapterId: chapter.id, chapterNo: chapter.chapterNo }),
-      ),
+      (lesson.skillType === "KANJI"
+        ? parseLessonDocuments(lesson.documents).map(() => lesson)
+        : [lesson]
+      ).map((l) => ({
+        lesson: l,
+        chapterId: chapter.id,
+        chapterNo: chapter.chapterNo,
+      })),
     ),
   );
 }
 function count(items: Section[]) {
   const done = items.filter((s) => s.lesson.completed).length;
-  return { done, total: items.length, percent: items.length ? Math.round((done / items.length) * 100) : 0 };
+  return {
+    done,
+    total: items.length,
+    percent: items.length ? Math.round((done / items.length) * 100) : 0,
+  };
 }
 
 /** Đường dẫn mở một phần học — giống CoursePage. */
@@ -75,7 +104,13 @@ function lessonLink(courseId: number, s: Section) {
 
 function greeting() {
   const hour = new Date().getHours();
-  return hour < 11 ? "Chào buổi sáng" : hour < 14 ? "Chào buổi trưa" : hour < 18 ? "Chào buổi chiều" : "Chào buổi tối";
+  return hour < 11
+    ? "Chào buổi sáng"
+    : hour < 14
+      ? "Chào buổi trưa"
+      : hour < 18
+        ? "Chào buổi chiều"
+        : "Chào buổi tối";
 }
 
 /** Các ngày trong tuần hiện tại (T2 → CN) theo định dạng yyyy-mm-dd của server. */
@@ -99,18 +134,33 @@ export function StudentHomeDashboard() {
   const progress = useQueries({
     queries: (courses.data ?? []).map((course) => ({
       queryKey: ["learning-progress", user?.id, course.id],
-      queryFn: ({ signal }: { signal: AbortSignal }) => getStudentChapters(course.id, signal),
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        getStudentChapters(course.id, signal),
     })),
   });
-  const streak = useQuery({ queryKey: ["progress-streak", user?.id], queryFn: getStreakSummary });
+  const streak = useQuery({
+    queryKey: ["progress-streak", user?.id],
+    queryFn: getStreakSummary,
+  });
   // Dùng chung cache với chip xu ở thanh trên cùng
-  useQuery({ queryKey: ["home-coin-balance", user?.id], queryFn: getCoinBalance });
-  const classes = useQuery({ queryKey: ["home-enrolled-classes", user?.id], queryFn: getEnrolledClasses });
+  useQuery({
+    queryKey: ["home-coin-balance", user?.id],
+    queryFn: getCoinBalance,
+  });
+  const classes = useQuery({
+    queryKey: ["home-enrolled-classes", user?.id],
+    queryFn: getEnrolledClasses,
+  });
 
   // Khóa đang học: khóa đã học một phần mà chưa xong; không có thì khóa đầu tiên còn bài chưa học.
   const courseStats = (courses.data ?? []).map((course, i) => {
     const sections = sectionsOf(progress[i]?.data);
-    return { course, sections, ...count(sections), loading: progress[i]?.isLoading ?? true };
+    return {
+      course,
+      sections,
+      ...count(sections),
+      loading: progress[i]?.isLoading ?? true,
+    };
   });
   // Bài học người học hoạt động gần nhất → "Tiếp tục học" mở đúng bài đó.
   const lastLesson = useQuery({
@@ -120,7 +170,9 @@ export function StudentHomeDashboard() {
   const lastStat = lastLesson.data
     ? courseStats.find((c) => c.course.id === lastLesson.data?.courseId)
     : undefined;
-  const lastSection = lastStat?.sections.find((s) => s.lesson.id === lastLesson.data?.lessonId);
+  const lastSection = lastStat?.sections.find(
+    (s) => s.lesson.id === lastLesson.data?.lessonId,
+  );
   // Chưa học gì (hoặc bài gần nhất không còn xuất bản): khóa đã học một phần mà chưa xong,
   // không có thì khóa đầu tiên còn bài chưa học; mở phần học đầu tiên chưa hoàn thành.
   const current = lastSection
@@ -128,22 +180,30 @@ export function StudentHomeDashboard() {
     : (courseStats.find((c) => c.done > 0 && c.done < c.total) ??
       courseStats.find((c) => c.done < c.total) ??
       courseStats[0]);
-  const next = lastSection ?? current?.sections.find((s) => !s.lesson.completed);
+  const next =
+    lastSection ?? current?.sections.find((s) => !s.lesson.completed);
   const nextLesson = next?.lesson;
 
-  // Mini test của khóa đang học (chưa có Test chương nên không đếm)
+  // Đọc hiểu AI của khóa đang học: số bài đạt / số bài đã tạo (khóa không có bài học Đọc hiểu)
+  const readings = useQuery({
+    queryKey: ["home-reading-stats", user?.id, current?.course.id],
+    queryFn: ({ signal }) => getCourseReadingStats(current!.course.id, signal),
+    enabled: current !== undefined,
+  });
+
+  // Mini test / Test chương của khóa đang học
   const tests = useQuery({
     queryKey: ["home-test-status", user?.id, current?.course.id],
     queryFn: ({ signal }) => getCourseTestStatuses(current!.course.id, signal),
     enabled: current !== undefined,
   });
-  const testParts = (["MINI_TEST"] as const).map((type) => {
+  const testParts = (["MINI_TEST", "CHAPTER_TEST"] as const).map((type) => {
     const list = (tests.data ?? []).filter((t) => t.testType === type);
     const done = list.filter((t) => t.passed).length; // số bài đã đạt
     return {
       type,
-      name: "Mini test",
-      color: "#7C3AED",
+      name: type === "MINI_TEST" ? "Mini test" : "Test chương",
+      color: type === "MINI_TEST" ? "#7C3AED" : "#475569",
       done,
       total: list.length,
       percent: list.length ? Math.round((done / list.length) * 100) : 0,
@@ -155,7 +215,9 @@ export function StudentHomeDashboard() {
         (t) =>
           t.testType === "MINI_TEST" &&
           (t.lessonId === nextLesson.id ||
-            (t.lessonId === null && t.chapterId === next?.chapterId && t.skill === nextLesson.skillType)),
+            (t.lessonId === null &&
+              t.chapterId === next?.chapterId &&
+              t.skill === nextLesson.skillType)),
       )
     : undefined;
 
@@ -163,7 +225,9 @@ export function StudentHomeDashboard() {
   const location = useLocation();
   useEffect(() => {
     if (location.hash === "#khoa-hoc" && !courses.isLoading)
-      document.getElementById("khoa-hoc")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      document
+        .getElementById("khoa-hoc")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [location.hash, courses.isLoading]);
 
   return (
@@ -179,8 +243,8 @@ export function StudentHomeDashboard() {
               {nextLesson && lastSection
                 ? `Lần trước bạn học ${SKILL_NAME[nextLesson.skillType]?.toLowerCase() ?? "bài"} Bài ${nextLesson.lessonNo}, học tiếp nhé.`
                 : nextLesson
-                ? `Hôm nay học tiếp ${SKILL_NAME[nextLesson.skillType]?.toLowerCase() ?? "bài"} Bài ${nextLesson.lessonNo} nhé.`
-                : "Chọn một khóa học để bắt đầu nhé."}
+                  ? `Hôm nay học tiếp ${SKILL_NAME[nextLesson.skillType]?.toLowerCase() ?? "bài"} Bài ${nextLesson.lessonNo} nhé.`
+                  : "Chọn một khóa học để bắt đầu nhé."}
             </p>
           </div>
         </div>
@@ -195,20 +259,30 @@ export function StudentHomeDashboard() {
             <>
               <div className="sh-continue-text">
                 <span className="sh-eyebrow">
-                  {nextLesson ? "TIẾP TỤC HỌC" : "ĐÃ HOÀN THÀNH"} · {current.course.name.toUpperCase()}
+                  {nextLesson ? "TIẾP TỤC HỌC" : "ĐÃ HOÀN THÀNH"} ·{" "}
+                  {current.course.name.toUpperCase()}
                   {next ? ` · CHƯƠNG ${next.chapterNo}` : ""}
                 </span>
                 <h2 id="sh-continue-title">
-                  {nextLesson ? nextLesson.title : `Bạn đã hoàn thành ${current.course.name}`}
+                  {nextLesson
+                    ? nextLesson.title
+                    : `Bạn đã hoàn thành ${current.course.name}`}
                 </h2>
                 {nextLesson && (
                   <div className="sh-tags">
-                    <span>{SKILL_NAME[nextLesson.skillType] ?? nextLesson.skillType}</span>
                     <span>
-                      {nextLesson.itemCount} nội dung · {nextLesson.exerciseCount} bài tập
+                      {SKILL_NAME[nextLesson.skillType] ?? nextLesson.skillType}
+                    </span>
+                    <span>
+                      {nextLesson.itemCount} nội dung ·{" "}
+                      {nextLesson.exerciseCount} bài tập
                     </span>
                     {lessonMiniTest && (
-                      <span className={lessonMiniTest.passed ? "sh-tag-pass" : "sh-tag-test"}>
+                      <span
+                        className={
+                          lessonMiniTest.passed ? "sh-tag-pass" : "sh-tag-test"
+                        }
+                      >
                         {lessonMiniTest.passed
                           ? "Mini test đã đạt"
                           : lessonMiniTest.attempted
@@ -219,15 +293,29 @@ export function StudentHomeDashboard() {
                   </div>
                 )}
                 <div className="sh-continue-actions">
-                  <Link className="sh-btn-light" to={next ? lessonLink(current.course.id, next) : `/courses/${current.course.id}`}>
-                    {nextLesson ? "Học tiếp" : "Ôn tập khóa học"} <Icon name="arrow" size={18} />
+                  <Link
+                    className="sh-btn-light"
+                    to={
+                      next
+                        ? lessonLink(current.course.id, next)
+                        : `/courses/${current.course.id}`
+                    }
+                  >
+                    {nextLesson ? "Học tiếp" : "Ôn tập khóa học"}{" "}
+                    <Icon name="arrow" size={18} />
                   </Link>
                   {lessonMiniTest && next && !lessonMiniTest.passed ? (
-                    <Link className="sh-btn-ghost" to={lessonLink(current.course.id, next)}>
+                    <Link
+                      className="sh-btn-ghost"
+                      to={lessonLink(current.course.id, next)}
+                    >
                       Làm Mini test
                     </Link>
                   ) : (
-                    <Link className="sh-btn-ghost" to={`/courses/${current.course.id}${next ? `#chapter-${next.chapterId}` : ""}`}>
+                    <Link
+                      className="sh-btn-ghost"
+                      to={`/courses/${current.course.id}${next ? `#chapter-${next.chapterId}` : ""}`}
+                    >
                       Xem khóa học
                     </Link>
                   )}
@@ -237,7 +325,9 @@ export function StudentHomeDashboard() {
                 className="sh-donut"
                 role="img"
                 aria-label={`Hoàn thành ${current.course.name}: ${current.percent}%`}
-                style={{ background: `conic-gradient(#5EEAD4 0 ${current.percent}%, rgba(255,255,255,.15) ${current.percent}% 100%)` }}
+                style={{
+                  background: `conic-gradient(#5EEAD4 0 ${current.percent}%, rgba(255,255,255,.15) ${current.percent}% 100%)`,
+                }}
               >
                 <div>
                   <strong>{current.percent}%</strong>
@@ -249,7 +339,11 @@ export function StudentHomeDashboard() {
         </section>
 
         {/* Khóa học */}
-        <section className="sh-section" id="khoa-hoc" aria-labelledby="sh-courses-title">
+        <section
+          className="sh-section"
+          id="khoa-hoc"
+          aria-labelledby="sh-courses-title"
+        >
           <div className="sh-section-head">
             <h2 id="sh-courses-title">Khóa học</h2>
             <Link to="/progress">Xem tiến độ</Link>
@@ -257,16 +351,28 @@ export function StudentHomeDashboard() {
           {courses.isError ? (
             <p role="alert" className="sh-muted">
               Không tải được khóa học.{" "}
-              <button type="button" className="sh-link-btn" onClick={() => void courses.refetch()}>
+              <button
+                type="button"
+                className="sh-link-btn"
+                onClick={() => void courses.refetch()}
+              >
                 Thử lại
               </button>
             </p>
           ) : (
             <div className="sh-courses">
               {/* Bảng chữ cái: học trước khi vào khóa học */}
-              <Link to="/kana" state={{ from: "/home#khoa-hoc" }} className="sh-card sh-course">
+              <Link
+                to="/kana"
+                state={{ from: "/home#khoa-hoc" }}
+                className="sh-card sh-course"
+              >
                 <div className="sh-course-head">
-                  <span className="sh-course-mark sh-mark-3" aria-hidden="true" lang="ja">
+                  <span
+                    className="sh-course-mark sh-mark-3"
+                    aria-hidden="true"
+                    lang="ja"
+                  >
                     あ
                   </span>
                   <div>
@@ -280,9 +386,16 @@ export function StudentHomeDashboard() {
                 </div>
               </Link>
               {courseStats.map(({ course, done, total, percent }, i) => (
-                <Link key={course.id} to={`/courses/${course.id}`} className="sh-card sh-course">
+                <Link
+                  key={course.id}
+                  to={`/courses/${course.id}`}
+                  className="sh-card sh-course"
+                >
                   <div className="sh-course-head">
-                    <span className={`sh-course-mark sh-mark-${i % 4}`} aria-hidden="true">
+                    <span
+                      className={`sh-course-mark sh-mark-${i % 4}`}
+                      aria-hidden="true"
+                    >
                       {String(i + 1).padStart(2, "0")}
                     </span>
                     <div>
@@ -291,8 +404,14 @@ export function StudentHomeDashboard() {
                         {course.chapterCount} chương · {total} phần học
                       </small>
                     </div>
-                    <span className={`sh-badge ${done === 0 ? "sh-badge--idle" : ""}`}>
-                      {done === 0 ? "Chưa bắt đầu" : done === total ? "Hoàn thành" : "Đang học"}
+                    <span
+                      className={`sh-badge ${done === 0 ? "sh-badge--idle" : ""}`}
+                    >
+                      {done === 0
+                        ? "Chưa bắt đầu"
+                        : done === total
+                          ? "Hoàn thành"
+                          : "Đang học"}
                     </span>
                   </div>
                   <div>
@@ -315,22 +434,63 @@ export function StudentHomeDashboard() {
 
       <aside className="sh-aside" aria-label="Tiến độ và hoạt động">
         {/* Tiến độ khóa đang học theo kỹ năng */}
-        <section className="sh-card sh-panel" aria-labelledby="sh-progress-title">
+        <section
+          className="sh-card sh-panel"
+          aria-labelledby="sh-progress-title"
+        >
           <div className="sh-section-head">
-            <h2 id="sh-progress-title">Tiến độ {current?.course.name ?? "khóa học"}</h2>
-            <Link to={current ? `/progress?courseId=${current.course.id}` : "/progress"}>Xem chi tiết</Link>
+            <h2 id="sh-progress-title">
+              Tiến độ {current?.course.name ?? "khóa học"}
+            </h2>
+            <Link
+              to={
+                current
+                  ? `/progress?courseId=${current.course.id}`
+                  : "/progress"
+              }
+            >
+              Xem chi tiết
+            </Link>
           </div>
           {PROGRESS_SKILLS.map((skill) => {
-            const items = (current?.sections ?? []).filter((s) => s.lesson.skillType === skill.type);
+            const items = (current?.sections ?? []).filter(
+              (s) => s.lesson.skillType === skill.type,
+            );
             const c = count(items);
+            if (skill.type === "READING") {
+              const r = readings.data;
+              const percent =
+                r && r.total ? Math.round((r.passed / r.total) * 100) : 0;
+              return (
+                <div key={skill.type} className="sh-skill">
+                  <div className="sh-bar-label">
+                    <span>{skill.name}</span>
+                    <span className="sh-muted">
+                      {r && r.total
+                        ? `${r.passed} / ${r.total} bài`
+                        : "Chưa làm"}
+                    </span>
+                  </div>
+                  <div className="sh-bar sh-bar--thin">
+                    <span
+                      style={{ width: `${percent}%`, background: skill.color }}
+                    />
+                  </div>
+                </div>
+              );
+            }
             return (
               <div key={skill.type} className="sh-skill">
                 <div className="sh-bar-label">
                   <span>{skill.name}</span>
-                  <span className="sh-muted">{c.total ? `${c.done} / ${c.total}` : "Chưa có"}</span>
+                  <span className="sh-muted">
+                    {c.total ? `${c.done} / ${c.total}` : "Chưa có"}
+                  </span>
                 </div>
                 <div className="sh-bar sh-bar--thin">
-                  <span style={{ width: `${c.percent}%`, background: skill.color }} />
+                  <span
+                    style={{ width: `${c.percent}%`, background: skill.color }}
+                  />
                 </div>
               </div>
             );
@@ -339,14 +499,25 @@ export function StudentHomeDashboard() {
             <div key={part.type} className="sh-skill">
               <div className="sh-bar-label">
                 <span>{part.name}</span>
-                <span className="sh-muted">{part.total ? `${part.done} / ${part.total} bài` : "Chưa có"}</span>
+                <span className="sh-muted">
+                  {part.total ? `${part.done} / ${part.total} bài` : "Chưa có"}
+                </span>
               </div>
               <div className="sh-bar sh-bar--thin">
-                <span style={{ width: `${part.percent}%`, background: part.color }} />
+                <span
+                  style={{ width: `${part.percent}%`, background: part.color }}
+                />
               </div>
             </div>
           ))}
-          <Link className="sh-panel-link" to={current ? `/progress/tests?courseId=${current.course.id}` : "/progress/tests"}>
+          <Link
+            className="sh-panel-link"
+            to={
+              current
+                ? `/progress/tests?courseId=${current.course.id}`
+                : "/progress/tests"
+            }
+          >
             Xem kết quả bài kiểm tra →
           </Link>
         </section>
@@ -355,7 +526,9 @@ export function StudentHomeDashboard() {
         <section className="sh-card sh-panel" aria-labelledby="sh-streak-title">
           <div className="sh-section-head">
             <h2 id="sh-streak-title">Chuỗi ngày học</h2>
-            <strong className="sh-streak-count">{streak.data?.currentStreak ?? 0} ngày</strong>
+            <strong className="sh-streak-count">
+              {streak.data?.currentStreak ?? 0} ngày
+            </strong>
           </div>
           {streak.data && (
             <ol className="sh-week" aria-label="Tuần này">
@@ -364,7 +537,11 @@ export function StudentHomeDashboard() {
                 const isToday = d.iso === streak.data.today;
                 return (
                   <li key={d.iso} className={isToday ? "is-today" : ""}>
-                    <span className={learned ? "is-learned" : isToday ? "is-pending" : ""} />
+                    <span
+                      className={
+                        learned ? "is-learned" : isToday ? "is-pending" : ""
+                      }
+                    />
                     {d.label}
                   </li>
                 );
@@ -375,7 +552,8 @@ export function StudentHomeDashboard() {
             {streak.data?.learningDays.includes(streak.data.today)
               ? "Hôm nay bạn đã học rồi."
               : "Học một nội dung hôm nay để giữ chuỗi."}
-            {streak.data?.nextMilestone && ` Mốc thưởng tiếp theo: ${streak.data.nextMilestone.targetDays} ngày.`}
+            {streak.data?.nextMilestone &&
+              ` Mốc thưởng tiếp theo: ${streak.data.nextMilestone.targetDays} ngày.`}
           </p>
         </section>
 
@@ -393,8 +571,14 @@ export function StudentHomeDashboard() {
             <p className="sh-muted sh-small">Bạn chưa tham gia lớp học nào.</p>
           ) : (
             classes.data.slice(0, 3).map((c) => (
-              <Link key={c.id} to={`/classes/${c.id}/posts`} className="sh-class">
-                <span className="sh-class-mark">{c.code.slice(0, 2).toUpperCase()}</span>
+              <Link
+                key={c.id}
+                to={`/classes/${c.id}/posts`}
+                className="sh-class"
+              >
+                <span className="sh-class-mark">
+                  {c.code.slice(0, 2).toUpperCase()}
+                </span>
                 <span>
                   <strong>{c.code}</strong>
                   <small>
