@@ -58,10 +58,12 @@ public class AdminStatsServiceImpl implements AdminStatsService {
         Map<String, Object> rateLimits = jdbc.queryForMap("""
                 SELECT COUNT(*) AS total,
                        COALESCE(SUM(CASE
-                         WHEN occurred_at >= DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 30 DAY) THEN 1
+                         WHEN created_at >= DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 30 DAY) THEN 1
                          ELSE 0
                        END), 0) AS last_30_days
-                FROM gemini_rate_limit_event
+                FROM audit_log
+                WHERE entity_type = 'GEMINI'
+                  AND action = 'GEMINI_RATE_LIMIT'
                 """);
         stats.setGeminiRateLimitEvents(((Number) rateLimits.get("total")).longValue());
         stats.setGeminiRateLimitEventsLast30Days(((Number) rateLimits.get("last_30_days")).longValue());
