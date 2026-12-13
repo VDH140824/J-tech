@@ -75,7 +75,7 @@ export function KanjiFruitGame({ title, cards, onExit, onComplete }: {
   title: string;
   cards: KanjiFruitCard[];
   onExit: () => void;
-  onComplete: (result: { sessionId: string; correctCount: number; totalCount: number; score: number }) => Promise<StudentGameResult>;
+  onComplete: (result: { sessionId: string; correctCount: number; totalCount: number; score: number; studyTiming: string }) => Promise<StudentGameResult>;
 }) {
   const [round, setRound] = useState<KanjiFruitRound>(() => startKanjiFruitRound(cards));
   const [rewardMessage, setRewardMessage] = useState("");
@@ -83,6 +83,7 @@ export function KanjiFruitGame({ title, cards, onExit, onComplete }: {
   const queryClient = useQueryClient();
   const sessionId = useRef(createGameSessionId());
   const submittedSession = useRef("");
+  const playingMilliseconds = useRef(0);
   const [slashing, setSlashing] = useState(false);
   const [musicEnabled, setMusicEnabled] = useState(false);
   const [musicError, setMusicError] = useState(false);
@@ -103,11 +104,20 @@ export function KanjiFruitGame({ title, cards, onExit, onComplete }: {
   roundRef.current = round;
 
   useEffect(() => {
+    if (round.phase !== "playing") return;
+    const startedAt = performance.now();
+    return () => { playingMilliseconds.current += performance.now() - startedAt; };
+  }, [round.phase]);
+
+  useEffect(() => {
     if (round.phase !== "finished" || submittedSession.current === sessionId.current) return;
     const submittingSession = sessionId.current;
     submittedSession.current = submittingSession;
     setRewardMessage("Đang lưu thành tích…");
-    void onComplete({ sessionId: sessionId.current, correctCount: round.answered, totalCount: cards.length, score: round.score })
+    void onComplete({
+      sessionId: submittingSession, correctCount: round.answered, totalCount: cards.length, score: round.score,
+      studyTiming: `${submittingSession}:${Math.floor(playingMilliseconds.current / 1000)}`,
+    })
       .then((result) => {
         void queryClient.invalidateQueries({ queryKey: ["game-leaderboard", "KANJI_FRUIT"] });
         if (sessionId.current !== submittingSession) return;
@@ -318,6 +328,7 @@ export function KanjiFruitGame({ title, cards, onExit, onComplete }: {
                   const next = startKanjiFruitRound(cards);
                   sessionId.current = createGameSessionId();
                   submittedSession.current = "";
+                  playingMilliseconds.current = 0;
                   setRewardMessage("");
                   setLeaderboardReady(false);
                   roundRef.current = next;

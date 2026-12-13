@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createStudyTimer } from "../../api/gameApi";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   checkGrammarExercise,
@@ -162,6 +163,10 @@ export function StudentGrammarExercise({
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
   const questions = query.data?.questions ?? [];
+  const finishTiming = useRef<ReturnType<typeof createStudyTimer>>();
+  useEffect(() => {
+    finishTiming.current = query.dataUpdatedAt ? createStudyTimer() : undefined;
+  }, [lesson.id, query.dataUpdatedAt]);
   const answered = questions.filter((q) => (answers[q.id] ?? "").trim() !== "" && answers[q.id] !== "{}").length;
 
   const check = async () => {
@@ -172,6 +177,7 @@ export function StudentGrammarExercise({
         lesson.id,
         questions.map((q) => q.id),
         answers,
+        finishTiming.current?.(),
       );
       setResult(checked);
       // Cập nhật tiến độ (trang chủ, /progress, tab Tài liệu) và chuỗi ngày học

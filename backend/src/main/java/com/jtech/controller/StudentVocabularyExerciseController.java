@@ -46,12 +46,13 @@ public class StudentVocabularyExerciseController {
     public VocabularyTestResponse.Result submit(
         @PathVariable Long lessonId,
         @Valid @RequestBody Submission submission,
-        Authentication authentication
+        Authentication authentication, @RequestHeader(name = "X-Study-Timing", required = false) String timing
     ) {
         long studentId = access.actor(authentication, "STUDENT").getUserId();
         var result = service.submitExercise(lessonId, submission.questionIds(), submission.answers(), authentication);
         // Bài tập không có đề riêng: lưu lượt luyện tập (practice_attempt) theo bài học.
         activities.recordExerciseCompletion(studentId, lessonId, lessonId, result, submission.answers());
+        activities.recordClientDuration(studentId, timing);
         return result;
     }
 

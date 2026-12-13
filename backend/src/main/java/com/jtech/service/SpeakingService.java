@@ -233,6 +233,10 @@ public class SpeakingService {
                 review == null ? 0 : review.outputTokens(), sessionId);
         Session completed = session(sessionId, session.userId());
         if (activities != null) activities.recordSpeakingCompletion(completed.userId(), sessionId, completed.endedAt());
+        if (activities != null) {
+            activities.recordSessionDuration(completed.userId(), "SPEAKING:" + sessionId,
+                completed.startedAt(), completed.endedAt());
+        }
         awardSpeakingCoins(completed);
         return result(completed);
     }
@@ -274,13 +278,13 @@ public class SpeakingService {
     }
 
     private record Session(long id, long userId, long scenarioId, String status, String overallFeedback,
-            java.time.LocalDateTime endedAt,
+            java.time.LocalDateTime startedAt, java.time.LocalDateTime endedAt,
             List<TurnResult> turns, SpeakingFeedbackClient.Context context) {}
 
     /** Loads a session of {@code userId}; another learner's session is reported as not found. */
     private Session session(long sessionId, long userId) {
         var sessions = jdbc.query("""
-                SELECT s.id, s.user_id, s.scenario_id, s.status, s.overall_feedback, s.ended_at, s.turns_data, s.swapped,
+                SELECT s.id, s.user_id, s.scenario_id, s.status, s.overall_feedback, s.started_at, s.ended_at, s.turns_data, s.swapped,
                   sc.title, sc.situation, sc.ai_role, sc.student_role, sc.sample_script
                 FROM speaking_session s JOIN speaking_scenario sc ON sc.id = s.scenario_id
                 WHERE s.id = ? AND s.user_id = ?
@@ -296,6 +300,7 @@ public class SpeakingService {
                             rs.getString("ai_role"), rs.getString("student_role"), script);
             return new Session(rs.getLong("id"), rs.getLong("user_id"), rs.getLong("scenario_id"),
                     rs.getString("status"), rs.getString("overall_feedback"),
+                    rs.getObject("started_at", java.time.LocalDateTime.class),
                     rs.getTimestamp("ended_at") == null ? null : rs.getTimestamp("ended_at").toLocalDateTime(),
                     readTurns(rs.getString("turns_data")),
                     context);

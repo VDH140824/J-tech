@@ -92,7 +92,7 @@ function StreakLeaderboard({ entries, currentUserId }: { entries: StreakLeaderbo
         </div>)}
       </div>
       <div className="streak-rank-table-wrap"><table className="streak-rank-table">
-        <thead><tr><th>Hạng</th><th>Người dùng</th><th>Chuỗi ngày học</th><th>Tổng số ngày học</th><th>Thời gian đăng nhập</th></tr></thead>
+        <thead><tr><th>Hạng</th><th>Người dùng</th><th>Chuỗi ngày học</th><th>Tổng số ngày học</th><th>Thời gian học đã ghi nhận</th></tr></thead>
         <tbody>{entries.map(entry => <tr className={entry.userId === currentUserId ? "current-user" : ""} key={entry.userId}>
           <td>{entry.rank}</td><td><div className="streak-rank-user">
             {entry.avatarUrl ? <img src={entry.avatarUrl} alt="" /> : <span className="fallback">{entry.fullName.charAt(0).toUpperCase()}</span>}

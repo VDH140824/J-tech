@@ -1,4 +1,5 @@
 import { apiClient } from "../services/api";
+import { studyTimingRequest } from "./gameApi";
 import { isAxiosError } from "axios";
 import type { GrammarAttempt, GrammarAttemptResult, GrammarMiniTestInfo } from "./studentGrammarApi";
 
@@ -73,11 +74,12 @@ export async function getStudentVocabularyExercise(lessonId: number, signal: Abo
 export async function submitStudentVocabularyExercise(
   exercise: StudentVocabularyExercise,
   answers: Record<string, string>,
+  timing?: string,
 ) {
   return (await apiClient.post<ExerciseResult>(`/lessons/${exercise.id}/vocabulary-exercise/submit`, {
     questionIds: exercise.questions.map((question) => question.id),
     answers,
-  })).data;
+  }, studyTimingRequest(timing))).data;
 }
 
 const base = "/moderator/vocabulary";

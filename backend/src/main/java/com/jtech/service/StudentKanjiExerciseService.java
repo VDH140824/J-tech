@@ -102,6 +102,11 @@ public class StudentKanjiExerciseService {
 
     @Transactional
     public Result submit(Principal p, long lessonId, List<Long> questionIds, Map<Long, Answer> answers) {
+        return submit(p, lessonId, questionIds, answers, null);
+    }
+
+    @Transactional
+    public Result submit(Principal p, long lessonId, List<Long> questionIds, Map<Long, Answer> answers, String timing) {
         if (!requireDocument(p, lessonId)) throw new ResponseStatusException(HttpStatus.CONFLICT, "Tài liệu chưa có bộ bài tập riêng.");
         var byId = new HashMap<Long, Question>();
         for (var q : bank(lessonId)) byId.put(q.getId(), q);
@@ -120,8 +125,12 @@ public class StudentKanjiExerciseService {
             return new Review(q.getId(), ok, correct.correctAnswer(), correct.matches(), q.getExplanation());
         }).toList();
         Result result = new Result((int) reviews.stream().filter(Review::correct).count(), reviews.size(), reviews);
-        if (activities != null) activities.recordKanjiExerciseCompletion(access.actor(p, "STUDENT").getUserId(), lessonId,
-            java.time.LocalDateTime.now(StreakService.LEARNING_ZONE));
+        if (activities != null) {
+            long studentId = access.actor(p, "STUDENT").getUserId();
+            activities.recordKanjiExerciseCompletion(studentId, lessonId,
+                java.time.LocalDateTime.now(StreakService.LEARNING_ZONE));
+            activities.recordClientDuration(studentId, timing);
+        }
         return result;
     }
 

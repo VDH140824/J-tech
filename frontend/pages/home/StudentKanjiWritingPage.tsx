@@ -12,8 +12,8 @@ const strokeColors = ["#dd4935", "#2689cc", "#e68a00", "#249b57", "#804fbb", "#b
 const noStrokes: string[] = [];
 type WritingMode = "recall" | "trace";
 const feedbackText = {
-  order: "Nét này giống một nét ở vị trí khác trong thứ tự viết. Hãy thử lại nét hiện tại.",
-  direction: "Bạn viết ngược hướng. Hãy bắt đầu ở đầu nét như trong mẫu và thử lại.",
+  order: "Sai thứ tự nét. Hãy thử lại.",
+  direction: "Bạn viết ngược hướng. Hãy xem lại bản mẫu.",
   tap: "Hãy kéo chuột hoặc ngón tay để tạo một nét.",
 };
 

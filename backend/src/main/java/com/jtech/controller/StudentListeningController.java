@@ -35,8 +35,8 @@ public class StudentListeningController {
 
     @PostMapping("/{lessonId}/submit")
     public ListeningResponses.Result submit(@PathVariable Long lessonId, @RequestBody ListeningSubmitRequest request,
-            Principal principal) {
-        return service.submit(lessonId, studentId(principal), request);
+            Principal principal, @RequestHeader(name = "X-Study-Timing", required = false) String timing) {
+        return service.submit(lessonId, studentId(principal), request, timing);
     }
 
     private long studentId(Principal principal) {

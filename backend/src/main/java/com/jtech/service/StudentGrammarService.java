@@ -109,6 +109,12 @@ public class StudentGrammarService {
     @Transactional
     public StudentGrammarResponse.ExerciseResult checkExercise(long lessonId, List<Long> questionIds,
                                                                Map<String, String> answers, String email) {
+        return checkExercise(lessonId, questionIds, answers, email, null);
+    }
+
+    @Transactional
+    public StudentGrammarResponse.ExerciseResult checkExercise(long lessonId, List<Long> questionIds,
+            Map<String, String> answers, String email, String timing) {
         requireLesson(lessonId);
         long userId = userId(email);
         List<QuestionRow> pool = queries.exerciseQuestions(lessonId);
@@ -130,6 +136,7 @@ public class StudentGrammarService {
                 activity.recordContentCompletion(userId, ContentType.GRAMMAR, g.id());
             }
         }
+        activity.recordClientDuration(userId, timing);
         StudentGrammarQueryRepository.SectionProgress after = queries.sectionProgress(userId, lessonId);
         return new StudentGrammarResponse.ExerciseResult(graded.correctCount(), graded.totalQuestions(), graded.score(),
                 after.completed(), !wasCompleted, after.bestScore(), graded.results());

@@ -5,6 +5,7 @@ import com.jtech.repository.*;
 import com.jtech.repository.LearningProgressRepository.ContentType;
 import java.time.*;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,6 +21,32 @@ public class LearningActivityService {
     public LearningActivityService(LearningProgressRepository progress, UserStreakRepository days,
             UserRewardBalanceRepository balances, StreakMilestoneService milestones) {
         this.progress = progress; this.days = days; this.balances = balances; this.milestones = milestones;
+    }
+
+    @Transactional
+    public void recordClientDuration(long studentId, String timing) {
+        if (timing == null || timing.length() > 48) return;
+        String[] parts = timing.split(":", -1);
+        if (parts.length != 2) return;
+        String roundId;
+        long seconds;
+        try {
+            roundId = UUID.fromString(parts[0]).toString();
+            seconds = Long.parseLong(parts[1]);
+        } catch (IllegalArgumentException invalidTiming) {
+            return;
+        }
+        if (seconds > 0 && seconds <= Duration.ofDays(1).toSeconds()) {
+            days.saveActivityDuration(studentId, "DURATION:" + roundId,
+                LocalDateTime.now(StreakService.LEARNING_ZONE), seconds);
+        }
+    }
+
+    @Transactional
+    public void recordSessionDuration(long studentId, String sessionKey, LocalDateTime start, LocalDateTime end) {
+        if (start == null || end == null || !end.isAfter(start)) return;
+        long seconds = Duration.between(start, end).toSeconds();
+        if (seconds > 0) days.saveActivityDuration(studentId, "DURATION:" + sessionKey, end, seconds);
     }
 
     @Transactional

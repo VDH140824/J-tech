@@ -1,4 +1,5 @@
 import { apiClient } from "../services/api";
+import { studyTimingRequest } from "./gameApi";
 
 export type McqLetter = "A" | "B" | "C" | "D";
 
@@ -66,8 +67,9 @@ export async function getListening(lessonId: number): Promise<ListeningDetail> {
 export async function submitListening(
   lessonId: number,
   answers: Record<string, string>,
+  timing?: string,
 ): Promise<ListeningResult> {
   return (
-    await apiClient.post<ListeningResult>(`/student/listening/${lessonId}/submit`, { answers })
+    await apiClient.post<ListeningResult>(`/student/listening/${lessonId}/submit`, { answers }, studyTimingRequest(timing))
   ).data;
 }

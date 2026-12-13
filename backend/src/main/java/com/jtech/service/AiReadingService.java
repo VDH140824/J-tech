@@ -173,6 +173,7 @@ public class AiReadingService {
         readings.markSubmitted(id, correct, write(saved), submitted);
         // Khóa tài khoản và ghi nhận ngày học trước khi thưởng xu (cùng transaction).
         activities.recordReadingCompletion(studentId, id, submitted);
+        activities.recordSessionDuration(studentId, "READING:" + id, session.createdAt(), submitted);
 
         long coinsAwarded = 0;
         if (passed) {
