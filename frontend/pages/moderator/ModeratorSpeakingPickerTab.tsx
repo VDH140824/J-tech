@@ -4,8 +4,8 @@ import {
   listCourses,
   type CourseStatus,
   type ModeratorCourse,
-} from "../../api/moderatorCourseApi";
-import { listChapters, type ModeratorChapter } from "../../api/moderatorChapterApi";
+} from "../../clients/moderatorCourseApi";
+import { listChapters, type ModeratorChapter } from "../../clients/moderatorChapterApi";
 import { formatChapterLabel } from "../../utils/chapterLabel";
 
 /** Large page size: the picker lists every course in one dropdown. */

@@ -5,13 +5,13 @@ import {
   createModeratorSpeakingScenario,
   newSpeakingScriptLine,
   updateModeratorSpeakingScenario,
-} from "../../api/moderatorSpeakingApi";
+} from "../../clients/moderatorSpeakingApi";
 import type {
   ModeratorSpeakingScenario,
   ModeratorSpeakingScenarioInput,
   SpeakingScenarioStatus,
-} from "../../api/moderatorSpeakingApi";
-import type { SpeakingScriptLine } from "../../api/speakingApi";
+} from "../../clients/moderatorSpeakingApi";
+import type { SpeakingScriptLine } from "../../clients/speakingApi";
 import "./ModeratorSpeakingScenarioPage.css";
 
 interface SpeakingScenarioFormModalProps {

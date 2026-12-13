@@ -9,7 +9,7 @@ import {
   updateStreakReminder,
   type StreakLeaderboardEntry,
   type StreakSummary,
-} from "../../api/streakApi";
+} from "../../clients/streakApi";
 import { useAuthStore } from "../../store/authStore";
 import "./StudentStreakPage.css";
 

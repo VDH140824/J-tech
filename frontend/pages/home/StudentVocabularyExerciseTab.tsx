@@ -1,7 +1,7 @@
 import { isAxiosError } from "axios";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { createStudyTimer } from "../../api/gameApi";
+import { createStudyTimer } from "../../clients/gameApi";
 import {
   getStudentVocabularyExercise,
   exerciseError,

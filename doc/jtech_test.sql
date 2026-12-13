@@ -37,6 +37,7 @@ DROP TABLE IF EXISTS store_item;
 DROP TABLE IF EXISTS coin_transaction;
 DROP TABLE IF EXISTS game_result;
 DROP TABLE IF EXISTS game_session;
+DROP TABLE IF EXISTS gemini_rate_limit_event;
 DROP TABLE IF EXISTS game;
 
 -- NHÓM 4: CÂU HỎI, BÀI TẬP, KIỂM TRA VÀ TIẾN ĐỘ
@@ -538,6 +539,16 @@ CREATE TABLE coin_transaction (
   PRIMARY KEY (id),
   UNIQUE KEY uq_coin_transaction_award_key (award_key),
   FOREIGN KEY (user_id) REFERENCES user_account (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE gemini_rate_limit_event (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  feature ENUM('AI_READING', 'AI_SPEAKING') NOT NULL,
+  model VARCHAR(128) NOT NULL,
+  occurred_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_gemini_rate_limit_event_occurred_at (occurred_at),
+  KEY idx_gemini_rate_limit_event_feature_occurred (feature, occurred_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE game_result (

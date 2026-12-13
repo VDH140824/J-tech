@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { createStudyTimer } from "../../api/gameApi";
+import { createStudyTimer } from "../../clients/gameApi";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   checkGrammarExercise,

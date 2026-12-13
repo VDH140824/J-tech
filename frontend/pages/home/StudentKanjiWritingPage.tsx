@@ -1,5 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { createStudyTimer } from "../../clients/gameApi";
+import { recordKanjiWritingDuration } from "../../clients/streakApi";
 import { matchKanjiStroke, matchesKanjiCharacter, measureStrokeTemplate, type StrokePoint } from "./kanjiStrokeMatching";
 import { getKanjiCharacters, getKanjiStrokeBlock, getKanjiStrokeCode, kanjiStrokeBlockQuery } from "./kanjiStrokeData";
 import "./StudentKanjiWritingPage.css";
@@ -98,12 +100,18 @@ function WritingBoard({
   sinoVietnamese,
   mode,
   onModeChange,
+  trackDuration,
 }: {
   character: string;
   sinoVietnamese: string;
   mode: WritingMode;
   onModeChange: (mode: WritingMode) => void;
+  trackDuration: boolean;
 }) {
+  const queryClient = useQueryClient();
+  const finishTiming = useRef<ReturnType<typeof createStudyTimer>>();
+  const pendingTiming = useRef<ReturnType<typeof createStudyTimer>>();
+  const [durationStatus, setDurationStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [revealed, setRevealed] = useState(false);
   const trace = mode === "trace";
   const recall = mode === "recall";
@@ -124,6 +132,22 @@ function WritingBoard({
   const loading = query.isFetching && !hasTemplate;
   const finished = hasTemplate && accepted.length === strokes.length;
   const showSample = !recall || revealed || finished;
+
+  async function saveDuration() {
+    const timer = finishTiming.current;
+    if (!timer || pendingTiming.current === timer || durationStatus === "saved") return;
+    pendingTiming.current = timer;
+    setDurationStatus("saving");
+    try {
+      await recordKanjiWritingDuration(timer());
+      void queryClient.invalidateQueries({ queryKey: ["streak-leaderboard"] });
+      if (finishTiming.current === timer) setDurationStatus("saved");
+    } catch {
+      if (finishTiming.current === timer) setDurationStatus("error");
+    } finally {
+      if (pendingTiming.current === timer) pendingTiming.current = undefined;
+    }
+  }
 
   useEffect(() => {
     if (!rejected.length) return;
@@ -148,6 +172,7 @@ function WritingBoard({
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     pointer.current = { id: event.pointerId, points: [point] };
+    if (trackDuration && !finishTiming.current) finishTiming.current = createStudyTimer();
     setFeedback(null);
     setRejected([]);
     setDraft([point]);
@@ -196,6 +221,9 @@ function WritingBoard({
       }
     }
     setAccepted(nextStrokes);
+    if (trackDuration && hasTemplate && nextStrokes.length === strokes.length) {
+      void saveDuration();
+    }
   }
 
   function clearFeedback() {
@@ -210,6 +238,8 @@ function WritingBoard({
 
   function reset() {
     pointer.current = null;
+    finishTiming.current = undefined;
+    setDurationStatus("idle");
     setDraft([]);
     setAccepted([]);
     clearFeedback();
@@ -298,7 +328,16 @@ function WritingBoard({
               reset();
               setRevealed(false);
             }}>Viết lại</button>
+            {trackDuration && (!hasTemplate || durationStatus === "error") && (
+              <button type="button"
+                disabled={!accepted.length || !!draft.length || durationStatus === "saving" || durationStatus === "saved"}
+                onClick={() => void saveDuration()}>
+                {durationStatus === "saved" ? "Đã hoàn tất lượt viết" : durationStatus === "error" ? "Thử lưu lại" : "Hoàn tất lượt viết"}
+              </button>
+            )}
           </div>
+          {durationStatus === "saving" && <p role="status">Đang ghi thời lượng…</p>}
+          {durationStatus === "error" && <p role="alert">Chưa lưu được thời lượng luyện viết.</p>}
           <p className={feedback ? "kanji-writing-feedback is-error" : "kanji-writing-feedback"} role="status">
             {feedback === "character" ? "Đã đủ nét, nhưng dáng chữ còn khác mẫu. Bạn có thể hoàn tác hoặc viết lại để thử lần nữa."
               : feedback ? `Nét ${accepted.length + 1}/${strokes.length}. ${feedbackText[feedback]}` : finished
@@ -317,11 +356,13 @@ export function StudentKanjiWritingPage({
   sinoVietnamese,
   onBack,
   backLabel = "Quay lại flashcard",
+  trackDuration = false,
 }: {
   characterText: string;
   sinoVietnamese: string | null;
   onBack?: () => void;
   backLabel?: string;
+  trackDuration?: boolean;
 }) {
   const reading = sinoVietnamese?.trim() ?? "";
   const [mode, setMode] = useState<WritingMode>(reading ? "recall" : "trace");
@@ -344,7 +385,8 @@ export function StudentKanjiWritingPage({
           </select>
         </label>
       )}
-      <WritingBoard key={character} character={character} sinoVietnamese={reading} mode={mode} onModeChange={setMode} />
+      <WritingBoard key={character} character={character} sinoVietnamese={reading} mode={mode}
+        onModeChange={setMode} trackDuration={trackDuration} />
     </section>
   );
 }

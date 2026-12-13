@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { createStudyTimer } from "../../api/gameApi";
+import { createStudyTimer } from "../../clients/gameApi";
 import axios from "axios";
 import type { LessonSummary } from "../../clients/lessonApi";
 import { getStudentKanjiExercises, submitStudentKanjiExercises, type StudentKanjiExerciseAnswer, type StudentKanjiExerciseResult } from "../../clients/studentKanjiApi";

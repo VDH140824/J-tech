@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { createStudyTimer } from "../../api/gameApi";
+import { createStudyTimer } from "../../clients/gameApi";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { getCourses } from "../../clients/courseApi";

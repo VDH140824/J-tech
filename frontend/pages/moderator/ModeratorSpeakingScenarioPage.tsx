@@ -3,12 +3,12 @@ import { useEffect, useMemo, useState } from "react";
 import {
   deleteModeratorSpeakingScenario,
   listModeratorSpeakingScenarios,
-} from "../../api/moderatorSpeakingApi";
+} from "../../clients/moderatorSpeakingApi";
 import type {
   ModeratorSpeakingScenario,
   SpeakingScenarioStatus,
-} from "../../api/moderatorSpeakingApi";
-import { scriptLineText } from "../../api/speakingApi";
+} from "../../clients/moderatorSpeakingApi";
+import { scriptLineText } from "../../clients/speakingApi";
 import { SpeakingScenarioFormModal } from "./SpeakingScenarioFormModal";
 import "./ModeratorSpeakingScenarioPage.css";
 
