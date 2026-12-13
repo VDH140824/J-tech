@@ -21,8 +21,9 @@ class AdminAuditInterceptorTest {
     private final AdminAuditInterceptor interceptor=new AdminAuditInterceptor(users,logs,new ObjectMapper());
     private final MockHttpServletRequest request=new MockHttpServletRequest("PATCH","/api/admin/users/8/status");
     private final MockHttpServletResponse response=new MockHttpServletResponse();
-    static class ExampleController { public void update() {} }
-    private HandlerMethod handler() throws Exception { return new HandlerMethod(new ExampleController(),ExampleController.class.getMethod("update")); }
+    static class LessonController { public void updateLesson() {} }
+    static class AuthController { public void refresh() {} }
+    private HandlerMethod handler() throws Exception { return new HandlerMethod(new LessonController(),LessonController.class.getMethod("updateLesson")); }
     private void login(String role) {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("admin@test.local","secret",
             List.of(new SimpleGrantedAuthority(role))));
@@ -39,7 +40,7 @@ class AdminAuditInterceptorTest {
         SecurityContextHolder.clearContext();
         interceptor.afterCompletion(request,response,handler,null);
         var detail=org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(logs).append(eq(3L),eq("ExampleController.update"),eq("Example"),eq(8L),eq("INFO"),detail.capture(),anyString(),isNull());
+        verify(logs).append(eq(3L),eq("Chỉnh sửa bài học"),eq("Lesson"),eq(8L),eq("INFO"),detail.capture(),anyString(),isNull());
         assertTrue(detail.getValue().contains("SUCCESS"));
         assertFalse(detail.getValue().contains("secret")); assertFalse(detail.getValue().contains("private-body"));
     }
@@ -64,5 +65,12 @@ class AdminAuditInterceptorTest {
         var handler=handler(); interceptor.preHandle(request,response,handler);
         interceptor.afterCompletion(request,response,handler,new IllegalStateException("private internal details"));
         verify(logs).append(eq(3L),anyString(),anyString(),isNull(),eq("ERROR"),contains("\"status\":500"),anyString(),isNull());
+    }
+    @Test void ignoresTechnicalRequestsEvenForAdmin() throws Exception {
+        login("ROLE_ADMIN"); request.setMethod("POST");
+        var handler=new HandlerMethod(new AuthController(),AuthController.class.getMethod("refresh"));
+        interceptor.preHandle(request,response,handler);
+        interceptor.afterCompletion(request,response,handler,null);
+        verifyNoInteractions(users,logs);
     }
 }

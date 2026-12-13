@@ -1,9 +1,10 @@
 export type StrokePoint = { x: number; y: number };
+type MeasuredStroke = { length: number; evenlySpaced: StrokePoint[] };
 
 const samples = 24;
 const distance = (a: StrokePoint, b: StrokePoint) => Math.hypot(a.x - b.x, a.y - b.y);
 
-function measure(points: StrokePoint[]) {
+function measure(points: StrokePoint[]): MeasuredStroke {
   const offsets = [0];
   for (let i = 1; i < points.length; i++) {
     offsets.push(offsets[i - 1] + distance(points[i - 1], points[i]));
@@ -22,7 +23,7 @@ function measure(points: StrokePoint[]) {
   return { length, evenlySpaced };
 }
 
-export function measureStrokeTemplate(path: SVGPathElement) {
+export function measureStrokeTemplate(path: SVGPathElement): MeasuredStroke {
   const length = path.getTotalLength();
   const evenlySpaced = Array.from({ length: samples }, (_, i) =>
     path.getPointAtLength((length * i) / (samples - 1)),
@@ -30,41 +31,89 @@ export function measureStrokeTemplate(path: SVGPathElement) {
   return { length, evenlySpaced };
 }
 
-function compare(written: ReturnType<typeof measure>, reference: ReturnType<typeof measure>, reverse = false) {
-  const errors = written.evenlySpaced.map((point, i) =>
-    distance(point, reference.evenlySpaced[reverse ? samples - 1 - i : i]),
-  );
-  const average = errors.reduce((sum, error) => sum + error, 0) / samples;
-  const endpoint = Math.max(errors[0], errors[samples - 1]);
-  const ratio = written.length / reference.length;
-
-  return {
-    average,
-    matches: ratio >= 0.45 && ratio <= 1.6 && average <= 6 && endpoint <= 12 && Math.max(...errors) <= 15,
-  };
+function strokeDirectionErrors(written: StrokePoint[], reference: StrokePoint[]) {
+  let forward = 0;
+  let backward = 0;
+  for (let i = 0; i < samples; i++) {
+    forward += distance(written[i], reference[i]);
+    backward += distance(written[i], reference[samples - 1 - i]);
+  }
+  return { forward: forward / samples, backward: backward / samples };
 }
 
-export function matchKanjiStroke(points: StrokePoint[], templates: ReturnType<typeof measure>[], index: number) {
-  const written = measure(points);
-  if (written.length < 2) return "shape";
+function strokeError(written: StrokePoint[], reference: StrokePoint[]) {
+  const { forward, backward } = strokeDirectionErrors(written, reference);
+  return Math.min(forward, backward);
+}
 
-  const target = templates[index];
-  const forward = compare(written, target);
-  const backward = compare(written, target, true);
-  const targetError = Math.min(
-    forward.matches ? forward.average : Infinity,
-    backward.matches ? backward.average : Infinity,
-  );
-  const otherStroke = templates.some((template, i) => {
-    if (i === index) return false;
-    const sameDirection = compare(written, template);
-    const reverseDirection = compare(written, template, true);
-    return [sameDirection, reverseDirection].some(
-      (result) => result.matches && result.average + 2 < targetError,
-    );
+function bounds(strokes: StrokePoint[][]) {
+  let left = Infinity;
+  let right = -Infinity;
+  let top = Infinity;
+  let bottom = -Infinity;
+  for (const stroke of strokes) {
+    for (const { x, y } of stroke) {
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+  }
+  return { x: (left + right) / 2, y: (top + bottom) / 2, size: Math.max(right - left, bottom - top) };
+}
+
+function normalize(points: StrokePoint[], box: ReturnType<typeof bounds>) {
+  const size = box.size || 1;
+  return points.map(({ x, y }) => ({ x: (x - box.x) / size, y: (y - box.y) / size }));
+}
+
+export function matchKanjiStroke(points: StrokePoint[], templates: MeasuredStroke[], previous: StrokePoint[][]) {
+  if (points.length < 2) return "tap";
+  const written = measure(points);
+  if (written.length < 2) return "tap";
+
+  const index = previous.length;
+  const expected = templates[index].evenlySpaced;
+  let aligned = written.evenlySpaced;
+  if (index > 0) {
+    const drawnBounds = bounds(previous);
+    const referenceBounds = bounds(templates.slice(0, index).map((stroke) => stroke.evenlySpaced));
+    aligned = aligned.map(({ x, y }) => ({
+      x: x + referenceBounds.x - drawnBounds.x,
+      y: y + referenceBounds.y - drawnBounds.y,
+    }));
+  }
+
+  // Reject an order error only when the stroke clearly fits a different template.
+  const expectedError = Math.min(strokeError(aligned, expected), strokeError(written.evenlySpaced, expected));
+  const wrongOrder = templates.some(({ evenlySpaced }, otherIndex) => {
+    if (otherIndex === index) return false;
+    const otherError = Math.min(strokeError(aligned, evenlySpaced), strokeError(written.evenlySpaced, evenlySpaced));
+    const separation = strokeError(expected, evenlySpaced);
+    return otherError <= Math.min(9, separation * 0.4) && otherError + 5 < expectedError;
   });
-  if (otherStroke) return "order";
-  if (backward.matches && backward.average + 2 < forward.average) return "direction";
-  if (forward.matches) return "correct";
-  return backward.matches ? "direction" : "shape";
+  if (wrongOrder) return "order";
+
+  // Compare directions independently of the size and position of this stroke.
+  const writtenShape = normalize(written.evenlySpaced, bounds([written.evenlySpaced]));
+  const expectedShape = normalize(expected, bounds([expected]));
+  const { forward, backward } = strokeDirectionErrors(writtenShape, expectedShape);
+  return backward <= 0.30 && backward + 0.08 < forward ? "direction" : "correct";
+}
+
+export function matchesKanjiCharacter(strokes: StrokePoint[][], templates: MeasuredStroke[]) {
+  if (!strokes.length || strokes.length !== templates.length) return false;
+
+  const written = strokes.map((stroke) => measure(stroke).evenlySpaced);
+  const reference = templates.map((stroke) => stroke.evenlySpaced);
+  const drawnBounds = bounds(written);
+  const referenceBounds = bounds(reference);
+  if (drawnBounds.size < Math.max(2, referenceBounds.size * 0.25)) return false;
+
+  // Fit both characters into the same square while preserving their proportions.
+  const errors = written.map((stroke, i) =>
+    strokeError(normalize(stroke, drawnBounds), normalize(reference[i], referenceBounds)),
+  );
+  const average = errors.reduce((sum, error) => sum + error, 0) / errors.length;
+  return average <= 0.16 && Math.max(...errors) <= 0.28;
 }
