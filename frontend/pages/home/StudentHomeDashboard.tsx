@@ -1,20 +1,20 @@
 import { useEffect, type ReactNode } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
-import { getCourses } from "../../api/courseApi";
+import { getCourses } from "../../clients/courseApi";
 import {
   getStudentChapters,
   type StudentChapterList,
   type StudentLesson,
-} from "../../api/studentChapterApi";
-import { getStreakSummary } from "../../api/streakApi";
-import { getEnrolledClasses } from "../../api/classApi";
+} from "../../clients/studentChapterApi";
+import { getStreakSummary } from "../../clients/streakApi";
+import { getEnrolledClasses } from "../../clients/classApi";
 import {
   getCoinBalance,
   getCourseReadingStats,
   getCourseTestStatuses,
   getLastLesson,
-} from "../../api/studentHomeApi";
+} from "../../clients/studentHomeApi";
 import { useAuthStore } from "../../store/authStore";
 import { parseLessonDocuments } from "../../utils/lessonDocuments";
 import "./StudentHomeDashboard.css";

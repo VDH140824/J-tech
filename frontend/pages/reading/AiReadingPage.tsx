@@ -95,7 +95,13 @@ function ReadingExercise({
       cache.setQueryData<AiReadingDetail>(["ai-reading", detail.id], (old) =>
         old ? { ...old, status: "SUBMITTED", result: data } : old,
       );
-      for (const key of ["streak", "coin-history", "store-catalog", "ai-reading-history"])
+      for (const key of [
+        "streak",
+        "coin-history",
+        "store-catalog",
+        "ai-reading-history",
+        "home-reading-stats",
+      ])
         void cache.invalidateQueries({ queryKey: [key] });
     },
   });
@@ -269,6 +275,7 @@ export function AiReadingPage() {
     onSuccess: (data) => {
       cache.setQueryData(["ai-reading", data.id], data);
       void cache.invalidateQueries({ queryKey: ["ai-reading-history"] });
+      void cache.invalidateQueries({ queryKey: ["home-reading-stats"] });
       // Ghi session lên URL để tải lại trang không mất bài.
       setParams({ session: String(data.id) }, { replace: true });
     },

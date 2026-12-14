@@ -15043,4 +15043,7 @@ WHERE l.skill_type = 'VOCABULARY'
 GROUP BY l.id, l.title
 ORDER BY l.id;
 
+ALTER TABLE jtech.audit_log
+  ADD INDEX idx_audit_log_gemini_rate_created (entity_type, action, created_at);
+
 COMMIT;

@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -270,6 +271,7 @@ export function StudentVocabularyChapterTestPage({
   lessonNo?: number;
   onBack: () => void;
 }) {
+  const cache = useQueryClient();
   const [test, setTest] = useState<Awaited<ReturnType<typeof getStudentVocabularyChapterTest>> | null>(null);
   const [attempt, setAttempt] = useState<StudentVocabularyChapterAttempt | null>(null);
   const [result, setResult] = useState<StudentVocabularyChapterResult | null>(null);
@@ -362,6 +364,8 @@ export function StudentVocabularyChapterTestPage({
             setAttempt(null);
             setResult(submitted);
             setReload((value) => value + 1);
+            void cache.invalidateQueries({ queryKey: ["home-test-status"] });
+            void cache.invalidateQueries({ queryKey: ["test-results"] });
             window.scrollTo({ top: 0, behavior: "smooth" });
           }}
         />
