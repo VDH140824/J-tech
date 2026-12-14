@@ -63,9 +63,15 @@ export function CreatePostModal({ classroom, onClose, onCreated }: CreatePostMod
       setError("Tiêu đề không được vượt quá 200 ký tự.");
       return;
     }
-    if (postType === "ASSIGNMENT" && dueAt && dueAt < currentMinuteLocal()) {
-      setError("Hạn nộp không được trước thời điểm hiện tại.");
-      return;
+    if (postType === "ASSIGNMENT") {
+      if (!dueAt) {
+        setError("Vui lòng chọn hạn nộp cho bài tập.");
+        return;
+      }
+      if (dueAt < currentMinuteLocal()) {
+        setError("Hạn nộp không được trước thời điểm hiện tại.");
+        return;
+      }
     }
     submitting.current = true;
     setBusy(true);
@@ -75,7 +81,7 @@ export function CreatePostModal({ classroom, onClose, onCreated }: CreatePostMod
         postType,
         title: trimmedTitle,
         content: trimmedContent,
-        dueAt: postType === "ASSIGNMENT" && dueAt ? dueAt : null,
+        dueAt: postType === "ASSIGNMENT" ? dueAt : null,
       }, attachment);
       onCreated();
     } catch (cause) {
@@ -131,8 +137,8 @@ export function CreatePostModal({ classroom, onClose, onCreated }: CreatePostMod
 
         {postType === "ASSIGNMENT" && (
           <>
-            <label htmlFor="create-post-due">Thời hạn nộp (chỉ dành cho bài tập)</label>
-            <input id="create-post-due" type="datetime-local" value={dueAt} min={minDueAt} disabled={busy}
+            <label htmlFor="create-post-due">Thời hạn nộp *</label>
+            <input id="create-post-due" type="datetime-local" value={dueAt} min={minDueAt} required disabled={busy}
               onChange={(event) => setDueAt(event.target.value)} />
           </>
         )}

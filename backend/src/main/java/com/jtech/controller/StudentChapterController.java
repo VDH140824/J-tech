@@ -56,8 +56,8 @@ public class StudentChapterController {
                     AND t.status='PUBLISHED'
                     -- Bài tập Từ vựng lưu dạng MINI_TEST + VOCABULARY: không phải bài kiểm tra
                     AND NOT (t.test_type='MINI_TEST' AND t.skill='VOCABULARY')
-                    -- Chưa có Test chương nên không đếm
-                    AND t.test_type <> 'CHAPTER_TEST') AS test_count
+                    -- Test chương: chỉ đếm bài Tổng hợp (skill ALL) mà học viên làm ở ô "Chapter Test"
+                    AND NOT (t.test_type='CHAPTER_TEST' AND t.skill<>'ALL')) AS test_count
                 FROM chapter c WHERE c.course_id=? AND c.status='PUBLISHED'
                 ORDER BY c.display_order, c.chapter_no, c.id
                 """, (rs, row) -> {

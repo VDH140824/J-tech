@@ -45,6 +45,16 @@ export async function getCourseTestResults(courseId: number, signal?: AbortSigna
   return (await apiClient.get<TestResult[]>("/student/progress/tests/results", { params: { courseId }, signal })).data;
 }
 
+/** Đọc hiểu AI của một khóa (GET /api/student/progress/readings): số bài đã tạo (kể cả chưa nộp) và số bài đạt. */
+export interface ReadingStats {
+  total: number;
+  passed: number;
+}
+
+export async function getCourseReadingStats(courseId: number, signal?: AbortSignal) {
+  return (await apiClient.get<ReadingStats>("/student/progress/readings", { params: { courseId }, signal })).data;
+}
+
 /** Bài học có hoạt động gần nhất của học viên (GET /api/student/progress/last-lesson); null nếu chưa học gì. */
 export interface LastLesson {
   lessonId: number;

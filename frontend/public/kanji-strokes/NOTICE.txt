@@ -1,0 +1,9 @@
+KanjiVG stroke data
+Copyright © Ulrich Apel and KanjiVG contributors.
+Source: https://github.com/KanjiVG/kanjivg/releases/tag/r20250816
+License: Creative Commons Attribution-ShareAlike 3.0 Unported
+https://creativecommons.org/licenses/by-sa/3.0/
+
+The bundled JSON extracts the ordered SVG stroke paths from the canonical
+KanjiVG diagrams and indexes them by lowercase hexadecimal Unicode value.
+The extracted data is distributed under the same license.

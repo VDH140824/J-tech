@@ -239,3 +239,189 @@
 .jtech-leaderboard-you > div:first-child strong,
 .jtech-leaderboard-you-name span { color: #99f6e4; }
 .jtech-leaderboard-you .jtech-leaderboard-avatar-fallback { background: #0d9488; }
+
+/* Kanji game setup: keep the chapter deck, optional picks, and leaderboard distinct. */
+.jtech-kanji-page { width: min(100%, 1240px); }
+.jtech-kanji-page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin: .75rem 0 1.35rem;
+}
+.jtech-kanji-page-heading h1 { margin: .2rem 0 .3rem; }
+.jtech-kanji-page-heading p { max-width: 48rem; margin: 0; color: #64748b; }
+.jtech-kanji-eyebrow {
+  color: #0f766e;
+  font-size: .68rem;
+  font-weight: 850;
+  letter-spacing: .11em;
+}
+.jtech-kanji-heading-icon {
+  display: grid;
+  width: 3.8rem;
+  height: 3.8rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #99f6e4;
+  border-radius: 1.2rem;
+  background: linear-gradient(145deg, #ecfdf5, #ccfbf1);
+  color: #0f766e;
+  font-size: 1.9rem;
+  font-weight: 800;
+}
+.jtech-kanji-layout { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(350px, .82fr); align-items: start; gap: 1.25rem; }
+.jtech-kanji-setup { margin: 0; padding: clamp(1.1rem, 2vw, 1.55rem); }
+.jtech-kanji-section-heading, .jtech-kanji-extra-heading > div, .jtech-kanji-dialog-header > div {
+  display: flex;
+  align-items: flex-start;
+  gap: .8rem;
+}
+.jtech-kanji-section-heading { margin-bottom: 1rem; }
+.jtech-kanji-section-heading h2, .jtech-kanji-extra-heading h3, .jtech-kanji-dialog-header h2 { margin: 0; }
+.jtech-kanji-section-heading p, .jtech-kanji-extra-heading p, .jtech-kanji-dialog-header p { margin: .2rem 0 0; color: #64748b; font-size: .88rem; }
+.jtech-kanji-step {
+  display: grid;
+  width: 2.1rem;
+  height: 2.1rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: .7rem;
+  background: #ccfbf1;
+  color: #0f766e;
+  font-size: .78rem;
+  font-weight: 900;
+}
+.jtech-kanji-step.is-secondary { background: #f1f5f9; color: #475569; }
+.jtech-kanji-setup .jtech-games-fields { margin: 1rem 0; }
+.jtech-kanji-main-summary {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  margin-top: .2rem;
+  padding: .85rem;
+  border: 1px solid #ccfbf1;
+  border-radius: .85rem;
+  background: #f0fdfa;
+}
+.jtech-kanji-summary-icon {
+  display: grid;
+  width: 2.65rem;
+  height: 2.65rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: .75rem;
+  background: #ccfbf1;
+  color: #0f766e;
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+.jtech-kanji-main-summary > div { display: grid; gap: .1rem; }
+.jtech-kanji-main-summary small { color: #0f766e; font-size: .63rem; font-weight: 850; letter-spacing: .07em; }
+.jtech-kanji-main-summary strong { font-size: 1.08rem; }
+.jtech-kanji-summary-chapter { margin-left: auto; color: #475569; font-size: .85rem; text-align: right; }
+.jtech-kanji-feedback { margin: .65rem 0; color: #475569; font-size: .9rem; }
+.jtech-kanji-feedback.is-error, .jtech-kanji-dialog-state.is-error { color: #b42318; }
+.jtech-kanji-feedback button, .jtech-kanji-dialog-state button { border: 0; background: none; color: #0f766e; font: inherit; font-weight: 800; cursor: pointer; }
+.jtech-kanji-extra-section { margin-top: 1.25rem; padding-top: 1.1rem; border-top: 1px solid #e2e8f0; }
+.jtech-kanji-extra-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.jtech-kanji-extra-heading h3 { font-size: 1rem; }
+.jtech-kanji-extra-heading h3 span { margin-left: .35rem; padding: .2rem .45rem; border-radius: 999px; background: #f1f5f9; color: #64748b; font-size: .65rem; font-weight: 700; vertical-align: middle; }
+.jtech-kanji-extra-heading p { font-size: .82rem; }
+.jtech-kanji-add-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  flex: 0 0 auto;
+  padding: .58rem .8rem;
+  border: 1px solid #99f6e4;
+  border-radius: .7rem;
+  background: #f0fdfa;
+  color: #0f766e;
+  font: inherit;
+  font-size: .85rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.jtech-kanji-add-button:hover:not(:disabled) { background: #ccfbf1; }
+.jtech-kanji-add-button:disabled { opacity: .5; cursor: not-allowed; }
+.jtech-kanji-no-extras { margin: .8rem 0 0; color: #64748b; font-size: .83rem; }
+.jtech-kanji-selected-list { display: grid; gap: .45rem; margin: .8rem 0 0; padding: 0; list-style: none; }
+.jtech-kanji-selected-list li { display: flex; align-items: center; gap: .65rem; padding: .55rem .65rem; border: 1px solid #e2e8f0; border-radius: .75rem; background: #fbfdfe; }
+.jtech-kanji-selected-character { display: grid; width: 2.25rem; height: 2.25rem; flex: 0 0 auto; place-items: center; border-radius: .6rem; background: #f1f5f9; color: #0f172a; font-size: 1.35rem; }
+.jtech-kanji-selected-info { display: grid; min-width: 0; gap: .1rem; }
+.jtech-kanji-selected-info strong { color: #0f766e; }
+.jtech-kanji-selected-info small { overflow: hidden; color: #64748b; text-overflow: ellipsis; white-space: nowrap; }
+.jtech-kanji-selected-list li > button { width: 2rem; height: 2rem; flex: 0 0 auto; margin-left: auto; border: 0; border-radius: .55rem; background: transparent; color: #64748b; font-size: 1.35rem; cursor: pointer; }
+.jtech-kanji-selected-list li > button:hover { background: #fee2e2; color: #b42318; }
+.jtech-kanji-start-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid #e2e8f0; }
+.jtech-kanji-total { display: flex; align-items: center; gap: .5rem; color: #64748b; font-size: .9rem; }
+.jtech-kanji-total > span { white-space: nowrap; }
+.jtech-kanji-total small { color: #64748b; font-size: .72rem; }
+.jtech-kanji-total b, .jtech-kanji-total i { color: #94a3b8; font-style: normal; }
+.jtech-kanji-total > strong { color: #0f766e; font-size: 1.08rem; white-space: nowrap; }
+.jtech-kanji-total > strong small { color: #0f766e; }
+.jtech-kanji-start-row .jtech-games-action { display: inline-flex; align-items: center; gap: .55rem; white-space: nowrap; }
+.jtech-kanji-start-hint { margin: .45rem 0 0; color: #64748b; font-size: .78rem; text-align: right; }
+.jtech-kanji-leaderboard-section .jtech-leaderboard { margin-top: 0; }
+.jtech-kanji-dialog {
+  width: min(100% - 2rem, 720px);
+  max-width: 720px;
+  max-height: min(86vh, 780px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #cbd5e1;
+  border-radius: 1.15rem;
+  background: #fff;
+  color: #0f172a;
+  box-shadow: 0 24px 80px #0f172a38;
+}
+.jtech-kanji-dialog[open] { display: flex; flex-direction: column; }
+.jtech-kanji-dialog::backdrop { background: #0f172a85; backdrop-filter: blur(3px); }
+.jtech-kanji-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.15rem 1.3rem; border-bottom: 1px solid #e2e8f0; background: #f8fafc; }
+.jtech-kanji-dialog-header h2 { font-size: 1.12rem; }
+.jtech-kanji-dialog-close { width: 2.3rem; height: 2.3rem; flex: 0 0 auto; border: 1px solid #e2e8f0; border-radius: .65rem; background: #fff; color: #475569; font-size: 1.4rem; cursor: pointer; }
+.jtech-kanji-dialog-filters { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: .8rem; padding: 1rem 1.3rem .75rem; }
+.jtech-kanji-dialog-filters--course { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.jtech-kanji-dialog-filters label { display: grid; gap: .35rem; color: #334155; font-size: .82rem; font-weight: 750; }
+.jtech-kanji-dialog-filters select, .jtech-kanji-dialog-filters input { width: 100%; min-width: 0; padding: .68rem .75rem; border: 1px solid #cbd5e1; border-radius: .65rem; background: #fff; color: #0f172a; font: inherit; }
+.jtech-kanji-dialog-filters select:focus-visible, .jtech-kanji-dialog-filters input:focus-visible { outline: 2px solid #0d9488; outline-offset: 1px; }
+.jtech-kanji-dialog-state { margin: 0; padding: 1.2rem; color: #64748b; font-size: .9rem; text-align: center; }
+.jtech-kanji-candidate-list { display: grid; min-height: 0; max-height: min(48vh, 430px); flex: 1; gap: .45rem; margin: 0; padding: .25rem 1.3rem 1rem; overflow: auto; list-style: none; }
+.jtech-kanji-candidate-list li > label { display: flex; align-items: center; gap: .75rem; padding: .65rem .75rem; border: 1px solid #e2e8f0; border-radius: .8rem; cursor: pointer; }
+.jtech-kanji-candidate-list li > label:hover { border-color: #99f6e4; background: #f0fdfa; }
+.jtech-kanji-candidate-list li > label.is-selected { border-color: #14b8a6; background: #f0fdfa; }
+.jtech-kanji-candidate-list input { width: 1.05rem; height: 1.05rem; flex: 0 0 auto; accent-color: #0f766e; }
+.jtech-kanji-candidate-character { display: grid; width: 2.8rem; height: 2.8rem; flex: 0 0 auto; place-items: center; border-radius: .75rem; background: #f1f5f9; font-size: 1.65rem; }
+.jtech-kanji-candidate-info { display: grid; min-width: 0; gap: .1rem; }
+.jtech-kanji-candidate-info strong { color: #0f766e; }
+.jtech-kanji-candidate-info span, .jtech-kanji-candidate-info small { overflow: hidden; color: #475569; text-overflow: ellipsis; white-space: nowrap; }
+.jtech-kanji-candidate-info small { color: #94a3b8; font-size: .72rem; }
+.jtech-kanji-checkmark { display: grid; width: 1.7rem; height: 1.7rem; flex: 0 0 auto; place-items: center; margin-left: auto; border: 1px solid #cbd5e1; border-radius: 50%; color: #64748b; font-weight: 900; }
+.is-selected .jtech-kanji-checkmark { border-color: #0f766e; background: #0f766e; color: #fff; }
+.jtech-kanji-dialog-footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .9rem 1.3rem; border-top: 1px solid #e2e8f0; background: #f8fafc; color: #475569; font-size: .85rem; }
+.jtech-kanji-dialog-footer strong { color: #0f766e; }
+.jtech-rain-modes { display: flex; flex-wrap: wrap; gap: .55rem; margin: .35rem 0 1rem 2.9rem; }
+.jtech-rain-modes button { padding: .52rem .8rem; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #475569; font: inherit; font-size: .86rem; font-weight: 750; cursor: pointer; }
+.jtech-rain-modes button[aria-pressed="true"] { border-color: #0d9488; background: #f0fdfa; color: #0f766e; box-shadow: 0 2px 0 #99f6e4; }
+.jtech-rain-word-char { width: auto; min-width: 2.8rem; max-width: 6.5rem; padding: .25rem .45rem; overflow: hidden; font-size: .95rem; line-height: 1.2; text-align: center; text-overflow: ellipsis; }
+.jtech-rain-page .jtech-kanji-extra-heading p { max-width: 27rem; }
+@media (max-width: 900px) {
+  .jtech-kanji-layout { grid-template-columns: minmax(0, 1fr); }
+  .jtech-kanji-leaderboard-section { margin-top: .2rem; }
+}
+@media (max-width: 560px) {
+  .jtech-kanji-page-heading { align-items: flex-start; }
+  .jtech-kanji-heading-icon { width: 3rem; height: 3rem; border-radius: .9rem; font-size: 1.45rem; }
+  .jtech-kanji-extra-heading { align-items: flex-start; flex-direction: column; }
+  .jtech-rain-modes { margin-left: 0; }
+  .jtech-kanji-main-summary { flex-wrap: wrap; }
+  .jtech-kanji-summary-chapter { width: 100%; margin-left: 3.45rem; text-align: left; }
+  .jtech-kanji-start-row { align-items: stretch; flex-direction: column; }
+  .jtech-kanji-start-row .jtech-games-action { justify-content: center; }
+  .jtech-kanji-total { justify-content: center; }
+  .jtech-kanji-dialog-filters { grid-template-columns: minmax(0, 1fr); padding-inline: 1rem; }
+  .jtech-kanji-dialog-header, .jtech-kanji-dialog-footer { padding-inline: 1rem; }
+  .jtech-kanji-candidate-list { padding-inline: 1rem; }
+}

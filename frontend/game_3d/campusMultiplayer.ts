@@ -1,4 +1,5 @@
 import type { AvatarMotion, CampusCharacter } from "./CampusAvatar";
+import type { CharacterCustomization } from "./campusCharacterStyles";
 
 export const CAMPUS_MAP_ID = "55fd442b15008443b281ea92dc5ec6ef2e978b2364c715c9d7e2f9d1db400abe";
 export interface CampusPose {
@@ -7,7 +8,15 @@ export interface CampusPose {
   gesture: AvatarMotion["gesture"] | null;
   teleport?: boolean;
 }
-export interface CampusPeer { id: number; name: string; character: CampusCharacter; state: CampusPose; updatedAt: number; receivedAt?: number }
+export interface CampusPeer {
+  id: number;
+  name: string;
+  character: CampusCharacter;
+  customization: CharacterCustomization;
+  state: CampusPose;
+  updatedAt: number;
+  receivedAt?: number;
+}
 export interface CampusMessage { id: number; clientId: string; userId: number; name: string; text: string; time: number }
 export type CampusConnectionStatus = "connecting" | "online" | "reconnecting" | "offline" | "full" | "replaced" | "unauthorized" | "map-mismatch";
 export interface SeatReply { requestId: string; seatId: string | null; granted: boolean; message: string }

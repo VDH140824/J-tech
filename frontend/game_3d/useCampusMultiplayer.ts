@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuthStore } from "../store/authStore";
 import { apiClient } from "../services/api";
 import { CAMPUS_MAP_ID, emptyCampusNetwork, isCampusPose, type CampusConnectionStatus, type CampusMessage, type CampusPeer, type CampusPose, type SeatReply } from "./campusMultiplayer";
-import type { CampusCharacter } from "./CampusAvatar";
+import { normalizeCharacterCustomization, type CharacterCustomization } from "./campusCharacterStyles";
 
 function socketUrl() {
   const explicit = import.meta.env.VITE_CAMPUS_WS_URL;
@@ -19,7 +19,7 @@ function numberRecord(value: unknown): Record<string, number> {
   return Object.fromEntries(Object.entries(value).filter(([, item]) => typeof item === "number" && Number.isFinite(item)));
 }
 
-export function useCampusMultiplayer(accountId: number | undefined, character: CampusCharacter) {
+export function useCampusMultiplayer(accountId: number | undefined, customization: CharacterCustomization) {
   const token = useAuthStore((state) => state.accessToken);
   const hasToken = !!token;
   const network = useRef(emptyCampusNetwork());
@@ -37,6 +37,7 @@ export function useCampusMultiplayer(accountId: number | undefined, character: C
 
   useEffect(() => {
     const net = network.current;
+    const { character, outfit, accessory, hairColor } = customization;
     let disposed = false;
     let retryTimer: number | undefined;
     let attempts = 0;
@@ -92,8 +93,12 @@ export function useCampusMultiplayer(accountId: number | undefined, character: C
       if (peer.id === net.selfId) { setSelfName((previous) => previous === peer.name ? previous : peer.name); return; }
       const previous = net.peers.get(peer.id);
       const peerCharacter = peer.character === "female" ? "female" : "male";
-      net.peers.set(peer.id, { ...peer, character: peerCharacter, receivedAt: performance.now() });
-      if (!previous || previous.name !== peer.name || previous.character !== peerCharacter) updateRoster();
+      const peerCustomization = normalizeCharacterCustomization(peerCharacter, peer.customization);
+      net.peers.set(peer.id, { ...peer, character: peerCharacter, customization: peerCustomization, receivedAt: performance.now() });
+      if (!previous || previous.name !== peer.name || previous.character !== peerCharacter
+        || previous.customization.outfit !== peerCustomization.outfit
+        || previous.customization.accessory !== peerCustomization.accessory
+        || previous.customization.hairColor !== peerCustomization.hairColor) updateRoster();
     }
     function retry() {
       if (disposed) return;
@@ -109,7 +114,12 @@ export function useCampusMultiplayer(accountId: number | undefined, character: C
       heartbeatSentAt = null;
       socket.current = current;
       const connection = current;
-      connection.onopen = () => { if (!disposed) rawSend({ type: "auth", token: useAuthStore.getState().accessToken, mapId: CAMPUS_MAP_ID, character }); };
+      connection.onopen = () => {
+        if (!disposed) rawSend({
+          type: "auth", token: useAuthStore.getState().accessToken, mapId: CAMPUS_MAP_ID,
+          character, customization: { outfit, accessory, hairColor },
+        });
+      };
       connection.onmessage = (event) => {
         if (disposed || current !== connection) return;
         lastReceived = Date.now();
@@ -194,7 +204,7 @@ export function useCampusMultiplayer(accountId: number | undefined, character: C
       if (socket.current === current) socket.current = null;
       current?.close(1000, "left_map");
     };
-  }, [accountId, character, hasToken, retryVersion]);
+  }, [accountId, customization, hasToken, retryVersion]);
 
   useEffect(() => {
     if (token && network.current.connected && socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify({ type: "reauth", token }));

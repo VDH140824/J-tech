@@ -104,17 +104,24 @@ export const DEFAULT_CUSTOMIZATION: Record<CampusCharacter, CharacterCustomizati
 
 const STORAGE_KEY = "fptu_campus_character_customization_v1";
 
+export function normalizeCharacterCustomization(character: CampusCharacter, value: unknown): CharacterCustomization {
+  const defaults = DEFAULT_CUSTOMIZATION[character];
+  if (!value || typeof value !== "object") return defaults;
+
+  const { outfit, accessory, hairColor } = value as Partial<Record<keyof CharacterCustomization, unknown>>;
+  return {
+    character,
+    outfit: OUTFIT_OPTIONS.find((option) => option.id === outfit)?.id ?? defaults.outfit,
+    accessory: ACCESSORY_OPTIONS.find((option) => option.id === accessory)?.id ?? defaults.accessory,
+    hairColor: HAIR_COLOR_OPTIONS.find((option) => option.id === hairColor)?.id ?? defaults.hairColor,
+  };
+}
+
 export function loadCharacterCustomization(character: CampusCharacter): CharacterCustomization {
   try {
     const raw = localStorage.getItem(`${STORAGE_KEY}_${character}`);
     if (raw) {
-      const parsed = JSON.parse(raw);
-      return {
-        character,
-        outfit: parsed.outfit || "fptu-orange",
-        accessory: parsed.accessory || "none",
-        hairColor: parsed.hairColor || "natural-black",
-      };
+      return normalizeCharacterCustomization(character, JSON.parse(raw));
     }
   } catch {
     // ignore parse error

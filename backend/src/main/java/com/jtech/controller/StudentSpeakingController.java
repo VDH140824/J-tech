@@ -5,9 +5,11 @@ import com.jtech.dto.response.SpeakingResponses.SessionResult;
 import com.jtech.dto.response.SpeakingResponses.SessionStarted;
 import com.jtech.dto.response.SpeakingResponses.TurnResult;
 import com.jtech.service.SpeakingService;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.security.Principal;
@@ -38,6 +40,11 @@ public class StudentSpeakingController {
     @PostMapping("/speaking-sessions/{sessionId}/turns")
     public TurnResult submitTurn(@PathVariable long sessionId, @RequestParam int lineIndex,
             @RequestParam MultipartFile audio, Principal principal) throws IOException {
+        // Reject by declared size first so an oversized upload is never read into memory.
+        if (audio.isEmpty())
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, SpeakingService.NO_AUDIO);
+        if (audio.getSize() > SpeakingService.MAX_AUDIO_BYTES)
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, SpeakingService.AUDIO_TOO_LONG);
         return speaking.submitTurn(sessionId, lineIndex, audio.getBytes(), principal.getName());
     }
 

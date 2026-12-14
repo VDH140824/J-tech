@@ -48,6 +48,11 @@ public class StudentGameResultService {
 
     @Transactional
     public GameResult saveResult(long studentId, ResultRequest request) {
+        return saveResult(studentId, request, null);
+    }
+
+    @Transactional
+    public GameResult saveResult(long studentId, ResultRequest request, String timing) {
         UUID sessionId;
         try {
             sessionId = UUID.fromString(request.sessionId());
@@ -100,6 +105,7 @@ public class StudentGameResultService {
         long resultId = generatedId.longValue();
 
         activities.recordGameCompletion(studentId, sessionKey, LocalDateTime.now(StreakService.LEARNING_ZONE));
+        activities.recordClientDuration(studentId, timing);
 
         if (coinAwarded > 0) {
             coins.awardCoins(studentId,

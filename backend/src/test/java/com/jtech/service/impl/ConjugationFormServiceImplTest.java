@@ -43,7 +43,7 @@ import static org.mockito.Mockito.*;
 /**
  * Unit test UC-47 Quản lý thể chia (phía Moderator).
  * Chỉ gồm 28 case chính, tên test = mã sheet + UTCID trong Report5_Unit Test.xlsx
- * (CF-01 … CF-09, UTCID01 … UTCID28, đánh số liên tục giống file Excel).
+ * (CF-01 … CF-08, UTCID01 … UTCID28, đánh số liên tục giống file Excel).
  */
 @ExtendWith(MockitoExtension.class)
 class ConjugationFormServiceImplTest {
@@ -182,7 +182,7 @@ class ConjugationFormServiceImplTest {
 
     // ===================== CF-03 updateConjugationForm =====================
     @Test
-    void CF03_UTCID05_validPublish_assignsFieldsAndSaves() {
+    void CF02_UTCID05_validPublish_assignsFieldsAndSaves() {
         ConjugationForm f = form();
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(f));
         givenModerator();
@@ -200,7 +200,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF03_UTCID06_draftWithZeroPracticeQuestions_savesWithoutActivationCheck() {
+    void CF02_UTCID06_draftWithZeroPracticeQuestions_savesWithoutActivationCheck() {
         ConjugationForm f = form();
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(f));
         givenModerator();
@@ -213,7 +213,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF03_UTCID07_formNotFound_throws404() {
+    void CF02_UTCID07_formNotFound_throws404() {
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.empty());
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
@@ -225,7 +225,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF03_UTCID08_duplicateCodeOfAnotherForm_throws409() {
+    void CF02_UTCID08_duplicateCodeOfAnotherForm_throws409() {
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(form()));
         when(conjugationFormRepository.existsByCodeAndIdNot("TE_FORM", 1L)).thenReturn(true);
 
@@ -237,7 +237,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF03_UTCID09_publishWithMissingTheory_throws() {
+    void CF02_UTCID09_publishWithMissingTheory_throws() {
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(form()));
         givenModerator();
         when(questionRepository.countPracticeQuestions(1L, Question.QuestionStatus.ACTIVE)).thenReturn(20L);
@@ -250,7 +250,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF03_UTCID10_publishWithNotEnoughPracticeQuestions_throws() {
+    void CF02_UTCID10_publishWithNotEnoughPracticeQuestions_throws() {
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(form()));
         givenModerator();
         when(questionRepository.countPracticeQuestions(1L, Question.QuestionStatus.ACTIVE)).thenReturn(6L);
@@ -264,7 +264,7 @@ class ConjugationFormServiceImplTest {
 
     // ===================== CF-04 deleteConjugationForm =====================
     @Test
-    void CF04_UTCID11_noLearningData_unlinksQuestionsThenDeletes() {
+    void CF03_UTCID11_noLearningData_unlinksQuestionsThenDeletes() {
         ConjugationForm f = form();
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(f));
         when(conjugationFormRepository.countPracticeAttempts(1L)).thenReturn(0L);
@@ -278,7 +278,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF04_UTCID12_exactlyOneAttempt_archives() {
+    void CF03_UTCID12_exactlyOneAttempt_archives() {
         ConjugationForm f = form();
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(f));
         when(conjugationFormRepository.countPracticeAttempts(1L)).thenReturn(1L);
@@ -291,7 +291,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF04_UTCID13_formNotFound_throws404() {
+    void CF03_UTCID13_formNotFound_throws404() {
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.empty());
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> service.delete(1L, EMAIL));
@@ -301,7 +301,7 @@ class ConjugationFormServiceImplTest {
 
     // ===================== CF-05 getPracticeQuestions =====================
     @Test
-    void CF05_UTCID14_readsVerbDataFromAnswerData() {
+    void CF04_UTCID14_readsVerbDataFromAnswerData() {
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(form()));
         when(questionRepository.findForPractice(1L, null)).thenReturn(List.of(
                 conjugationQuestion(5L, 1L, 1, true), conjugationQuestion(6L, 1L, 2, false)));
@@ -317,7 +317,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF05_UTCID15_verbGroupFilter_keepsOnlyThatGroup() {
+    void CF04_UTCID15_verbGroupFilter_keepsOnlyThatGroup() {
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(form()));
         when(questionRepository.findForPractice(1L, null)).thenReturn(List.of(
                 conjugationQuestion(5L, 1L, 1, true), conjugationQuestion(6L, 1L, 2, false)));
@@ -330,7 +330,7 @@ class ConjugationFormServiceImplTest {
 
     // ===================== CF-06 updatePracticeQuestions =====================
     @Test
-    void CF06_UTCID16_draftForm_clearsThenMarksSelected() {
+    void CF05_UTCID16_draftForm_clearsThenMarksSelected() {
         ConjugationForm f = form();
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(f));
         when(questionRepository.findForPractice(1L, null)).thenReturn(pool(1, 2, 3, 4, 5, 6, 7));
@@ -346,7 +346,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF06_UTCID17_publishedWithExactlyRequiredCount_saves() {
+    void CF05_UTCID17_publishedWithExactlyRequiredCount_saves() {
         ConjugationForm f = publishedForm(5);
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(f));
         when(questionRepository.findForPractice(1L, null)).thenReturn(pool(1, 2, 3, 4, 5, 6, 7));
@@ -360,7 +360,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF06_UTCID18_questionNotInForm_throws400() {
+    void CF05_UTCID18_questionNotInForm_throws400() {
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(form()));
         when(questionRepository.findForPractice(1L, null)).thenReturn(pool(1, 2, 3, 4, 5, 6, 7));
 
@@ -372,7 +372,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF06_UTCID19_publishedWithTooFewQuestions_throws400() {
+    void CF05_UTCID19_publishedWithTooFewQuestions_throws400() {
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(publishedForm(10)));
         when(questionRepository.findForPractice(1L, null)).thenReturn(pool(1, 2, 3, 4, 5, 6, 7));
 
@@ -385,7 +385,7 @@ class ConjugationFormServiceImplTest {
 
     // ===================== CF-07 createConjugationQuestion =====================
     @Test
-    void CF07_UTCID20_valid_savesGeneratedContentAndAnswerData() {
+    void CF06_UTCID20_valid_savesGeneratedContentAndAnswerData() {
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(form()));
         givenModerator();
         when(questionRepository.findMaxDisplayOrder(1L)).thenReturn(4);
@@ -407,7 +407,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF07_UTCID21_duplicateVerb_throws409() {
+    void CF06_UTCID21_duplicateVerb_throws409() {
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(form()));
         when(questionRepository.existsByConjugationFormIdAndContentAndStatus(
                 1L, CONTENT_KAKU, Question.QuestionStatus.ACTIVE)).thenReturn(true);
@@ -421,7 +421,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF07_UTCID22_optionEqualsAcceptedAnswerAfterNormalize_throws400() {
+    void CF06_UTCID22_optionEqualsAcceptedAnswerAfterNormalize_throws400() {
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(form()));
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
@@ -432,7 +432,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF07_UTCID23_verbNotJapanese_throws400() {
+    void CF06_UTCID23_verbNotJapanese_throws400() {
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(form()));
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
@@ -446,7 +446,7 @@ class ConjugationFormServiceImplTest {
 
     // ===================== CF-08 updateConjugationQuestion =====================
     @Test
-    void CF08_UTCID24_valid_updatesFieldsAndAudit() {
+    void CF07_UTCID24_valid_updatesFieldsAndAudit() {
         Question q = conjugationQuestion(9L, 1L, 1, true);
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(form()));
         when(questionRepository.findById(9L)).thenReturn(Optional.of(q));
@@ -462,7 +462,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF08_UTCID25_duplicateVerbWithAnotherQuestion_throws409() {
+    void CF07_UTCID25_duplicateVerbWithAnotherQuestion_throws409() {
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(form()));
         when(questionRepository.findById(9L)).thenReturn(Optional.of(conjugationQuestion(9L, 1L, 1, true)));
         when(questionRepository.existsByConjugationFormIdAndContentAndStatusAndIdNot(
@@ -476,7 +476,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF08_UTCID26_removeFromPracticeWithoutEnoughQuestions_throws400() {
+    void CF07_UTCID26_removeFromPracticeWithoutEnoughQuestions_throws400() {
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(publishedForm(10)));
         when(questionRepository.findById(9L)).thenReturn(Optional.of(conjugationQuestion(9L, 1L, 1, true)));
         when(questionRepository.countPracticeQuestions(1L, Question.QuestionStatus.ACTIVE)).thenReturn(10L);
@@ -490,7 +490,7 @@ class ConjugationFormServiceImplTest {
 
     // ===================== CF-09 deleteConjugationQuestion =====================
     @Test
-    void CF09_UTCID27_softDeletes() {
+    void CF08_UTCID27_softDeletes() {
         Question q = conjugationQuestion(9L, 1L, 1, true);
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(form()));
         when(questionRepository.findById(9L)).thenReturn(Optional.of(q));
@@ -505,7 +505,7 @@ class ConjugationFormServiceImplTest {
     }
 
     @Test
-    void CF09_UTCID28_practiceQuestionOnPublishedFormWithoutEnough_throws400() {
+    void CF08_UTCID28_practiceQuestionOnPublishedFormWithoutEnough_throws400() {
         when(conjugationFormRepository.findById(1L)).thenReturn(Optional.of(publishedForm(10)));
         when(questionRepository.findById(9L)).thenReturn(Optional.of(conjugationQuestion(9L, 1L, 1, true)));
         when(questionRepository.countPracticeQuestions(1L, Question.QuestionStatus.ACTIVE)).thenReturn(10L);

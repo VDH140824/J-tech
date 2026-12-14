@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createStudyTimer } from "../../api/gameApi";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { getCourses } from "../../api/courseApi";
@@ -24,8 +25,9 @@ function ListeningExercise({ detail }: { detail: ListeningDetail }) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [result, setResult] = useState<ListeningResult>();
   const [showScript, setShowScript] = useState(false);
+  const [finishTiming, setFinishTiming] = useState(() => createStudyTimer());
   const submit = useMutation({
-    mutationFn: () => submitListening(detail.lessonId, answers),
+    mutationFn: () => submitListening(detail.lessonId, answers, finishTiming()),
     retry: false,
     onSuccess: (data) => {
       setResult(data);
@@ -40,6 +42,7 @@ function ListeningExercise({ detail }: { detail: ListeningDetail }) {
       )
     : undefined;
   const restart = () => {
+    setFinishTiming(() => createStudyTimer());
     setAnswers({});
     setResult(undefined);
     setShowScript(false);

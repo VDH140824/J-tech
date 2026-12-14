@@ -74,9 +74,6 @@
 .post-detail-page--detail .comment-attachment-error .comment-attachment__picker { border-color: #dc2626; background: #fef2f2; }
 .post-detail-page--detail .comment-primary-button { padding: 10px 17px; border: 1px solid #0d9488; border-radius: 9px; background: #0f766e; color: white; font-size: 13px; font-weight: 700; box-shadow: 0 4px 10px #0f766e30; transition: background .2s, transform .2s, box-shadow .2s; }
 .post-detail-page--detail .comment-primary-button:hover:not(:disabled) { background: #115e59; transform: translateY(-2px); box-shadow: 0 7px 15px #0f766e38; }
-.comment-reply-target { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; margin: 0 0 10px; color: #0f766e; font-size: 13px; }
-.comment-reply-target__content { grid-column: 1 / -1; min-width: 0; color: #334155; white-space: pre-wrap; overflow-wrap: anywhere; }
-.post-detail-page--detail .comment-reply-target button { padding: 0; border: 0; background: none; color: #b45309; text-decoration: underline; }
 .post-detail-page--detail .comment-error { margin: 10px 0 0; font-size: 13px; }
 .post-detail-page--detail .comment-success { margin: 12px 0 0; font-size: 13px; font-weight: 700; }
 .comment-empty { margin: 20px 0 0; padding: 22px; border: 1px dashed #cbd5e1; border-radius: 10px; background: #f8fafc; color: #64748b; text-align: center; }
@@ -92,11 +89,11 @@
 .post-detail-page--detail .comment-actions button { padding: 5px 8px; border: 0; border-radius: 6px; background: transparent; color: #64748b; font-size: 12px; }
 .post-detail-page--detail .comment-actions button:hover { background: #f0fdfa; color: #0f766e; }
 .post-detail-page--detail .comment-replies { display: grid; gap: 9px; margin: 15px 0 0 14px; padding-left: 14px; border-left: 2px solid #99f6e4; }
-.post-detail-page--detail .comment-form--edit { margin-top: 14px; padding: 14px; border: 1px solid #dce9ec; border-radius: 11px; background: #f8fbfc; }
+.post-detail-page--detail :is(.comment-form--edit, .comment-form--reply) { margin-top: 14px; padding: 14px; border: 1px solid #dce9ec; border-radius: 11px; background: #f8fbfc; }
 .comment-edit-current { margin-top: 12px; }
 .comment-edit-current > span { display: block; margin-bottom: 7px; color: #475569; font-size: 12px; font-weight: 700; }
 .comment-edit-removed { margin: 12px 0 0; color: #92400e; font-size: 12px; }
-.post-detail-page--detail .comment-edit-attachment { margin: 12px 0 0; padding: 0; border: 0; }
+.post-detail-page--detail :is(.comment-edit-attachment, .comment-form--reply .comment-attachment) { margin: 12px 0 0; padding: 0; border: 0; }
 .post-detail-page--detail .comment-edit-remove { padding: 8px 10px; border: 1px solid #fecaca; border-radius: 8px; background: #fff7f7; color: #b91c1c; font-size: 12px; }
 .post-detail-page--detail .comment-edit-remove:hover { background: #fee2e2; }
 .comment-form__actions { display: flex; gap: 8px; margin-top: 8px; }

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.jtech.dto.request.VocabularyChapterTestRequest;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jtech.entity.*;
 import com.jtech.repository.*;
 import java.math.BigDecimal;
@@ -22,6 +23,7 @@ class VocabularyChapterTestServiceTest {
     private final VocabularyTestQuestionLinkRepository links = mock(
         VocabularyTestQuestionLinkRepository.class
     );
+    private final VocabularyExerciseService exercises = mock(VocabularyExerciseService.class);
     private final VocabularyChapterTestService service = new VocabularyChapterTestService(
         chapters,
         lessons,
@@ -29,7 +31,8 @@ class VocabularyChapterTestServiceTest {
         questions,
         links,
         mock(VocabularyService.class),
-        mock(VocabularyExerciseService.class)
+        exercises,
+        new ObjectMapper()
     );
 
     @BeforeEach
@@ -46,6 +49,94 @@ class VocabularyChapterTestServiceTest {
             VocabularyTest.Status.DRAFT,
             ids
         );
+    }
+
+    @Test
+    void chapterTestUsesTheFortyQuestionCombinedTestWithoutAppendingVocabulary() {
+        var course = new Course();
+        course.setStatus(Course.Status.PUBLISHED);
+        var chapter = new Chapter();
+        chapter.setId(1L);
+        chapter.setCourse(course);
+        chapter.setStatus(Course.Status.PUBLISHED);
+        when(chapters.findById(1L)).thenReturn(Optional.of(chapter));
+
+        var test = new VocabularyTest();
+        test.setId(10L);
+        test.setTestType(VocabularyTest.Type.CHAPTER_TEST);
+        test.setSkill(VocabularyTest.Skill.ALL);
+        test.setStatus(VocabularyTest.Status.PUBLISHED);
+        test.setTitle("Test chương");
+        test.setDurationMinutes(30);
+        test.setPassingScore(new BigDecimal("70"));
+        when(tests.findByChapterIdAndTestTypeAndSkillOrderByIdDesc(
+            1L,
+            VocabularyTest.Type.CHAPTER_TEST,
+            VocabularyTest.Skill.ALL
+        )).thenReturn(List.of(test));
+
+        var lesson = new Lesson();
+        lesson.setId(5L);
+        lesson.setStatus(Course.Status.PUBLISHED);
+        when(lessons.findByChapterIdAndStatusOrderByDisplayOrderAscLessonNoAscIdAsc(
+            1L,
+            Course.Status.PUBLISHED
+        )).thenReturn(List.of(lesson));
+
+        List<VocabularyTestQuestion> items = new ArrayList<>();
+        Map<VocabularyTestQuestion.Skill, Integer> counts = Map.of(
+            VocabularyTestQuestion.Skill.GRAMMAR, 14,
+            VocabularyTestQuestion.Skill.VOCABULARY, 13,
+            VocabularyTestQuestion.Skill.KANJI, 13
+        );
+        for (var entry : counts.entrySet()) {
+            for (int i = 0; i < entry.getValue(); i++) {
+                var question = new VocabularyTestQuestion();
+                question.setId((long) (items.size() + 1));
+                question.setSkill(entry.getKey());
+                question.setQuestionType(VocabularyTestQuestion.Type.MCQ);
+                question.setLessonId(5L);
+                question.setStatus(VocabularyTestQuestion.Status.ACTIVE);
+                question.setAnswerData("""
+                    {"options":{"A":"đáp án 1","B":"đáp án 2","C":"đáp án 3","D":"đáp án 4"},"correctAnswer":"A"}
+                    """);
+                items.add(question);
+                if (entry.getKey() == VocabularyTestQuestion.Skill.VOCABULARY) {
+                    when(exercises.readAnswer(question)).thenReturn(
+                        new VocabularyExerciseService.AnswerData(
+                            List.of("đáp án 1", "đáp án 2", "đáp án 3", "đáp án 4"),
+                            "đáp án 1",
+                            Map.of()
+                        )
+                    );
+                }
+            }
+        }
+        when(questions.findForTest(10L)).thenReturn(items);
+
+        var result = service.studentChapterTest(1L);
+
+        assertEquals(40, result.questions().size());
+        verify(tests, never()).findByChapterIdAndTestTypeAndSkillOrderByIdDesc(
+            1L,
+            VocabularyTest.Type.CHAPTER_TEST,
+            VocabularyTest.Skill.VOCABULARY
+        );
+    }
+
+    @Test
+    void grammarAnswerDataUsesOptionTextForTheCorrectAnswer() {
+        var question = new VocabularyTestQuestion();
+        question.setId(172L);
+        question.setSkill(VocabularyTestQuestion.Skill.GRAMMAR);
+        question.setAnswerData("""
+            {"options":{"A":"で","B":"へ","C":"は","D":"を"},"correctAnswer":"C"}
+            """);
+
+        var answer = service.answerData(question);
+
+        assertEquals(List.of("で", "へ", "は", "を"), answer.options());
+        assertEquals("は", answer.correctAnswer());
     }
 
     @Test

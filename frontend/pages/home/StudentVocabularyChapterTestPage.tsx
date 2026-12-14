@@ -18,6 +18,16 @@ const formatTime = (seconds: number) =>
 const formatDate = (value: string | null) =>
   value ? new Date(value).toLocaleString("vi-VN") : "—";
 
+function readPairs(value: string | undefined): Record<string, string> {
+  if (!value) return {};
+  try {
+    const parsed = JSON.parse(value) as Record<string, string>;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
 function errorMessage(error: unknown, fallback: string) {
   if (isAxiosError(error) && typeof error.response?.data?.message === "string") {
     return error.response.data.message as string;
@@ -69,7 +79,7 @@ function ResultView({
         </article>
       ))}
       <button type="button" className="student-vocab-test-primary" onClick={onBack}>
-        Quay lại Mini test
+        Quay lại Chapter Test
       </button>
     </>
   );
@@ -197,6 +207,7 @@ function QuestionInput({
   value: string | undefined;
   onChange: (value: string) => void;
 }) {
+  const pairs = readPairs(value);
   return (
     <article className="student-vocab-test-question">
       <h3>Câu {index + 1}</h3>
@@ -215,7 +226,7 @@ function QuestionInput({
             </label>
           ))}
         </div>
-      ) : (
+      ) : question.questionType === "FILL_IN" ? (
         <input
           className="student-vocab-test-input"
           aria-label={`Trả lời câu ${index + 1}`}
@@ -223,6 +234,28 @@ function QuestionInput({
           onChange={(event) => onChange(event.target.value)}
           placeholder="Nhập câu trả lời..."
         />
+      ) : (
+        <div className="student-vocab-test-options">
+          {question.matchingPrompts.map((prompt) => (
+            <label key={`${question.id}-${prompt}`}>
+              <span>{prompt}</span>
+              <select
+                value={pairs[prompt] ?? ""}
+                onChange={(event) => {
+                  const next = { ...pairs };
+                  if (event.target.value) next[prompt] = event.target.value;
+                  else delete next[prompt];
+                  onChange(JSON.stringify(next));
+                }}
+              >
+                <option value="">Chọn đáp án</option>
+                {question.matchingOptions.map((option) => (
+                  <option key={option} value={option}>{option}</option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
       )}
     </article>
   );
@@ -298,7 +331,7 @@ export function StudentVocabularyChapterTestPage({
     }
   };
 
-  if (loading) return <div className="student-vocab-test-state" role="status">Đang tải mini test từ vựng...</div>;
+  if (loading) return <div className="student-vocab-test-state" role="status">Đang tải Chapter Test từ vựng...</div>;
 
   return (
     <section className="student-vocab-chapter-test">
@@ -309,11 +342,11 @@ export function StudentVocabularyChapterTestPage({
             className="student-vocab-test-back"
             onClick={result ? () => setResult(null) : onBack}
           >
-            ← {result ? "Quay lại Mini test" : "Về chương"}
+            ← {result ? "Quay lại Chapter Test" : "Về chương"}
           </button>
         )}
-        {test && <p className="student-vocab-test-breadcrumb">Từ vựng / {lessonNo === undefined ? "Mini test chương" : `Mini test bài ${lessonNo}`}</p>}
-        <h2>{result?.title ?? test?.title ?? (lessonNo === undefined ? "Mini test Từ vựng chương" : `Mini test từ vựng bài ${lessonNo}`)}</h2>
+        {test && <p className="student-vocab-test-breadcrumb">Từ vựng / {lessonNo === undefined ? "Chapter Test chương" : `Chapter Test bài ${lessonNo}`}</p>}
+        <h2>{result?.title ?? test?.title ?? (lessonNo === undefined ? "Chapter Test Từ vựng chương" : `Chapter Test từ vựng bài ${lessonNo}`)}</h2>
       </div>
       {error && <p role="alert" className="student-vocab-test-error">{error}</p>}
       {!test ? (
@@ -353,7 +386,7 @@ export function StudentVocabularyChapterTestPage({
           <section className="student-vocab-test-history">
             <h3>Lịch sử làm bài</h3>
             {!test.attempts.length ? (
-              <p>Bạn chưa nộp bài mini test này.</p>
+              <p>Bạn chưa nộp Chapter Test này.</p>
             ) : (
               <ul>
                 {test.attempts.map((item) => (

@@ -27,15 +27,18 @@ export interface KanjiFruitRound {
   combo: number;
   bestCombo: number;
   answered: number;
+  wrongCount: number;
   missed: number;
   cards: KanjiFruitCard[];
   fruits: FlyingFruit[];
   selected: KanjiFruitCard | null;
-  phase: "ready" | "playing" | "paused" | "finished";
+  phase: "ready" | "playing" | "transition" | "paused" | "finished";
+  transitionRemainingMs: number;
   message: string;
 }
 
-export const STARTING_LIVES = 3;
+export const STARTING_LIVES = 5;
+export const CORRECT_CUT_DELAY_MS = 2500;
 
 export function toKanjiFruitCards(cards: StudentKanjiCard[]): KanjiFruitCard[] {
   return cards.flatMap((card) => {
@@ -58,9 +61,9 @@ export function startKanjiFruitRound(cards: KanjiFruitCard[]): KanjiFruitRound {
   const deck = shuffled(cards);
   const first = deck[0] ?? null;
   return {
-    index: first ? 1 : 0, score: 0, lives: STARTING_LIVES, combo: 0, bestCombo: 0, answered: 0, missed: 0,
+    index: first ? 1 : 0, score: 0, lives: STARTING_LIVES, combo: 0, bestCombo: 0, answered: 0, wrongCount: 0, missed: 0,
     cards: deck, fruits: first ? createFruits(deck, first) : [], selected: first,
-    phase: first ? "ready" : "finished", message: "",
+    phase: first ? "ready" : "finished", transitionRemainingMs: 0, message: "",
   };
 }
 
@@ -90,20 +93,33 @@ export function chooseKanjiFruit(round: KanjiFruitRound, fruitId: string): Kanji
   const fruit = round.fruits.find((item) => item.id === fruitId);
   if (!fruit) return round;
   if (!fruit.correct) {
-    return { ...round, fruits: round.fruits.filter((item) => item.id !== fruitId), lives: Math.max(0, round.lives - 1), combo: 0, missed: round.missed + 1, message: "Sai rồi, thử trái khác!" , phase: round.lives <= 1 ? "finished" : "playing" };
+    const lives = Math.max(0, round.lives - 1);
+    if (!lives) return { ...round, fruits: [], lives, combo: 0, wrongCount: round.wrongCount + 1, phase: "finished", message: "Sai rồi! Bạn đã hết tim." };
+    const next = round.cards[round.index] ?? null;
+    return {
+      ...round, index: next ? round.index + 1 : round.cards.length + 1, fruits: [], lives,
+      combo: 0, wrongCount: round.wrongCount + 1, phase: "transition", transitionRemainingMs: CORRECT_CUT_DELAY_MS,
+      message: "Sai rồi! Câu tiếp theo sắp xuất hiện…",
+    };
   }
   const nextIndex = round.index;
   const next = round.cards[nextIndex] ?? null;
   const combo = round.combo + 1;
   const score = round.score + 100 + (combo % 10 === 0 ? 100 : 0);
-  if (!next) return { ...round, score, combo, bestCombo: Math.max(combo, round.bestCombo), answered: round.answered + 1, fruits: [], selected: null, phase: "finished", message: "Chém chuẩn!" };
   return {
-    ...round, index: nextIndex + 1, score, combo, bestCombo: Math.max(combo, round.bestCombo), answered: round.answered + 1,
-    selected: next, fruits: createFruits(round.cards, next), message: "Chém chuẩn!",
+    ...round, index: next ? nextIndex + 1 : round.index + 1, score, combo, bestCombo: Math.max(combo, round.bestCombo), answered: round.answered + 1,
+    fruits: [], phase: "transition", transitionRemainingMs: CORRECT_CUT_DELAY_MS, message: "Chém chuẩn! Câu tiếp theo sắp xuất hiện…",
   };
 }
 
 export function advanceKanjiFruit(round: KanjiFruitRound, delta: number): KanjiFruitRound {
+  if (round.phase === "transition") {
+    const transitionRemainingMs = Math.max(0, round.transitionRemainingMs - delta);
+    if (transitionRemainingMs > 0) return { ...round, transitionRemainingMs };
+    const selected = round.cards[round.index - 1] ?? null;
+    if (!selected) return { ...round, index: round.cards.length, selected: null, fruits: [], phase: "finished", transitionRemainingMs: 0, message: "Chém chuẩn!" };
+    return { ...round, selected, fruits: createFruits(round.cards, selected), phase: "playing", transitionRemainingMs: 0, message: "" };
+  }
   if (round.phase !== "playing") return round;
   const fruits = round.fruits.map((fruit) => ({ ...fruit, progress: fruit.progress + delta / 7200 * fruit.speed }));
   const expired = fruits.filter((fruit) => fruit.progress >= 1);

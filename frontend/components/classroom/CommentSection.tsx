@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import axios from "axios";
 import { createComment, updateComment, deleteComment, type CommentResponse } from "../../api/commentApi";
 import { AttachmentPreview } from "./AttachmentPreview";
@@ -32,22 +32,83 @@ function RichText({ content }: { content: string }) {
   })}</>;
 }
 
-function findCommentById(items: CommentResponse[], id: number): CommentResponse | null {
-  for (const comment of items) {
-    if (comment.id === id) return comment;
-    const reply = findCommentById(comment.replies, id);
-    if (reply) return reply;
-  }
-  return null;
-}
-
-export function CommentSection({ classId, postId, comments, currentUserId, moderator, readOnly, onChanged }:
-  { classId: number; postId: number; comments: CommentResponse[]; currentUserId?: number; moderator: boolean; readOnly: boolean; onChanged: () => Promise<void> }) {
+function CommentComposer({ id, busy, onSubmit, onCancel }: {
+  id: string;
+  busy: boolean;
+  onSubmit: (text: string, attachment: File | null) => Promise<void>;
+  onCancel?: () => void;
+}) {
   const [text, setText] = useState("");
   const [attachment, setAttachment] = useState<File | null>(null);
   const [attachmentError, setAttachmentError] = useState("");
   const [fileInputKey, setFileInputKey] = useState(0);
-  const [parentId, setParentId] = useState<number | null>(null);
+  const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const reply = !!onCancel;
+
+  useEffect(() => {
+    if (reply) textarea.current?.focus({ preventScroll: true });
+  }, [reply]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    if (!text.trim() && !attachment) { setError("Nội dung bình luận không được để trống"); return; }
+    if (attachment) {
+      const fileError = validateAttachment(attachment);
+      if (fileError) { setAttachmentError(fileError); return; }
+    }
+    setSending(true); setError(""); setAttachmentError("");
+    try {
+      await onSubmit(text, attachment);
+      setText(""); setAttachment(null); setFileInputKey(value => value + 1);
+    } catch (cause) {
+      const failure = message(cause);
+      if (attachment && /tệp|cloudinary/i.test(failure)) setAttachmentError(failure);
+      else setError(failure);
+    } finally { setSending(false); }
+  }
+
+  const picker = <div className={`comment-attachment${attachmentError ? " comment-attachment-error" : ""}`}>
+    <label htmlFor={`${id}-file`} className="comment-attachment__picker">▤ Đính kèm tệp</label>
+    <input key={fileInputKey} id={`${id}-file`} type="file" accept={ATTACHMENT_ACCEPT}
+      disabled={busy} onChange={event => {
+        const file = event.target.files?.[0] || null;
+        setAttachment(file);
+        setAttachmentError(file ? validateAttachment(file) : "");
+        setError("");
+      }} />
+    {attachment && <button type="button" className="comment-attachment__selected" disabled={busy} onClick={() => {
+      setAttachment(null); setAttachmentError(""); setFileInputKey(value => value + 1);
+    }} title="Bỏ tệp đã chọn">{attachment.name} ×</button>}
+  </div>;
+  const sendButton = <button type="submit" className="comment-primary-button" disabled={busy}>
+    {sending ? "Đang gửi…" : reply ? "Gửi trả lời" : "Gửi bình luận"}
+  </button>;
+  const errors = <>
+    {attachmentError && <p role="alert" className="comment-error">{attachmentError}</p>}
+    {error && <p role="alert" className="comment-error">{error}</p>}
+  </>;
+
+  return <form id={id} className={`comment-form ${reply ? "comment-form--reply" : "comment-form--create"}`} onSubmit={submit}>
+    <label className="comment-form__label" htmlFor={`${id}-text`}>{reply ? "Trả lời bình luận" : "Nội dung bình luận"}</label>
+    <textarea ref={textarea} id={`${id}-text`} placeholder={reply ? "Viết câu trả lời..." : "Viết nội dung..."} maxLength={200}
+      value={text} disabled={busy} onChange={event => { setText(event.target.value); setError(""); }} />
+    {reply ? <>{picker}{errors}
+      <div className="comment-form__actions">{sendButton}<button type="button" disabled={busy} onClick={onCancel}>Hủy</button></div>
+    </> : <>
+      <div className="comment-form__footer">{picker}{sendButton}</div>
+      {errors}
+    </>}
+  </form>;
+}
+
+export function CommentSection({ classId, postId, comments, currentUserId, moderator, readOnly, onChanged }:
+  { classId: number; postId: number; comments: CommentResponse[]; currentUserId?: number; moderator: boolean; readOnly: boolean; onChanged: () => Promise<void> }) {
+  const [replyingId, setReplyingId] = useState<number | null>(null);
+  const [replyNotice, setReplyNotice] = useState<{ commentId: number; error: boolean; text: string } | null>(null);
+  const replyTrigger = useRef<HTMLButtonElement | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editingText, setEditingText] = useState("");
   const [editingAttachment, setEditingAttachment] = useState<File | null>(null);
@@ -55,31 +116,29 @@ export function CommentSection({ classId, postId, comments, currentUserId, moder
   const [editingAttachmentError, setEditingAttachmentError] = useState("");
   const [editingError, setEditingError] = useState("");
   const [editingFileInputKey, setEditingFileInputKey] = useState(0);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deletingComment, setDeletingComment] = useState<CommentResponse | null>(null);
+  const [removedBranches, setRemovedBranches] = useState(() => new Set<number>());
   const [deletingError, setDeletingError] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  async function submit() {
-    if (!text.trim() && !attachment) { setError("Nội dung bình luận không được để trống"); return; }
-    if (attachment) {
-      const fileError = validateAttachment(attachment);
-      if (fileError) { setAttachmentError(fileError); return; }
-    }
+  async function submit(parentId: number | null, text: string, attachment: File | null) {
     setBusy(true); setError(""); setSuccess("");
+    if (parentId != null) setReplyNotice(null);
     try {
       await createComment(classId, postId, text, parentId, attachment);
-      setText(""); setParentId(null); setAttachment(null); setAttachmentError("");
-      setFileInputKey(value => value + 1);
-      await onChanged();
-      setSuccess("Gửi thành công!");
-    } catch (cause) {
-      const failure = message(cause);
-      if (attachment && /tệp|cloudinary/i.test(failure)) setAttachmentError(failure);
-      else setError(failure);
-    }
-    finally { setBusy(false); }
+      if (parentId != null) setReplyingId(null);
+      try {
+        await onChanged();
+        if (parentId == null) setSuccess("Gửi thành công!");
+        else setReplyNotice({ commentId: parentId, error: false, text: "Gửi trả lời thành công!" });
+      } catch {
+        const refreshError = "Bình luận đã được gửi nhưng không thể tải lại danh sách. Vui lòng tải lại trang.";
+        if (parentId == null) setError(refreshError);
+        else setReplyNotice({ commentId: parentId, error: true, text: refreshError });
+      }
+    } finally { setBusy(false); }
   }
   function openEdit(comment: CommentResponse) {
     setEditingId(comment.id);
@@ -123,11 +182,12 @@ export function CommentSection({ classId, postId, comments, currentUserId, moder
     finally { setBusy(false); }
   }
   async function confirmDelete() {
-    if (deletingId == null) return;
+    if (!deletingComment) return;
     setBusy(true); setDeletingError(""); setSuccess("");
     try {
-      await deleteComment(classId, postId, deletingId);
-      setDeletingId(null);
+      await deleteComment(classId, postId, deletingComment.id);
+      setRemovedBranches(ids => new Set(ids).add(deletingComment.id));
+      setDeletingComment(null);
       try { await onChanged(); setSuccess("Đã xóa thành công!"); }
       catch { setError("Bình luận đã được xóa nhưng không thể tải lại danh sách. Vui lòng tải lại trang."); }
     } catch (cause) { setDeletingError(message(cause)); }
@@ -136,6 +196,8 @@ export function CommentSection({ classId, postId, comments, currentUserId, moder
 
   function item(comment: CommentResponse): React.ReactNode {
     const own = comment.userId === currentUserId;
+    const replyOpen = !readOnly && replyingId === comment.id;
+    const replyId = `reply-comment-${comment.id}`;
     return <li key={comment.id} className="comment-item">
       <div className="comment-header">
         <span className="comment-avatar">{comment.commenterAvatar ? <img src={comment.commenterAvatar} alt="" /> : (comment.commenterName?.[0] || "?")}</span>
@@ -181,62 +243,49 @@ export function CommentSection({ classId, postId, comments, currentUserId, moder
         <><p className="comment-body"><RichText content={comment.content || ""} /></p>
           {comment.attachmentUrl && <AttachmentPreview url={comment.attachmentUrl} audioOnlyVideo />}
           {!readOnly && <div className="comment-actions">
-            <button type="button" disabled={busy} onClick={() => { setParentId(comment.id); setError(""); }}>↩ Trả lời</button>
+            <button type="button" disabled={busy} aria-expanded={replyOpen} aria-controls={replyOpen ? replyId : undefined}
+              onClick={event => {
+                replyTrigger.current = event.currentTarget;
+                setReplyingId(replyOpen ? null : comment.id);
+                setReplyNotice(null);
+              }}>↩ Trả lời</button>
             {own && <button type="button" disabled={busy} onClick={() => openEdit(comment)}>Chỉnh sửa</button>}
-            {(own || moderator) && <button type="button" disabled={busy} onClick={() => { setDeletingId(comment.id); setDeletingError(""); setError(""); }}>Xóa</button>}
+            {(own || moderator) && <button type="button" disabled={busy} onClick={() => { setDeletingComment(comment); setDeletingError(""); setError(""); }}>Xóa</button>}
           </div>}</>}
+      {replyOpen && <CommentComposer id={replyId} busy={busy}
+        onSubmit={(text, attachment) => submit(comment.id, text, attachment)}
+        onCancel={() => { setReplyingId(null); replyTrigger.current?.focus({ preventScroll: true }); }} />}
+      {replyNotice?.commentId === comment.id && <p role={replyNotice.error ? "alert" : "status"}
+        className={replyNotice.error ? "comment-error" : "comment-success"}>{replyNotice.text}</p>}
       {comment.replies.length > 0 && <ul className="comment-replies">{comment.replies.map(item)}</ul>}
     </li>;
   }
 
   function visibleComments(items: CommentResponse[]): CommentResponse[] {
     return items.flatMap(comment => {
+      if (removedBranches.has(comment.id)) return [];
       const replies = visibleComments(comment.replies);
       return comment.deleted ? replies : [{ ...comment, replies }];
     });
   }
   const visible = visibleComments(comments);
-  const replyTarget = parentId == null ? null : findCommentById(visible, parentId);
-  const replyTargetContent = replyTarget?.content?.trim()
-    || (replyTarget?.attachmentUrl ? "Bình luận có tệp đính kèm" : "Bình luận không còn khả dụng");
   const count = (items: CommentResponse[]): number => items.reduce((sum, comment) => sum + 1 + count(comment.replies), 0);
   return <section className="comment-section" aria-label="Bình luận">
     <div className="comment-section__heading"><div><span className="post-detail-eyebrow">THẢO LUẬN</span>
       <h2>Bình luận <span>({count(visible)})</span></h2></div>
       <p>Chia sẻ ý kiến của bạn về bài đăng này.</p>
     </div>
-    {!readOnly && <div className="comment-form comment-form--create">
-      {parentId != null && <div className="comment-reply-target">
-        <span>Đang trả lời:</span>
-        <button type="button" onClick={() => setParentId(null)}>Hủy trả lời</button>
-        <span className="comment-reply-target__content">{replyTargetContent}</span>
-      </div>}
-      <label className="comment-form__label" htmlFor={`comment-text-${postId}`}>Nội dung bình luận</label>
-      <textarea id={`comment-text-${postId}`} placeholder="Viết nội dung..." maxLength={200} value={text} onChange={event => setText(event.target.value)} />
-      <div className="comment-form__footer">
-      <div className={`comment-attachment${attachmentError ? " comment-attachment-error" : ""}`}>
-        <label htmlFor={`comment-file-${postId}`} className="comment-attachment__picker">▤ Đính kèm tệp</label>
-        <input key={fileInputKey} id={`comment-file-${postId}`} type="file" accept={ATTACHMENT_ACCEPT}
-          disabled={busy} onChange={event => {
-            const file = event.target.files?.[0] || null;
-            setAttachment(file);
-            setAttachmentError(file ? validateAttachment(file) : "");
-          }} />
-        {attachment && <button type="button" className="comment-attachment__selected" disabled={busy} onClick={() => {
-          setAttachment(null); setAttachmentError(""); setFileInputKey(value => value + 1);
-        }} title="Bỏ tệp đã chọn">{attachment.name} ×</button>}
-      </div>
-      <button type="button" className="comment-primary-button" disabled={busy} onClick={submit}>{busy ? "Đang gửi…" : "Gửi bình luận"}</button>
-      </div>
-      {attachmentError && <p role="alert" className="comment-error">{attachmentError}</p>}
-    </div>}
+    {!readOnly && <CommentComposer id={`comment-${postId}`} busy={busy} onSubmit={(text, attachment) => submit(null, text, attachment)} />}
     {error && <p role="alert" className="comment-error">{error}</p>}
     {success && <p role="status" className="comment-success">{success}</p>}
     {visible.length ? <ul className="comment-list">{visible.map(item)}</ul> : <p className="comment-empty">Chưa có bình luận nào. Hãy bắt đầu cuộc thảo luận.</p>}
-    {deletingId != null && <div className="comment-confirm-backdrop" role="presentation"><div role="alertdialog" aria-modal="true" aria-labelledby="comment-delete-title" className="comment-confirm">
-      <h3 id="comment-delete-title">Xóa bình luận</h3><p>Bạn có chắc chắn muốn xóa bình luận này không?</p>
+    {deletingComment && <div className="comment-confirm-backdrop" role="presentation"><div role="alertdialog" aria-modal="true" aria-labelledby="comment-delete-title" aria-describedby="comment-delete-description" className="comment-confirm">
+      <h3 id="comment-delete-title">Xóa bình luận</h3>
+      <p id="comment-delete-description">{deletingComment.replies.length > 0
+        ? "Bạn có chắc chắn muốn xóa bình luận này và tất cả phản hồi bên dưới không?"
+        : "Bạn có chắc chắn muốn xóa bình luận này không?"}</p>
       {deletingError && <p role="alert" className="comment-error">{deletingError}</p>}
-      <button type="button" disabled={busy} onClick={() => { setDeletingId(null); setDeletingError(""); }}>Hủy bỏ</button>
+      <button type="button" disabled={busy} onClick={() => { setDeletingComment(null); setDeletingError(""); }}>Hủy bỏ</button>
       <button type="button" disabled={busy} onClick={confirmDelete}>{busy ? "Đang xóa…" : "Xác nhận"}</button>
     </div></div>}
   </section>;

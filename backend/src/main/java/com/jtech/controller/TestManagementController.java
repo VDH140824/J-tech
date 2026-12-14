@@ -90,6 +90,12 @@ public class TestManagementController {
         return ResponseEntity.ok(service.unpublish(id, principal.getName()));
     }
 
+    /** Lưu trữ (chỉ đề đã có học viên làm) — chọn từ ô Trạng thái khi sửa. */
+    @PutMapping("/{id}/archive")
+    public ResponseEntity<TestManagementResponse.Detail> archive(@PathVariable Long id, Principal principal) {
+        return ResponseEntity.ok(service.archive(id, principal.getName()));
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<TestManagementResponse.DeleteResult> delete(@PathVariable Long id, Principal principal) {
         return ResponseEntity.ok(service.delete(id, principal.getName()));

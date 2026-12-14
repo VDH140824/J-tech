@@ -117,7 +117,8 @@ export function CampusComputer({ seat, control, awardPrayerOnce }: {
   }, [session, currentQuestion, result]);
 
   useFrame(() => {
-    if (screenSurface.current && !expanded) {
+    const surface = screenSurface.current;
+    if (surface && !expanded) {
       camera.updateMatrixWorld();
       // Project the actual screen plane into canvas pixels. Keep perspective
       // in the matrix so all four edges stay attached to a tilted laptop.
@@ -127,7 +128,12 @@ export function CampusComputer({ seat, control, awardPrayerOnce }: {
         0, 0, 1, 0,
         0, 0, 0, 1,
       ).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse).multiply(surfaceMatrix);
-      screenSurface.current.style.transform = `matrix3d(${projection.elements.join(",")})`;
+      // For a perspective camera, w is depth. Hide the surface if a corner crosses the near plane.
+      const matrix = projection.elements;
+      const closestDepth = matrix[15] + Math.min(0, matrix[3] * width) + Math.min(0, matrix[7] * height);
+      const visible = closestDepth > camera.near;
+      surface.style.visibility = visible ? "visible" : "hidden";
+      if (visible) surface.style.transform = `matrix3d(${matrix.join(",")})`;
     }
     if (expandRequest.current === control.current.expandRequest) return;
     expandRequest.current = control.current.expandRequest;

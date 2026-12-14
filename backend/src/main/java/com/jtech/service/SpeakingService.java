@@ -10,6 +10,8 @@ import com.jtech.dto.response.SpeakingResponses.SessionStarted;
 import com.jtech.dto.response.SpeakingResponses.TurnFeedback;
 import com.jtech.dto.response.SpeakingResponses.TurnResult;
 import com.jtech.dto.response.SpeakingResponses.WordScore;
+import com.jtech.repository.CoinTransactionRepository;
+import com.jtech.repository.LearningProgressRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -30,7 +32,13 @@ import java.util.function.ToDoubleFunction;
  */
 @Service
 public class SpeakingService {
-    private static final int MAX_AUDIO_BYTES = 4 * 1024 * 1024; // about two minutes of 16 kHz mono PCM
+    public static final int MAX_AUDIO_BYTES = 4 * 1024 * 1024; // about two minutes of 16 kHz mono PCM
+    public static final String NO_AUDIO = "Không nhận được âm thanh. Hãy nói lại.";
+    public static final String AUDIO_TOO_LONG = "Đoạn ghi âm quá dài, hãy nói ngắn hơn.";
+    /** Same limit the session page shows (MAX_ATTEMPTS); each scored attempt costs Azure and Gemini calls. */
+    static final int MAX_ATTEMPTS_PER_LINE = 3;
+    static final String TOO_MANY_ATTEMPTS = "Bạn đã nói câu này " + MAX_ATTEMPTS_PER_LINE
+            + " lần. Hãy chuyển sang câu tiếp theo.";
     private static final double WEAK_WORD_SCORE = 85;
     private static final int MAX_WEAK_WORDS = 12;
     private static final TypeReference<List<ScriptLine>> SCRIPT = new TypeReference<>() {};
@@ -45,21 +53,37 @@ public class SpeakingService {
     private final AzurePronunciationClient azure;
     private final SpeakingFeedbackClient feedback;
     private final LearningActivityService activities;
+    private final AiUsageLimitService usageLimit;
+    private final LearningProgressRepository progress;
+    private final CoinRewardService coins;
+    private final CoinTransactionRepository coinTransactions;
 
     @Autowired
     public SpeakingService(JdbcTemplate jdbc, ObjectMapper json, TransactionTemplate tx,
-            AzurePronunciationClient azure, SpeakingFeedbackClient feedback, LearningActivityService activities) {
+            AzurePronunciationClient azure, SpeakingFeedbackClient feedback, LearningActivityService activities,
+            AiUsageLimitService usageLimit, LearningProgressRepository progress, CoinRewardService coins,
+            CoinTransactionRepository coinTransactions) {
         this.jdbc = jdbc;
         this.json = json;
         this.tx = tx;
         this.azure = azure;
         this.feedback = feedback;
         this.activities = activities;
+        this.usageLimit = usageLimit;
+        this.progress = progress;
+        this.coins = coins;
+        this.coinTransactions = coinTransactions;
+    }
+
+    SpeakingService(JdbcTemplate jdbc, ObjectMapper json, TransactionTemplate tx,
+            AzurePronunciationClient azure, SpeakingFeedbackClient feedback, LearningActivityService activities,
+            AiUsageLimitService usageLimit) {
+        this(jdbc, json, tx, azure, feedback, activities, usageLimit, null, null, null);
     }
 
     SpeakingService(JdbcTemplate jdbc, ObjectMapper json, TransactionTemplate tx,
             AzurePronunciationClient azure, SpeakingFeedbackClient feedback) {
-        this(jdbc, json, tx, azure, feedback, null);
+        this(jdbc, json, tx, azure, feedback, null, null, null, null, null);
     }
 
     /** Published scenarios of a published chapter that have a usable script. */
@@ -90,6 +114,9 @@ public class SpeakingService {
         String learner = swapped ? "AI" : "STUDENT";
         if (scripts.isEmpty() || readScript(scripts.getFirst()).stream().noneMatch(l -> learner.equals(l.speaker())))
             throw notFound("Không tìm thấy tình huống luyện nói.");
+
+        usageLimit.checkLimit(userId);
+
         var key = new GeneratedKeyHolder();
         jdbc.update(connection -> {
             var statement = connection.prepareStatement(
@@ -112,9 +139,11 @@ public class SpeakingService {
         if (lineIndex < 0 || lineIndex >= script.size() || !"STUDENT".equals(script.get(lineIndex).speaker()))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dòng này không phải lượt nói của bạn.");
         if (wav == null || wav.length < 1024)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Không nhận được âm thanh. Hãy nói lại.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, NO_AUDIO);
         if (wav.length > MAX_AUDIO_BYTES)
-            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "Đoạn ghi âm quá dài, hãy nói ngắn hơn.");
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, AUDIO_TOO_LONG);
+        // Checked before Azure/Gemini so a learner at the limit costs nothing; re-checked under the lock below.
+        checkAttempts(attempts(session.turns(), lineIndex));
 
         ScriptLine line = script.get(lineIndex);
         // Transcribe freely first: assessment against the script would bend the learner's own words
@@ -134,7 +163,7 @@ public class SpeakingService {
         List<WordScore> words = assessment.words().stream().map(w -> new WordScore(w.text(), w.accuracy(),
                 hasFree && !fixed.contains(w.text()) ? Boolean.TRUE : null)).toList();
         TurnResult scored = new TurnResult(lineIndex, assessment.recognizedText(), words, assessment.accuracy(),
-                assessment.fluency(), assessment.completeness(), assessment.pronScore(), null);
+                assessment.fluency(), assessment.completeness(), assessment.pronScore(), null, null);
 
         var review = feedback.reviewTurn(session.context(), lineIndex, scored);
         if (review != null && SpeakingFeedbackClient.INAPPROPRIATE.equals(review.value().verdict())) {
@@ -144,15 +173,20 @@ public class SpeakingService {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
                     "Câu vừa nói có từ ngữ không phù hợp với tình huống. Hãy nói lại một cách lịch sự.");
         }
-        TurnResult turn = review == null ? scored : new TurnResult(lineIndex, scored.recognizedText(), words,
-                scored.accuracy(), scored.fluency(), scored.completeness(), scored.pronScore(), review.value());
+        TurnFeedback turnFeedback = review == null ? null : review.value();
 
+        TurnResult[] saved = new TurnResult[1];
         tx.executeWithoutResult(status -> {
             var rows = jdbc.queryForList(
                     "SELECT status, turns_data FROM speaking_session WHERE id = ? FOR UPDATE", sessionId);
             if (!"IN_PROGRESS".equals(rows.getFirst().get("status")))
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Phiên luyện nói này đã kết thúc.");
             List<TurnResult> turns = new ArrayList<>(readTurns((String) rows.getFirst().get("turns_data")));
+            int previous = attempts(turns, lineIndex);
+            checkAttempts(previous);
+            TurnResult turn = new TurnResult(lineIndex, scored.recognizedText(), words, scored.accuracy(),
+                    scored.fluency(), scored.completeness(), scored.pronScore(), turnFeedback, previous + 1);
+            saved[0] = turn;
             turns.removeIf(t -> t.lineIndex() == lineIndex);
             turns.add(turn);
             turns.sort(Comparator.comparingInt(TurnResult::lineIndex));
@@ -162,7 +196,18 @@ public class SpeakingService {
                     """, write(turns), turns.size(), review == null ? 0 : review.inputTokens(),
                     review == null ? 0 : review.outputTokens(), sessionId);
         });
-        return turn;
+        return saved[0];
+    }
+
+    /** Scored attempts already saved for a line: 0 when never spoken, 1 for turns saved before counting began. */
+    private static int attempts(List<TurnResult> turns, int lineIndex) {
+        return turns.stream().filter(t -> t.lineIndex() == lineIndex).findFirst()
+                .map(t -> t.attempts() == null ? 1 : t.attempts()).orElse(0);
+    }
+
+    private static void checkAttempts(int previous) {
+        if (previous >= MAX_ATTEMPTS_PER_LINE)
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, TOO_MANY_ATTEMPTS);
     }
 
     /** Ends the session with an overall review. Finishing twice returns the same result. */
@@ -170,6 +215,7 @@ public class SpeakingService {
         Session session = session(sessionId, userId(email));
         if ("COMPLETED".equals(session.status())) {
             if (activities != null) activities.recordSpeakingCompletion(session.userId(), sessionId, session.endedAt());
+            awardSpeakingCoins(session);
             return result(session);
         }
         if (!"IN_PROGRESS".equals(session.status()))
@@ -187,6 +233,11 @@ public class SpeakingService {
                 review == null ? 0 : review.outputTokens(), sessionId);
         Session completed = session(sessionId, session.userId());
         if (activities != null) activities.recordSpeakingCompletion(completed.userId(), sessionId, completed.endedAt());
+        if (activities != null) {
+            activities.recordSessionDuration(completed.userId(), "SPEAKING:" + sessionId,
+                completed.startedAt(), completed.endedAt());
+        }
+        awardSpeakingCoins(completed);
         return result(completed);
     }
 
@@ -202,17 +253,38 @@ public class SpeakingService {
         return new SessionResult(session.id(), session.scenarioId(), session.context().title(), turns.size(),
                 average(turns, TurnResult::pronScore), average(turns, TurnResult::accuracy),
                 average(turns, TurnResult::fluency), average(turns, TurnResult::completeness),
-                session.overallFeedback(), weak);
+                session.overallFeedback(), weak, findSpeakingCoins(session));
+    }
+
+    private void awardSpeakingCoins(Session session) {
+        if (progress == null || coins == null) return;
+        String awardKey = speakingAwardKey(session);
+        if (coinTransactions != null && coinTransactions.findByAwardKey(awardKey).isPresent()) return;
+        var amount = progress.findEnabledCoinReward("SPEAKING");
+        if (amount.isEmpty()) return;
+        coins.awardCoins(session.userId(),
+                new CoinRewardService.ActivityRef(CoinRewardService.SourceType.PRACTICE, session.id()),
+                new CoinRewardService.RewardAllocation(amount.get(), 0), awardKey);
+    }
+
+    private long findSpeakingCoins(Session session) {
+        if (coinTransactions == null) return 0;
+        return coinTransactions.findByAwardKey(speakingAwardKey(session))
+                .map(CoinTransactionRepository.CoinTransaction::amount).orElse(0L);
+    }
+
+    private static String speakingAwardKey(Session session) {
+        return "SPEAKING:" + session.userId() + ":" + session.id();
     }
 
     private record Session(long id, long userId, long scenarioId, String status, String overallFeedback,
-            java.time.LocalDateTime endedAt,
+            java.time.LocalDateTime startedAt, java.time.LocalDateTime endedAt,
             List<TurnResult> turns, SpeakingFeedbackClient.Context context) {}
 
     /** Loads a session of {@code userId}; another learner's session is reported as not found. */
     private Session session(long sessionId, long userId) {
         var sessions = jdbc.query("""
-                SELECT s.id, s.user_id, s.scenario_id, s.status, s.overall_feedback, s.ended_at, s.turns_data, s.swapped,
+                SELECT s.id, s.user_id, s.scenario_id, s.status, s.overall_feedback, s.started_at, s.ended_at, s.turns_data, s.swapped,
                   sc.title, sc.situation, sc.ai_role, sc.student_role, sc.sample_script
                 FROM speaking_session s JOIN speaking_scenario sc ON sc.id = s.scenario_id
                 WHERE s.id = ? AND s.user_id = ?
@@ -228,6 +300,7 @@ public class SpeakingService {
                             rs.getString("ai_role"), rs.getString("student_role"), script);
             return new Session(rs.getLong("id"), rs.getLong("user_id"), rs.getLong("scenario_id"),
                     rs.getString("status"), rs.getString("overall_feedback"),
+                    rs.getObject("started_at", java.time.LocalDateTime.class),
                     rs.getTimestamp("ended_at") == null ? null : rs.getTimestamp("ended_at").toLocalDateTime(),
                     readTurns(rs.getString("turns_data")),
                     context);

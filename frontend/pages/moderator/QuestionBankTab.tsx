@@ -18,8 +18,6 @@ import {
   lessonLabel,
   lessonsOf,
   deleteBankQuestion,
-  archiveBankQuestion,
-  publishBankQuestion,
   getQuestionBank,
   getQuestionBankTargets,
   getQuestionDetail,
@@ -79,7 +77,7 @@ export function QuestionBankTab() {
   const [keyword, setKeyword] = useState("");
   const [skill, setSkill] = useState<QuestionSkill | "">("");
   const [format, setFormat] = useState<QuestionFormat | "">("");
-  const [status, setStatus] = useState<QuestionState | "">("ACTIVE");
+  const [status, setStatus] = useState<QuestionState | "">("");
   const [courseId, setCourseId] = useState<number | "">("");
   const [chapterId, setChapterId] = useState<number | "">("");
   const [lessonId, setLessonId] = useState<number | "">("");
@@ -211,30 +209,6 @@ export function QuestionBankTab() {
     }
   };
 
-  // Đổi trạng thái: Đã xuất bản ↔ Lưu trữ
-  const changeStatus = async (q: QuestionBankSummary) => {
-    const toArchive = q.status === "ACTIVE";
-    setNotice(null);
-    setWorking(true);
-    try {
-      if (toArchive) await archiveBankQuestion(q.id);
-      else await publishBankQuestion(q.id);
-      setNotice({
-        type: "success",
-        text: toArchive
-          ? "Đã chuyển câu hỏi sang Lưu trữ."
-          : "Đã xuất bản lại câu hỏi.",
-      });
-      if (viewing?.summary.id === q.id) setViewing(null);
-      if (status && questions.length === 1 && page > 0) setPage((p) => p - 1);
-      else void fetchQuestions();
-    } catch (e) {
-      setNotice({ type: "error", text: errorMessage(e, LOAD_ERROR) });
-    } finally {
-      setWorking(false);
-    }
-  };
-
   // A5: Delete → hệ thống cho biết xóa vĩnh viễn hay phải lưu trữ (BR-13)
   const openDelete = (q: QuestionBankSummary) => {
     setNotice(null);
@@ -277,7 +251,7 @@ export function QuestionBankTab() {
     format !== "" ||
     courseId !== "" ||
     testId !== "" ||
-    status !== "ACTIVE";
+    status !== "";
 
   return (
     <div className="admin-page-container">
@@ -366,6 +340,7 @@ export function QuestionBankTab() {
             }}
           >
             <option value="">Tất cả trạng thái</option>
+            <option value="DRAFT">{STATE_LABEL.DRAFT}</option>
             <option value="ACTIVE">{STATE_LABEL.ACTIVE}</option>
             <option value="ARCHIVED">{STATE_LABEL.ARCHIVED}</option>
           </select>
@@ -548,50 +523,22 @@ export function QuestionBankTab() {
                         >
                           Xem
                         </button>
-                        {q.status === "ACTIVE" && (
-                          <>
-                            <button
-                              type="button"
-                              className="mod-btn-text-action edit"
-                              onClick={() => void openEdit(q)}
-                            >
-                              Sửa
-                            </button>
-                            <button
-                              type="button"
-                              className="mod-btn-text-action edit"
-                              disabled={working}
-                              onClick={() => void changeStatus(q)}
-                            >
-                              Lưu trữ
-                            </button>
-                            <button
-                              type="button"
-                              className="mod-btn-text-action delete"
-                              onClick={() => openDelete(q)}
-                            >
-                              Xóa
-                            </button>
-                          </>
-                        )}
-                        {q.status === "ARCHIVED" && (
-                          <>
-                            <button
-                              type="button"
-                              className="mod-btn-text-action edit"
-                              onClick={() => void openEdit(q)}
-                            >
-                              Sửa
-                            </button>
-                            <button
-                              type="button"
-                              className="mod-btn-text-action edit"
-                              disabled={working}
-                              onClick={() => void changeStatus(q)}
-                            >
-                              Xuất bản
-                            </button>
-                          </>
+                        {/* Trạng thái đổi trong màn Sửa, không đặt nút ở danh sách */}
+                        <button
+                          type="button"
+                          className="mod-btn-text-action edit"
+                          onClick={() => void openEdit(q)}
+                        >
+                          Sửa
+                        </button>
+                        {q.status !== "ARCHIVED" && (
+                          <button
+                            type="button"
+                            className="mod-btn-text-action delete"
+                            onClick={() => openDelete(q)}
+                          >
+                            Xóa
+                          </button>
                         )}
                       </div>
                     </td>
@@ -735,16 +682,6 @@ export function QuestionBankTab() {
                 </button>
                 <button
                   type="button"
-                  className="btn-modal-cancel"
-                  disabled={working}
-                  onClick={() => void changeStatus(viewing.summary)}
-                >
-                  {viewing.summary.status === "ACTIVE"
-                    ? "Chuyển sang Lưu trữ"
-                    : "Xuất bản"}
-                </button>
-                <button
-                  type="button"
                   className="btn-modal-submit"
                   style={{ backgroundColor: MOD_COLOR }}
                   onClick={() => void openEdit(viewing.summary)}
@@ -815,13 +752,17 @@ export function QuestionBankTab() {
         detail={editing}
         targets={targets}
         onClose={() => setFormOpen(false)}
-        onSaved={(saved, isEdit) => {
+        onSaved={(saved, isEdit, statusError) => {
           // Bước 11: thông báo thành công và làm mới danh sách
           setFormOpen(false);
           setEditing(null);
           setNotice({
-            type: "success",
-            text: isEdit ? "Đã cập nhật câu hỏi." : "Đã thêm câu hỏi.",
+            type: statusError ? "error" : "success",
+            text: statusError
+              ? statusError
+              : isEdit
+              ? "Đã cập nhật câu hỏi."
+              : `Đã thêm câu hỏi ở trạng thái ${STATE_LABEL[saved.summary.status]}.`,
           });
           void fetchQuestions();
         }}

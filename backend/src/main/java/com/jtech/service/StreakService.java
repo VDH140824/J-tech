@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class StreakService {
     public static final ZoneId LEARNING_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    public record ReminderPreference(boolean enabled) {}
     public record State(int currentStreak, int longestStreak, LocalDate streakStart) {}
     public record LeaderboardEntry(int rank, long userId, String fullName, String avatarUrl, int currentStreak,
                                    int totalLearningDays, long activeSeconds) {}
@@ -22,6 +23,17 @@ public class StreakService {
     public StreakService(UserStreakRepository days, StreakMilestoneRepository milestones) {
         this.days = days;
         this.milestones = milestones;
+    }
+
+    @Transactional(readOnly = true)
+    public ReminderPreference getReminderPreference(long studentId) {
+        return new ReminderPreference(days.isReminderEnabled(studentId));
+    }
+
+    @Transactional
+    public ReminderPreference updateReminderPreference(long studentId, boolean enabled) {
+        days.setReminderEnabled(studentId, enabled);
+        return new ReminderPreference(enabled);
     }
 
     // UC-27: reads never write a day, modify the wallet, or award a milestone.

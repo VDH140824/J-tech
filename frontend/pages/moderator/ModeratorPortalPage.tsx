@@ -16,6 +16,7 @@ import { ModeratorKanjiManagementPage } from "./kanji/ModeratorKanjiManagementPa
 import { ModeratorConjugationTab } from "./ModeratorConjugationTab";
 import { QuestionBankTab } from "./QuestionBankTab";
 import { TestManagementTab } from "./TestManagementTab";
+import { ModeratorSpeakingPickerTab } from "./ModeratorSpeakingPickerTab";
 import { FeedbackPage } from "../feedback/FeedbackPage";
 import { MODERATOR_SECTIONS } from "./sectionConfig";
 import type { ChapterDetail } from "../../api/courseApi";
@@ -31,7 +32,8 @@ export type ModeratorTab =
   | "feedback"
   | "conjugations"
   | "question-bank"
-  | "tests";
+  | "tests"
+  | "speaking";
 
 export interface ModeratorNavState {
   courseId: number;
@@ -57,6 +59,7 @@ export function ModeratorPortalPage() {
   const matchConjugations = useMatch("/moderator/conjugation-forms");
   const matchQuestionBank = useMatch("/moderator/question-bank");
   const matchTests = useMatch("/moderator/tests");
+  const matchSpeaking = useMatch("/moderator/speaking");
 
   const [chapterInfo, setChapterInfo] = useState<ChapterDetail | null>(null);
 
@@ -89,7 +92,9 @@ export function ModeratorPortalPage() {
                 ? "question-bank"
                 : matchTests
                   ? "tests"
-                  : "courses";
+                  : matchSpeaking
+                    ? "speaking"
+                    : "courses";
 
   const handleSelectTab = (tab: string) => {
     if (tab === "kanji") {
@@ -115,6 +120,11 @@ export function ModeratorPortalPage() {
     if (tab === "tests") {
       setChapterInfo(null);
       navigate("/moderator/tests");
+      return;
+    }
+    if (tab === "speaking") {
+      setChapterInfo(null);
+      navigate("/moderator/speaking");
       return;
     }
     if (tab === "feedback") navigate("/moderator/feedback");
@@ -168,6 +178,7 @@ export function ModeratorPortalPage() {
   if (activeTab === "question-bank")
     breadcrumb = "Trang chủ / Ngân hàng câu hỏi";
   if (activeTab === "tests") breadcrumb = "Trang chủ / Bài kiểm tra";
+  if (activeTab === "speaking") breadcrumb = "Trang chủ / Luyện nói";
   const chapterId = matchChapter?.params.chapterId
     ? Number(matchChapter.params.chapterId)
     : null;
@@ -199,6 +210,7 @@ export function ModeratorPortalPage() {
       {activeTab === "conjugations" && <ModeratorConjugationTab />}
       {activeTab === "question-bank" && <QuestionBankTab />}
       {activeTab === "tests" && <TestManagementTab />}
+      {activeTab === "speaking" && <ModeratorSpeakingPickerTab />}
       {activeTab === "feedback" && <FeedbackPage portal="moderator" />}
       {activeTab === "courses" && (
         <ModeratorCoursesTab

@@ -15,6 +15,7 @@ export function GrammarQuestionImportModal({ grammarId, onClose, onImported }: P
   const [importing, setImporting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [errors, setErrors] = useState<GrammarQuestionImportError[]>([]);
+  const [importResult, setImportResult] = useState<GrammarQuestionImportResult | null>(null);
   const busy = useRef(false);
   const dialog = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -29,6 +30,7 @@ export function GrammarQuestionImportModal({ grammarId, onClose, onImported }: P
     setErrors([]);
     setMessage(null);
     setFile(null);
+    setImportResult(null);
     if (!selected) return;
     if (!selected.name.toLowerCase().endsWith(".xlsx")) {
       setMessage("Vui lòng chọn file Excel .xlsx.");
@@ -65,6 +67,7 @@ export function GrammarQuestionImportModal({ grammarId, onClose, onImported }: P
     }
     setFile(null);
     if (input.current) input.current.value = "";
+    setImportResult(result);
     // A list-refresh failure must not be presented as a failed import.
     await onImported(result);
   }
@@ -92,8 +95,8 @@ export function GrammarQuestionImportModal({ grammarId, onClose, onImported }: P
             <p>Dùng mẫu Excel, giữ tiêu đề ở dòng 2 và nhập câu hỏi từ dòng 3. Tối đa {GRAMMAR_IMPORT_MAX_QUESTIONS} câu/file, dung lượng 5 MB.</p>
             <p>Nhập đủ nội dung, bốn lựa chọn A–D, một đáp án đúng, giải thích và độ khó. Nội dung, giải thích và mỗi lựa chọn tối đa 100 ký tự.</p>
             <p>Độ khó: Dễ, Trung bình, Khó hoặc EASY, MEDIUM, HARD. Không dùng công thức. Xóa các câu ví dụ trước khi nhập file.</p>
-            <p>STT chỉ để đối chiếu. Thứ tự hiển thị tự nối tiếp danh sách hiện tại. Có lỗi thì chưa lưu câu nào.</p>
-            <p>Nhập lại file đã thành công sẽ thêm câu hỏi mới; hệ thống chưa tự loại câu trùng.</p>
+            <p>STT chỉ để đối chiếu. Thứ tự hiển thị tự nối tiếp danh sách hiện tại. Nếu dữ liệu sai định dạng, hệ thống dừng nhập để bạn sửa file.</p>
+            <p>Hệ thống bỏ qua và liệt kê các câu trùng nội dung trong file hoặc với câu đã có trong mục ngữ pháp này.</p>
           </div>
           <label className="modal-label" htmlFor="grammar-import-file">File Excel (.xlsx)</label>
           <input id="grammar-import-file" ref={input} className="modal-input grammar-import-file" type="file"
@@ -114,8 +117,20 @@ export function GrammarQuestionImportModal({ grammarId, onClose, onImported }: P
               </tr>)}</tbody>
             </table>
           </div>}
+          {importResult && importResult.skippedRows.length > 0 && <>
+            <p role="status">Đã nhập {importResult.importedCount} câu hỏi. Đã bỏ qua {importResult.skippedRows.length} câu trùng.</p>
+            <div className="grammar-import-errors" tabIndex={0} aria-label="Câu hỏi trùng đã bỏ qua">
+              <table>
+                <caption>Câu hỏi trùng đã bỏ qua</caption>
+                <thead><tr><th scope="col">Dòng Excel</th><th scope="col">Nội dung câu hỏi</th><th scope="col">Lý do</th></tr></thead>
+                <tbody>{importResult.skippedRows.map((row) => <tr key={row.row}>
+                  <td>{row.row}</td><td>{row.content}</td><td>{row.reason}</td>
+                </tr>)}</tbody>
+              </table>
+            </div>
+          </>}
           <div className="modal-actions-row">
-            <button type="button" className="btn-modal-cancel" disabled={importing} onClick={onClose}>Hủy</button>
+            <button type="button" className="btn-modal-cancel" disabled={importing} onClick={onClose}>{importResult ? "Đóng" : "Hủy"}</button>
             <button type="submit" className="mod-btn-add mod-question-btn--primary" disabled={!file || importing}>
               {importing ? "Đang nhập…" : "Nhập câu hỏi"}
             </button>

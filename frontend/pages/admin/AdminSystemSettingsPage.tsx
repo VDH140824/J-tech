@@ -30,6 +30,9 @@ export function AdminSystemSettingsPage() {
     if (draft.announcementEnabled && (!draft.announcementTitle.trim() || !draft.announcementContent.trim())) {
       setError("Vui lòng nhập tiêu đề và nội dung khi bật thông báo."); return;
     }
+    if (!Number.isInteger(draft.maxDailyAiUsage) || draft.maxDailyAiUsage < 1 || draft.maxDailyAiUsage > 1000) {
+      setError("Số lượt sử dụng AI tối đa phải là số nguyên từ 1 đến 1000."); return;
+    }
     setBusy(true);
     try {
       const result = await updateSystemSettings(draft);
@@ -53,6 +56,16 @@ export function AdminSystemSettingsPage() {
     {error && <p className="settings-error" role="alert">{error}</p>}
     {success && <p className="settings-success" role="status">{success}</p>}
     {!query.isError && draft && <form onSubmit={save}>
+      <fieldset disabled={busy} className="admin-table-card settings-group">
+        <legend>Giới hạn sử dụng AI</legend>
+        <p>Giới hạn tổng số lượt AI Reading và AI Speaking của mỗi học viên trong một ngày.</p>
+        <label className="settings-field">Số lượt AI tối đa mỗi ngày
+          <input type="number" min={1} max={1000} step={1} required
+            value={draft.maxDailyAiUsage}
+            onChange={event => change("maxDailyAiUsage", event.target.value === "" ? 0 : Number(event.target.value))} />
+        </label>
+        <span className="settings-hint">Giá trị hợp lệ từ 1 đến 1000 lượt.</span>
+      </fieldset>
       <fieldset disabled={busy} className="admin-table-card settings-group">
         <legend>Thông báo hệ thống</legend>
         <label className="settings-toggle"><input type="checkbox" checked={draft.announcementEnabled}

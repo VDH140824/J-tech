@@ -29,6 +29,7 @@ class CommentServiceTest {
     private ClassPostComment stored;
     private ClassPostComment savedComment;
     private int saveCalls;
+    private int flushCalls;
     private RuntimeException saveFailure;
     private RuntimeException accessFailure;
     private boolean postExists = true;
@@ -54,6 +55,15 @@ class CommentServiceTest {
             return rows;
         }
         if (method.equals("findByIdAndPostId")) return Optional.ofNullable(stored);
+        if (method.equals("findByPostIdAndParentIdIn")) {
+            assertEquals(stored.getPostId(), args[0]);
+            assertEquals(List.of(stored.getId()), args[1]);
+            return List.of();
+        }
+        if (method.equals("flush")) {
+            flushCalls++;
+            return null;
+        }
         if (method.equals("saveAndFlush")) {
             saveCalls++;
             savedComment = (ClassPostComment) args[0];
@@ -666,7 +676,7 @@ class CommentServiceTest {
         assertNull(stored.getAudioUrl());
         assertNull(stored.getAudioPublicId());
         assertNotNull(stored.getUpdatedAt());
-        assertEquals(1, saveCalls);
+        assertEquals(1, flushCalls);
         assertEquals(0, cloudinary.oldCleanups);
     }
 
@@ -681,7 +691,7 @@ class CommentServiceTest {
         assertNull(stored.getAudioUrl());
         assertNull(stored.getAudioPublicId());
         assertNotNull(stored.getUpdatedAt());
-        assertEquals(1, saveCalls);
+        assertEquals(1, flushCalls);
         assertEquals(1, cloudinary.oldCleanups);
     }
 
@@ -697,7 +707,7 @@ class CommentServiceTest {
         assertEquals(10L, stored.getUserId());
         assertNull(stored.getContent());
         assertNotNull(stored.getUpdatedAt());
-        assertEquals(1, saveCalls);
+        assertEquals(1, flushCalls);
     }
 
     @Test
@@ -713,6 +723,7 @@ class CommentServiceTest {
         assertEquals("Cũ", stored.getContent());
         assertEquals(oldUrl, stored.getAudioUrl());
         assertEquals(0, saveCalls);
+        assertEquals(0, flushCalls);
         assertEquals(0, cloudinary.oldCleanups);
     }
 
@@ -725,6 +736,7 @@ class CommentServiceTest {
 
         assertEquals("Bình luận đã xóa.", error.getMessage());
         assertEquals(0, saveCalls);
+        assertEquals(0, flushCalls);
         assertEquals(0, cloudinary.oldCleanups);
     }
 
@@ -735,7 +747,7 @@ class CommentServiceTest {
         TransactionSynchronizationManager.initSynchronization();
         try {
             service.deleteComment(1L, 2L, 5L);
-            assertEquals(1, saveCalls);
+            assertEquals(1, flushCalls);
             assertEquals(0, cloudinary.oldCleanups);
             for (var synchronization : TransactionSynchronizationManager.getSynchronizations())
                 synchronization.afterCommit();
@@ -752,7 +764,7 @@ class CommentServiceTest {
             service.deleteComment(1L, 2L, 5L);
             for (var synchronization : TransactionSynchronizationManager.getSynchronizations())
                 synchronization.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK);
-            assertEquals(1, saveCalls);
+            assertEquals(1, flushCalls);
             assertEquals(0, cloudinary.oldCleanups);
         } finally { TransactionSynchronizationManager.clearSynchronization(); }
     }
@@ -768,7 +780,7 @@ class CommentServiceTest {
         assertNull(stored.getContent());
         assertNull(stored.getAudioUrl());
         assertNotNull(stored.getUpdatedAt());
-        assertEquals(1, saveCalls);
+        assertEquals(1, flushCalls);
         assertEquals(1, cloudinary.oldCleanups);
     }
 

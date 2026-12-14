@@ -15,13 +15,17 @@ import {
 } from "../../api/questionBankApi";
 import {
   TEST_LIMITS,
+  TEST_STATUS_LABEL,
   TEST_TYPE_LABEL,
   answerPreview,
+  archiveTest,
   createTest,
   getTestCandidates,
   publishTest,
+  unpublishTest,
   updateTest,
   type ManagedTestType,
+  type TestStatus,
   type TestDetail,
   type TestInput,
   type TestQuestionItem,
@@ -29,7 +33,7 @@ import {
 import "./QuestionBank.css";
 import "./TestManagement.css";
 
-// Quản lý bài kiểm tra — bước 4–11 (tạo), A2 (sửa), A3 (lưu và xuất bản).
+// Quản lý bài kiểm tra — bước 4–11 (tạo), A2 (sửa), A3/A4 (đổi trạng thái ở ô Trạng thái).
 
 const MOD_COLOR = "#0d9488";
 const SKILLS: QuestionSkill[] = ["VOCABULARY", "KANJI", "GRAMMAR"];
@@ -74,6 +78,7 @@ export function TestFormModal({
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [selected, setSelected] = useState<TestQuestionItem[]>([]);
+  const [status, setStatus] = useState<TestStatus>("DRAFT");
 
   // Bước 8: câu hỏi ngân hàng để chọn
   const [candidates, setCandidates] = useState<TestQuestionItem[]>([]);
@@ -106,9 +111,11 @@ export function TestFormModal({
       setDuration("15");
       setPassing("70");
       setSelected([]);
+      setStatus("DRAFT");
       return;
     }
     const s = detail.summary;
+    setStatus(s.status);
     setTestType(s.testType);
     if (s.skill !== "ALL") setMiniSkill(s.skill);
     setCourseId(s.courseId ?? "");
@@ -284,7 +291,28 @@ export function TestFormModal({
     return null;
   };
 
-  const submit = async (publishAfter: boolean) => {
+  // Ô Trạng thái (giống Sửa thể chia):
+  // Nháp ↔ Đã xuất bản; về Nháp chỉ khi chưa có học viên làm; Lưu trữ chỉ khi đã có học viên làm.
+  const current = detail?.summary.status ?? "DRAFT";
+  const attempted = (detail?.summary.attemptCount ?? 0) > 0;
+  const statusOptions: TestStatus[] = !detail
+    ? ["DRAFT", "PUBLISHED"]
+    : current === "DRAFT"
+      ? ["DRAFT", "PUBLISHED"]
+      : current === "PUBLISHED"
+        ? attempted
+          ? ["PUBLISHED", "ARCHIVED"]
+          : ["DRAFT", "PUBLISHED"]
+        : ["PUBLISHED", "ARCHIVED"];
+
+  const changeStatus = (id: number, target: TestStatus) =>
+    target === "PUBLISHED"
+      ? publishTest(id)
+      : target === "DRAFT"
+        ? unpublishTest(id)
+        : archiveTest(id);
+
+  const submit = async () => {
     const problem = validate();
     if (problem) {
       setError(problem);
@@ -315,31 +343,30 @@ export function TestFormModal({
       setSaving(false);
       return;
     }
-    if (!publishAfter) {
+    const done = isEdit
+      ? "Cập nhật bài kiểm tra thành công."
+      : "Tạo bài kiểm tra thành công.";
+    if (status === saved.summary.status) {
       setSaving(false);
-      onSaved(
-        saved,
-        isEdit
-          ? "Cập nhật bài kiểm tra thành công."
-          : "Tạo bài kiểm tra thành công.",
-      );
+      onSaved(saved, done);
       return;
     }
     try {
-      const published = await publishTest(saved.summary.id);
-      onSaved(published, "Xuất bản bài kiểm tra thành công.");
+      const changed = await changeStatus(saved.summary.id, status);
+      onSaved(
+        changed,
+        `${done} Trạng thái: ${TEST_STATUS_LABEL[changed.summary.status]}.`,
+      );
     } catch (e) {
-      // Đề đã được lưu nháp; báo lý do chưa xuất bản được (BR-T5, BR-T8)
+      // Đề đã được lưu; báo lý do chưa đổi được trạng thái (BR-T5, BR-T8)
       onSaved(
         saved,
-        `Đã lưu bài kiểm tra ở trạng thái Nháp nhưng chưa xuất bản được: ${errorMessage(e, "lỗi hệ thống.")}`,
+        `Đã lưu bài kiểm tra ở trạng thái ${TEST_STATUS_LABEL[saved.summary.status]} nhưng chưa chuyển sang ${TEST_STATUS_LABEL[status]} được: ${errorMessage(e, "lỗi hệ thống.")}`,
       );
     } finally {
       setSaving(false);
     }
   };
-
-  const canPublish = !detail || detail.summary.status === "DRAFT";
 
   return (
     <div className="modal-overlay" onClick={() => !busy && onClose()}>
@@ -546,6 +573,21 @@ export function TestFormModal({
                 onChange={(e) => setPassing(e.target.value)}
               />
             </label>
+            <label className="qb-field">
+              <span className="modal-label">Trạng thái *</span>
+              <select
+                className="modal-input"
+                value={status}
+                disabled={busy}
+                onChange={(e) => setStatus(e.target.value as TestStatus)}
+              >
+                {statusOptions.map((s) => (
+                  <option key={s} value={s}>
+                    {TEST_STATUS_LABEL[s]}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
 
           {/* Bước 7–9: chọn câu hỏi từ ngân hàng */}
@@ -741,24 +783,14 @@ export function TestFormModal({
             >
               Hủy bỏ
             </button>
-            {canPublish && (
-              <button
-                type="button"
-                className="btn-modal-cancel"
-                disabled={busy}
-                onClick={() => void submit(true)}
-              >
-                Lưu và xuất bản
-              </button>
-            )}
             <button
               type="button"
               className="btn-modal-submit"
               style={{ backgroundColor: MOD_COLOR }}
               disabled={busy}
-              onClick={() => void submit(false)}
+              onClick={() => void submit()}
             >
-              {saving ? "Đang lưu..." : isEdit ? "Lưu thay đổi" : "Lưu nháp"}
+              {saving ? "Đang lưu..." : isEdit ? "Lưu thay đổi" : "Lưu"}
             </button>
           </div>
         </div>

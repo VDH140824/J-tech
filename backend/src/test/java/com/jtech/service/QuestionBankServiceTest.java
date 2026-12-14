@@ -33,7 +33,7 @@ import static org.mockito.Mockito.*;
 
 /**
  * Unit test UC-39 Quản lý ngân hàng câu hỏi.
- * Mỗi test ứng với đúng một UTCID trong Report5_Unit Test.xlsx (QB-01 → QB-06, UTCID01 → UTCID23).
+ * Mỗi test ứng với đúng một UTCID trong Report5_Unit Test.xlsx (QB-01 → QB-07, UTCID01 → UTCID28).
  * Dữ liệu: Nhật 1 > Chương 1 > bài 1 (lesson 10 = Từ vựng bài 1, 11 = Kanji bài 1, 12 = Ngữ pháp bài 1,
  * grammar 20 = điểm ngữ pháp "N1 は N2 です。"), Moderator plinh6042@gmail.com (userId 1).
  */
@@ -138,13 +138,13 @@ class QuestionBankServiceTest {
     // ===================== QB-01 createBankQuestion =====================
 
     @Test
-    void QB01_UTCID01_createVocabularyMcq_savedInUse() throws Exception {
+    void QB01_UTCID01_createVocabularyMcq_savedAsDraft() throws Exception {
         QuestionBankResponse.Detail detail = service.create(vocabMcq(), EMAIL);
 
         assertEquals(50L, detail.summary().id());
         assertEquals("学生 nghĩa là gì?", stored.getContent());
         assertEquals(10L, stored.getLessonId());
-        assertEquals(Question.QuestionStatus.ACTIVE, stored.getStatus());
+        assertEquals(Question.QuestionStatus.DRAFT, stored.getStatus());
         assertEquals(1L, stored.getCreatedBy());
         assertFalse(stored.getIsExerciseQuestion());
         assertEquals("học sinh", json.readTree(stored.getAnswerData()).path("correctAnswer").asText());
@@ -369,5 +369,57 @@ class QuestionBankServiceTest {
         verify(db).queryForObject(sql.capture(), eq(Long.class), args.capture());
         assertTrue(sql.getValue().contains("NOT EXISTS (SELECT 1 FROM test_question tq WHERE tq.question_id = q.id)"));
         assertFalse(java.util.Arrays.asList(args.getValue()).contains(0L), "0 không phải id bài kiểm tra");
+    }
+
+    // ===================== QB-07 changeBankQuestionStatus (Nháp ↔ Đã xuất bản, Lưu trữ) =====================
+
+    @Test
+    void QB07_UTCID24_publishDraft_becomesActive() {
+        Question q = existingQuestion();
+        q.setStatus(Question.QuestionStatus.DRAFT);
+
+        service.publish(50L, EMAIL);
+
+        assertEquals(Question.QuestionStatus.ACTIVE, stored.getStatus());
+        assertEquals(1L, stored.getUpdatedBy());
+    }
+
+    @Test
+    void QB07_UTCID25_unpublishUnusedQuestion_becomesDraft() {
+        existingQuestion();
+
+        service.unpublish(50L, EMAIL);
+
+        assertEquals(Question.QuestionStatus.DRAFT, stored.getStatus());
+        assertEquals(1L, stored.getUpdatedBy());
+    }
+
+    @Test
+    void QB07_UTCID26_unpublishAnsweredQuestion_rejected() {
+        existingQuestion();
+        when(queries.hasAttempts(50L)).thenReturn(true);
+
+        assertError(HttpStatus.CONFLICT, QuestionBankService.UNPUBLISH_USED, () -> service.unpublish(50L, EMAIL));
+        assertEquals(Question.QuestionStatus.ACTIVE, stored.getStatus());
+    }
+
+    @Test
+    void QB07_UTCID27_archiveUnusedQuestion_rejected() {
+        existingQuestion();
+
+        assertError(HttpStatus.CONFLICT, QuestionBankService.ARCHIVE_UNUSED, () -> service.archive(50L, EMAIL));
+        assertEquals(Question.QuestionStatus.ACTIVE, stored.getStatus());
+    }
+
+    @Test
+    void QB07_UTCID28_archiveAnsweredQuestion_archived() {
+        existingQuestion();
+        when(queries.hasAttempts(50L)).thenReturn(true);
+
+        QuestionBankResponse.DeleteResult result = service.archive(50L, EMAIL);
+
+        assertTrue(result.archived());
+        assertEquals("Câu hỏi đã có học viên làm bài.", result.reason());
+        assertEquals(Question.QuestionStatus.ARCHIVED, stored.getStatus());
     }
 }

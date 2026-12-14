@@ -102,6 +102,7 @@ public class VocabularyChapterService {
             .findForChapter(chapterId, Lesson.SkillType.VOCABULARY)
             .stream()
             .filter(word -> lessonMap.containsKey(word.getLessonId()))
+            .filter(word -> word.getStatus() == Course.Status.PUBLISHED)
             .map(word -> {
                 Lesson lesson = lessonMap.get(word.getLessonId());
                 return new Flashcard(

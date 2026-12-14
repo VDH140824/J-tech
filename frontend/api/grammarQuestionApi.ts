@@ -4,6 +4,7 @@ export interface GrammarQuestionImportResult {
   grammarId: number;
   importedCount: number;
   message: string;
+  skippedRows: { row: number; content: string; reason: string }[];
 }
 
 export interface GrammarQuestionImportError {

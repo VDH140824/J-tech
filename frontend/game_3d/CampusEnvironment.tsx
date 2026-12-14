@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Billboard, Stars } from "@react-three/drei";
 import { Group, PointLight, Points, type Vector3 } from "three";
+import { CampusSnow } from "./CampusSnow";
 import type { CampusWorld } from "./campusWorld";
 import type { DoorInteraction } from "./CampusDoors";
 import { createCampusLighting, nearbyCampusLights, type CampusLightAnchor, type CampusLighting, type CampusTime } from "./campusLighting";
@@ -118,6 +119,7 @@ export function CampusEnvironment({ time, campus, player, goosePositions }: {
       )}
       {night && <>
         <NightSky />
+        <CampusSnow bounds={campus.bounds} />
         <NearbyLights anchors={anchors} player={player} goosePositions={goosePositions} />
       </>}
     </>

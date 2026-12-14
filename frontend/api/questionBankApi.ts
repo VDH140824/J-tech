@@ -6,7 +6,7 @@ import { apiClient } from "../services/api";
 export type QuestionSkill = "VOCABULARY" | "KANJI" | "GRAMMAR";
 export type QuestionFormat = "MCQ" | "FILL_IN" | "MATCHING";
 export type QuestionLevel = "EASY" | "MEDIUM" | "HARD";
-export type QuestionState = "ACTIVE" | "ARCHIVED";
+export type QuestionState = "DRAFT" | "ACTIVE" | "ARCHIVED";
 
 export interface QuestionBankSummary {
   id: number;
@@ -191,6 +191,16 @@ export async function archiveBankQuestion(
   return data;
 }
 
+/** Đã xuất bản → Nháp (chỉ câu chưa có lượt làm, chưa thuộc bài kiểm tra, chưa có phản hồi). */
+export async function unpublishBankQuestion(
+  id: number,
+): Promise<QuestionBankDetail> {
+  const { data } = await apiClient.put<QuestionBankDetail>(
+    `/moderator/question-bank/${id}/unpublish`,
+  );
+  return data;
+}
+
 export async function publishBankQuestion(
   id: number,
 ): Promise<QuestionBankDetail> {
@@ -225,6 +235,7 @@ export const TEST_KIND_LABEL: Record<TestKind, string> = {
 };
 
 export const STATE_LABEL: Record<QuestionState, string> = {
+  DRAFT: "Nháp",
   ACTIVE: "Đã xuất bản",
   ARCHIVED: "Lưu trữ",
 };

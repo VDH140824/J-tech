@@ -103,7 +103,9 @@ public class StudentVocabularyChapterTestService {
     @Transactional
     public Test test(long chapterId, Integer lessonNo, Principal principal) {
         var user = access.actor(principal, "STUDENT");
-        StudentVocabularyExercise published = chapterTests.studentTest(chapterId, lessonNo);
+        StudentVocabularyExercise published = lessonNo == null
+            ? chapterTests.studentChapterTest(chapterId)
+            : chapterTests.studentTest(chapterId, lessonNo);
         Set<Long> scopedQuestionIds = published.questions().stream()
             .map(StudentVocabularyExercise.Question::id)
             .collect(Collectors.toSet());
@@ -128,7 +130,10 @@ public class StudentVocabularyChapterTestService {
             published.id(), chapterId, published.title(), published.description(),
             published.durationMinutes(), published.passingScore(),
             published.questions().stream()
-                .map(question -> new Question(question.id(), question.questionType().name(), question.content(), question.options()))
+                .map(question -> new Question(
+                    question.id(), question.questionType().name(), question.content(), question.options(),
+                    question.matchingPrompts(), question.matchingOptions()
+                ))
                 .toList(),
             inProgressId, history
         );
@@ -138,7 +143,9 @@ public class StudentVocabularyChapterTestService {
     public Attempt start(long chapterId, Integer lessonNo, Principal principal) {
         var user = access.actor(principal, "STUDENT");
         db.queryForObject("SELECT id FROM user_account WHERE id=? FOR UPDATE", Long.class, user.getUserId());
-        StudentVocabularyExercise published = chapterTests.studentTest(chapterId, lessonNo);
+        StudentVocabularyExercise published = lessonNo == null
+            ? chapterTests.studentChapterTest(chapterId)
+            : chapterTests.studentTest(chapterId, lessonNo);
         Set<Long> scopedQuestionIds = published.questions().stream()
             .map(StudentVocabularyExercise.Question::id)
             .collect(Collectors.toSet());
@@ -149,12 +156,16 @@ public class StudentVocabularyChapterTestService {
             finish(row, read(row.answersData()).answers(), "AUTO_SUBMITTED");
         }
 
-        List<VocabularyTestQuestion> items = questions.findForTest(published.id()).stream()
-            .filter(question -> scopedQuestionIds.contains(question.getId()))
+        Map<Long, VocabularyTestQuestion> available = questions.findAllById(scopedQuestionIds).stream()
+            .collect(Collectors.toMap(VocabularyTestQuestion::getId, question -> question));
+        List<VocabularyTestQuestion> items = published.questions().stream()
+            .map(StudentVocabularyExercise.Question::id)
+            .map(available::get)
+            .filter(Objects::nonNull)
             .toList();
         if (items.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Bài test chương chưa có câu hỏi.");
         List<QuestionSnapshot> snapshotQuestions = items.stream().map(question -> {
-            var answer = exercises.readAnswer(question);
+            var answer = chapterTests.answerData(question);
             return new QuestionSnapshot(
                 question.getId(), question.getQuestionType().name(), question.getContent(),
                 answer.options(), answer.correctAnswer(), answer.matches(), question.getExplanation()
@@ -299,6 +310,7 @@ public class StudentVocabularyChapterTestService {
             var key = new VocabularyExerciseService.AnswerData(question.options(), question.correctAnswer(), question.matches());
             boolean correct = exercises.matches(VocabularyTestQuestion.Type.valueOf(question.questionType()), key, yourAnswer);
             return new QuestionResult(question.id(), question.questionType(), question.content(), question.options(),
+                question.matches().keySet().stream().toList(), question.matches().values().stream().toList(),
                 yourAnswer, question.correctAnswer(), correct, question.explanation());
         }).toList();
         return new Result(row.id(), row.testId(), row.chapterId(), snapshot.title(), row.attemptNo(), row.status(),
@@ -307,7 +319,8 @@ public class StudentVocabularyChapterTestService {
     }
 
     private Question question(QuestionSnapshot question) {
-        return new Question(question.id(), question.questionType(), question.content(), question.options());
+        return new Question(question.id(), question.questionType(), question.content(), question.options(),
+            question.matches().keySet().stream().toList(), question.matches().values().stream().toList());
     }
 
     private List<AttemptRow> attempts(long testId, long userId) {
@@ -333,7 +346,8 @@ public class StudentVocabularyChapterTestService {
             SELECT a.id,a.test_id,t.chapter_id,a.user_id,a.attempt_no,a.status,a.answers_data,a.started_at,a.deadline_at,
                    a.submitted_at,a.score,a.correct_count,a.total_questions,a.is_passed,a.time_spent_sec
             FROM test_attempt a JOIN test t ON t.id=a.test_id
-            WHERE a.id=? AND a.user_id=? AND t.chapter_id=? AND t.test_type='CHAPTER_TEST' AND t.skill='VOCABULARY'
+            WHERE a.id=? AND a.user_id=? AND t.chapter_id=? AND t.test_type='CHAPTER_TEST'
+              AND t.skill IN ('VOCABULARY','ALL')
             """, this::attemptRow, attemptId, userId, chapterId);
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, ATTEMPT_NOT_FOUND);
         return rows.getFirst();

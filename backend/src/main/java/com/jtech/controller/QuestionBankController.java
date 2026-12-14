@@ -82,13 +82,19 @@ public class QuestionBankController {
         return ResponseEntity.ok(service.delete(id, principal.getName()));
     }
 
-    /** A6: lưu trữ. */
+    /** A6: lưu trữ (chỉ câu đã được dùng). */
     @PutMapping("/{id}/archive")
     public ResponseEntity<QuestionBankResponse.DeleteResult> archive(@PathVariable Long id, Principal principal) {
         return ResponseEntity.ok(service.archive(id, principal.getName()));
     }
 
-    /** Đổi trạng thái Lưu trữ → Đã xuất bản. */
+    /** Đã xuất bản → Nháp (chỉ câu chưa được dùng). */
+    @PutMapping("/{id}/unpublish")
+    public ResponseEntity<QuestionBankResponse.Detail> unpublish(@PathVariable Long id, Principal principal) {
+        return ResponseEntity.ok(service.unpublish(id, principal.getName()));
+    }
+
+    /** Nháp / Lưu trữ → Đã xuất bản. */
     @PutMapping("/{id}/publish")
     public ResponseEntity<QuestionBankResponse.Detail> publish(@PathVariable Long id, Principal principal) {
         return ResponseEntity.ok(service.publish(id, principal.getName()));

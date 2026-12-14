@@ -35,6 +35,8 @@ interface CampusPlayerProps {
 }
 
 const MOVEMENT_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight", "ShiftLeft", "ShiftRight"]);
+const LOOK_SENSITIVITY = 0.005;
+const SEATED_PITCH_LIMIT = MathUtils.degToRad(85);
 
 export function CampusPlayer({ campus, name, character, customization, resetVersion, input, onControlFocus, doorInteraction, seating, onSeatedChange, toadSite, toadInteraction, network }: CampusPlayerProps) {
   const body = useRef<RapierRigidBody>(null);
@@ -47,6 +49,7 @@ export function CampusPlayer({ campus, name, character, customization, resetVers
   const motion = useRef<AvatarMotion>({ speed: 0, running: false });
   const movement = useRef({ x: 0, z: 0, vertical: 0, heading: Math.PI });
   const orbit = useRef({ yaw: 0, pitch: 1.12, distance: 5.5 });
+  const seatedLook = useRef({ yaw: 0, pitch: 0 });
   const needsReset = useRef(true);
   const spawn = useRef<Vector3>();
   const networkSpawn = useRef<string | null>(null);
@@ -145,19 +148,25 @@ export function CampusPlayer({ campus, name, character, customization, resetVers
     const up = (event: KeyboardEvent) => { keys.current.delete(event.code); };
     const pointerDown = (event: PointerEvent) => {
       if (event.button !== 0 && event.button !== 2) return;
+      if (seating.current.active && (seating.current.screenExpanded || input.current.blocked)) return;
       canvas.focus({ preventScroll: true });
       canvas.setPointerCapture(event.pointerId);
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     };
     const pointerMove = (event: PointerEvent) => {
-      if (seating.current.active) return;
       const previous = pointers.get(event.pointerId);
       if (!previous) return;
       const dx = event.clientX - previous.x;
       const dy = event.clientY - previous.y;
-      if (pointers.size === 1) {
-        orbit.current.yaw -= dx * 0.005;
-        orbit.current.pitch = MathUtils.clamp(orbit.current.pitch - dy * 0.005, 0.3, Math.PI * 0.52);
+      if (seating.current.active) {
+        if (pointers.size === 1 && !seating.current.screenExpanded && !input.current.blocked) {
+          const look = seatedLook.current;
+          look.yaw -= dx * LOOK_SENSITIVITY;
+          look.pitch = MathUtils.clamp(look.pitch - dy * LOOK_SENSITIVITY, -SEATED_PITCH_LIMIT, SEATED_PITCH_LIMIT);
+        }
+      } else if (pointers.size === 1) {
+        orbit.current.yaw -= dx * LOOK_SENSITIVITY;
+        orbit.current.pitch = MathUtils.clamp(orbit.current.pitch - dy * LOOK_SENSITIVITY, 0.3, Math.PI * 0.52);
       } else {
         const other = [...pointers.entries()].find(([id]) => id !== event.pointerId)?.[1];
         if (other) {
@@ -339,6 +348,11 @@ export function CampusPlayer({ campus, name, character, customization, resetVers
         } else if (!obstruction) {
           seating.current.pendingSeatId = seating.current.pendingSeatRequest = seating.current.networkRejectedSeat = null;
           savedStand.current = new Vector3(position.x, position.y, position.z);
+          const screenDirection = cameraDirection.subVectors(seat.screen.position, seat.eye);
+          seatedLook.current = {
+            yaw: Math.atan2(screenDirection.x, screenDirection.z),
+            pitch: Math.atan2(screenDirection.y, Math.hypot(screenDirection.x, screenDirection.z)),
+          };
           seating.current.active = seat;
           playerCollider.setSensor(true);
           keys.current.clear(); input.current.buttons.clear();
@@ -465,7 +479,9 @@ export function CampusPlayer({ campus, name, character, customization, resetVers
     if (seat) {
       if (visual.current) visual.current.visible = false;
       camera.position.lerp(seat.eye, 1 - Math.exp(-12 * dt));
-      camera.lookAt(seat.screen.position);
+      const { yaw, pitch } = seatedLook.current;
+      cameraDirection.setFromSphericalCoords(1, Math.PI / 2 - pitch, yaw);
+      camera.lookAt(cameraTarget.copy(camera.position).add(cameraDirection));
       return;
     }
     cameraTarget.set(position.x, position.y + 0.45, position.z);
@@ -484,7 +500,7 @@ export function CampusPlayer({ campus, name, character, customization, resetVers
     camera.lookAt(smoothTarget);
     if (visual.current) visual.current.visible = allowedDistance > 0.65;
     cameraReady.current = true;
-  });
+  }, -1);
 
   return (
     <RigidBody ref={body} type="kinematicPosition" colliders={false} position={initialPosition} enabledRotations={[false, false, false]}>

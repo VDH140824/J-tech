@@ -66,9 +66,9 @@ public class StudentConjugationController {
     public StudentConjugationResponse.Result submit(
         @PathVariable Long formId,
         @RequestBody StudentConjugationResponse.SubmitRequest request,
-        Principal principal
+        Principal principal, @RequestHeader(name = "X-Study-Timing", required = false) String timing
     ) {
-        return service.submit(formId, studentId(principal), request);
+        return service.submit(formId, studentId(principal), request, timing);
     }
 
     private long studentId(Principal principal) {

@@ -1,6 +1,8 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { createGameSessionId, type StudentGameResult } from "../../../api/gameApi";
+import { GameLeaderboard } from "../GameLeaderboard";
 import {
   acceptRainComposition, advanceRainRound, cardProgress, rainReading,
   roundScore, startRainRound, typeRainCharacters,
@@ -15,7 +17,7 @@ interface VocabularyRainGameProps {
   title: string;
   words: RainWord[];
   onExit: () => void;
-  onComplete: (result: { sessionId: string; correctCount: number; totalCount: number; score: number }) => Promise<StudentGameResult>;
+  onComplete: (result: { sessionId: string; correctCount: number; totalCount: number; score: number; studyTiming: string }) => Promise<StudentGameResult>;
 }
 
 const RainCardContent = memo(function RainCardContent({ word, typedCount }: { word: RainWord; typedCount: number }) {
@@ -37,6 +39,8 @@ const RainCardContent = memo(function RainCardContent({ word, typedCount }: { wo
 export function VocabularyRainGame({ title, words, onExit, onComplete }: VocabularyRainGameProps) {
   const [round, setRound] = useState<RainRound | null>(null);
   const [rewardMessage, setRewardMessage] = useState("");
+  const [leaderboardReady, setLeaderboardReady] = useState(false);
+  const queryClient = useQueryClient();
   const sessionId = useRef(createGameSessionId());
   const submittedSession = useRef("");
   const [musicEnabled, setMusicEnabled] = useState(false);
@@ -57,12 +61,25 @@ export function VocabularyRainGame({ title, words, onExit, onComplete }: Vocabul
 
   useEffect(() => {
     if (phase !== "finished" || !round || submittedSession.current === sessionId.current) return;
-    submittedSession.current = sessionId.current;
+    const submittingSession = sessionId.current;
+    submittedSession.current = submittingSession;
     setRewardMessage("Đang lưu thành tích…");
-    void onComplete({ sessionId: sessionId.current, correctCount: round.correct, totalCount: words.length, score: roundScore(round) })
-      .then((result) => setRewardMessage(`Thành tích đã lưu · +${result.coinAwarded} coin`))
-      .catch(() => setRewardMessage("Chưa lưu được thành tích. Vui lòng thử lại sau."));
-  }, [onComplete, phase, round, words.length]);
+    void onComplete({
+      sessionId: submittingSession, correctCount: round.correct, totalCount: words.length, score: roundScore(round),
+      studyTiming: `${submittingSession}:${Math.floor(round.elapsed / 1000)}`,
+    })
+      .then((result) => {
+        void queryClient.invalidateQueries({ queryKey: ["game-leaderboard", "VOCABULARY_RAIN"] });
+        if (sessionId.current !== submittingSession) return;
+        setRewardMessage(`Thành tích đã lưu · +${result.coinAwarded} coin`);
+        setLeaderboardReady(true);
+      })
+      .catch(() => {
+        if (sessionId.current !== submittingSession) return;
+        setRewardMessage("Chưa lưu được thành tích. Vui lòng thử lại sau.");
+        setLeaderboardReady(true);
+      });
+  }, [onComplete, phase, queryClient, round, words.length]);
 
   useEffect(() => {
     if (!missed || missed.length <= spokenMisses.current) return;
@@ -151,6 +168,7 @@ export function VocabularyRainGame({ title, words, onExit, onComplete }: Vocabul
     sessionId.current = createGameSessionId();
     submittedSession.current = "";
     setRewardMessage("");
+    setLeaderboardReady(false);
     setRound(startRainRound(words));
   }
 
@@ -275,20 +293,27 @@ export function VocabularyRainGame({ title, words, onExit, onComplete }: Vocabul
           )}
           {phase === "finished" && round && (
             <div className="jtech-rain-overlay jtech-rain-result">
-              <h2 ref={resultHeading} tabIndex={-1}>{round.lives ? "Hoàn thành ván chơi" : "Đã hết tim"}</h2>
-              <p>{roundScore(round)} điểm · Đúng {round.correct}/{words.length} từ</p>
-              <p role="status">{rewardMessage}</p>
-              {!!round.missed.length && (
-                <div className="jtech-rain-missed">
-                  <h3>Từ đã bỏ lỡ</h3>
-                  <ul>{round.missed.map((item) => (
-                    <li key={item.id}>{item.meaning} · <span lang="ja">{item.reading || item.word}</span></li>
-                  ))}</ul>
-                </div>
-              )}
-              <div className="jtech-rain-result-actions">
-                <button className="jtech-rain-primary" type="button" onClick={start}>Chơi lại</button>
-                <Link to="/games">Danh sách trò chơi</Link>
+              <div className="jtech-rain-result-layout">
+                <section className="jtech-rain-result-summary" aria-label="Tổng kết lượt chơi">
+                  <h2 ref={resultHeading} tabIndex={-1}>{round.lives ? "Hoàn thành ván chơi" : "Đã hết tim"}</h2>
+                  <p>{roundScore(round)} điểm · Đúng {round.correct}/{words.length} từ</p>
+                  <p role="status">{rewardMessage}</p>
+                  {!!round.missed.length && (
+                    <div className="jtech-rain-missed">
+                      <h3>Từ đã bỏ lỡ</h3>
+                      <ul>{round.missed.map((item) => (
+                        <li key={item.id}>{item.meaning} · <span lang="ja">{item.reading || item.word}</span></li>
+                      ))}</ul>
+                    </div>
+                  )}
+                  <div className="jtech-rain-result-actions">
+                    <button className="jtech-rain-primary" type="button" onClick={start}>Chơi lại</button>
+                    <Link to="/games">Danh sách trò chơi</Link>
+                  </div>
+                </section>
+                {leaderboardReady
+                  ? <GameLeaderboard gameType="VOCABULARY_RAIN" title="Mưa Từ Vựng" />
+                  : <p className="jtech-rain-result-loading" role="status">Đang cập nhật bảng xếp hạng…</p>}
               </div>
             </div>
           )}

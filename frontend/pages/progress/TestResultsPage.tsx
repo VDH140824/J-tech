@@ -25,6 +25,7 @@ const SKILL_NAME: Record<string, string> = {
 const TYPE_TABS: ReadonlyArray<{ value: TypeFilter; label: string }> = [
   { value: "ALL", label: "Tất cả" },
   { value: "MINI_TEST", label: "Mini test" },
+  { value: "CHAPTER_TEST", label: "Test chương" },
 ];
 
 const STATUS_TABS: ReadonlyArray<{ value: StatusFilter; label: string }> = [
@@ -44,7 +45,8 @@ const STATUS_LABEL = { TODO: "Chưa làm", FAILED: "Chưa đạt", PASSED: "Đã
 /** Đường dẫn mở đúng màn làm bài trong trang chương (theo query mà ChapterPage đang đọc). */
 function testLink(courseId: number, t: TestResult) {
   const base = `/courses/${courseId}/chapters/${t.chapterId}`;
-  if (t.testType === "CHAPTER_TEST") return `/courses/${courseId}#chapter-${t.chapterId}`;
+  // Test chương: mở màn "Chapter Test" của chương (cùng đường dẫn với ô Chapter Test ở trang khóa học)
+  if (t.testType === "CHAPTER_TEST") return `${base}?skill=VOCABULARY&vocabChapterView=test`;
   if (t.lessonId === null) {
     if (t.skill === "KANJI") return `${base}?skill=KANJI&kanjiChapterView=test`;
     if (t.skill === "VOCABULARY") return `${base}?skill=VOCABULARY&vocabChapterView=test`;
@@ -98,8 +100,7 @@ export function TestResultsPage() {
     enabled: courseId > 0,
   });
 
-  // Chưa có Test chương nên chỉ hiển thị và đếm Mini test
-  const all = useMemo(() => (results.data ?? []).filter((t) => t.testType === "MINI_TEST"), [results.data]);
+  const all = useMemo(() => results.data ?? [], [results.data]);
   const totalAttempts = all.reduce((sum, t) => sum + t.attempts, 0);
 
   const groups = useMemo(() => {
@@ -128,7 +129,7 @@ export function TestResultsPage() {
         <div>
           <span className="tr-eyebrow">TIẾN ĐỘ HỌC TẬP</span>
           <h1>Kết quả bài kiểm tra</h1>
-          <p className="tr-muted">Mini test của khóa học. Số "đã đạt" tính theo lần làm tốt nhất.</p>
+          <p className="tr-muted">Mini test và Test chương của khóa học. Số "đã đạt" tính theo lần làm tốt nhất.</p>
         </div>
         {!!courses.data?.length && (
           <label className="tr-select">
@@ -161,6 +162,7 @@ export function TestResultsPage() {
         <>
           <section className="tr-stats" aria-label="Tổng quan">
             <Summary label="Mini test" list={all.filter((t) => t.testType === "MINI_TEST")} tone="violet" />
+            <Summary label="Test chương" list={all.filter((t) => t.testType === "CHAPTER_TEST")} tone="slate" />
             <article className="tr-stat tr-tone--teal">
               <span className="tr-stat-label">Lượt làm bài</span>
               <strong>
@@ -193,7 +195,7 @@ export function TestResultsPage() {
           </div>
 
           {!all.length ? (
-            <p className="tr-state">Khóa học này chưa có Mini test.</p>
+            <p className="tr-state">Khóa học này chưa có Mini test hoặc Test chương.</p>
           ) : !groups.length ? (
             <p className="tr-state">Không có bài nào khớp bộ lọc.</p>
           ) : (
@@ -240,7 +242,7 @@ export function TestResultsPage() {
                         </dl>
                         <span className={`tr-status tr-status--${status.toLowerCase()}`}>{STATUS_LABEL[status]}</span>
                         <Link className="tr-action" to={testLink(courseId, t)}>
-                          {t.testType === "CHAPTER_TEST" ? "Mở chương" : t.attempts > 0 ? "Làm lại" : "Làm bài"} →
+                          {t.attempts > 0 ? "Làm lại" : "Làm bài"} →
                         </Link>
                       </li>
                     );

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { CSSProperties, PointerEvent } from "react";
 import { Link } from "react-router-dom";
 import { createGameSessionId, type StudentGameResult } from "../../../api/gameApi";
+import { GameLeaderboard } from "../GameLeaderboard";
 import { advanceKanjiFruit, chooseKanjiFruit, STARTING_LIVES, startKanjiFruitRound, type FlyingFruit, type KanjiFruitCard, type KanjiFruitRound } from "./kanjiFruitLogic";
 import "./KanjiFruitGame.css";
 
@@ -67,16 +69,21 @@ function segmentSteps(a: SlashPoint, b: SlashPoint) {
   return Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 8));
 }
 
+const MIN_SLASH_DISTANCE = 22;
+
 export function KanjiFruitGame({ title, cards, onExit, onComplete }: {
   title: string;
   cards: KanjiFruitCard[];
   onExit: () => void;
-  onComplete: (result: { sessionId: string; correctCount: number; totalCount: number; score: number }) => Promise<StudentGameResult>;
+  onComplete: (result: { sessionId: string; correctCount: number; totalCount: number; score: number; studyTiming: string }) => Promise<StudentGameResult>;
 }) {
   const [round, setRound] = useState<KanjiFruitRound>(() => startKanjiFruitRound(cards));
   const [rewardMessage, setRewardMessage] = useState("");
+  const [leaderboardReady, setLeaderboardReady] = useState(false);
+  const queryClient = useQueryClient();
   const sessionId = useRef(createGameSessionId());
   const submittedSession = useRef("");
+  const playingMilliseconds = useRef(0);
   const [slashing, setSlashing] = useState(false);
   const [musicEnabled, setMusicEnabled] = useState(false);
   const [musicError, setMusicError] = useState(false);
@@ -88,6 +95,8 @@ export function KanjiFruitGame({ title, cards, onExit, onComplete }: {
   const musicRef = useRef<HTMLAudioElement>(null);
   const fruitButtons = useRef(new Map<string, HTMLButtonElement>());
   const previousPoint = useRef<SlashPoint | null>(null);
+  const swipeOrigin = useRef<SlashPoint | null>(null);
+  const swipeHasMoved = useRef(false);
   const slashingRef = useRef(false);
   const sliced = useRef(new Set<string>());
   const trailTimer = useRef<number>();
@@ -95,16 +104,35 @@ export function KanjiFruitGame({ title, cards, onExit, onComplete }: {
   roundRef.current = round;
 
   useEffect(() => {
-    if (round.phase !== "finished" || submittedSession.current === sessionId.current) return;
-    submittedSession.current = sessionId.current;
-    setRewardMessage("Đang lưu thành tích…");
-    void onComplete({ sessionId: sessionId.current, correctCount: round.answered, totalCount: cards.length, score: round.score })
-      .then((result) => setRewardMessage(`Thành tích đã lưu · +${result.coinAwarded} coin`))
-      .catch(() => setRewardMessage("Chưa lưu được thành tích. Vui lòng thử lại sau."));
-  }, [cards.length, onComplete, round]);
+    if (round.phase !== "playing") return;
+    const startedAt = performance.now();
+    return () => { playingMilliseconds.current += performance.now() - startedAt; };
+  }, [round.phase]);
 
   useEffect(() => {
-    if (round.phase !== "playing") return;
+    if (round.phase !== "finished" || submittedSession.current === sessionId.current) return;
+    const submittingSession = sessionId.current;
+    submittedSession.current = submittingSession;
+    setRewardMessage("Đang lưu thành tích…");
+    void onComplete({
+      sessionId: submittingSession, correctCount: round.answered, totalCount: cards.length, score: round.score,
+      studyTiming: `${submittingSession}:${Math.floor(playingMilliseconds.current / 1000)}`,
+    })
+      .then((result) => {
+        void queryClient.invalidateQueries({ queryKey: ["game-leaderboard", "KANJI_FRUIT"] });
+        if (sessionId.current !== submittingSession) return;
+        setRewardMessage(`Thành tích đã lưu · +${result.coinAwarded} coin`);
+        setLeaderboardReady(true);
+      })
+      .catch(() => {
+        if (sessionId.current !== submittingSession) return;
+        setRewardMessage("Chưa lưu được thành tích. Vui lòng thử lại sau.");
+        setLeaderboardReady(true);
+      });
+  }, [cards.length, onComplete, queryClient, round]);
+
+  useEffect(() => {
+    if (round.phase !== "playing" && round.phase !== "transition") return;
     let frame = 0;
     const tick = (now: number) => {
       const delta = previous.current === undefined ? 0 : Math.min(40, now - previous.current);
@@ -122,7 +150,7 @@ export function KanjiFruitGame({ title, cards, onExit, onComplete }: {
 
   useEffect(() => {
     const audio = musicRef.current;
-    if (!audio || !musicEnabled || round.phase !== "playing") {
+    if (!audio || !musicEnabled || (round.phase !== "playing" && round.phase !== "transition")) {
       audio?.pause();
       return;
     }
@@ -150,32 +178,34 @@ export function KanjiFruitGame({ title, cards, onExit, onComplete }: {
     });
   }
 
-  function cutFruit(id: string, point: SlashPoint) {
-    if (sliced.current.has(id)) return;
+  function cutFruit(id: string, point: SlashPoint): boolean {
+    if (sliced.current.has(id)) return false;
     const current = roundRef.current;
     const fruit = current.fruits.find((item) => item.id === id);
-    if (!fruit || current.phase !== "playing") return;
+    if (!fruit || current.phase !== "playing") return false;
     sliced.current.add(id);
     const next = chooseKanjiFruit(current, id);
     roundRef.current = next;
     setRound(next);
     const cut = { id: `${id}-${Math.round(point.time)}`, x: point.x, y: point.y, fruitType: fruit.fruitType, correct: fruit.correct };
     setCuts((items) => [...items.slice(-5), cut]);
-    window.setTimeout(() => setCuts((items) => items.filter((item) => item.id !== cut.id)), 650);
+    window.setTimeout(() => setCuts((items) => items.filter((item) => item.id !== cut.id)), fruit.correct ? 1500 : 650);
+    return true;
   }
 
-  function testHit(point: SlashPoint) {
+  function testHit(point: SlashPoint): boolean {
     for (const [id, button] of fruitButtons.current) {
       if (sliced.current.has(id) || !roundRef.current.fruits.some((fruit) => fruit.id === id)) continue;
       const bounds = button.getBoundingClientRect();
       const arena = arenaRef.current?.getBoundingClientRect();
-      if (!arena) return;
+      if (!arena) return false;
       const left = bounds.left - arena.left - 10;
       const right = bounds.right - arena.left + 10;
       const top = bounds.top - arena.top - 10;
       const bottom = bounds.bottom - arena.top + 10;
-      if (point.x >= left && point.x <= right && point.y >= top && point.y <= bottom) cutFruit(id, point);
+      if (point.x >= left && point.x <= right && point.y >= top && point.y <= bottom) return cutFruit(id, point);
     }
+    return false;
   }
 
   function drawTrail(point: SlashPoint) {
@@ -190,21 +220,31 @@ export function KanjiFruitGame({ title, cards, onExit, onComplete }: {
     slashingRef.current = true;
     setSlashing(true);
     const point = getPosition(event, event.currentTarget);
+    swipeOrigin.current = point;
     previousPoint.current = point;
-    drawTrail(point);
-    testHit(point);
+    swipeHasMoved.current = false;
     try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Pointer capture may be unavailable in embedded browsers. */ }
   }
 
   function slashMove(event: PointerEvent<HTMLDivElement>) {
     if (!slashingRef.current) return;
     const point = getPosition(event, event.currentTarget);
+    const origin = swipeOrigin.current ?? previousPoint.current ?? point;
+    let start = previousPoint.current ?? origin;
+    if (!swipeHasMoved.current) {
+      if (Math.hypot(point.x - origin.x, point.y - origin.y) < MIN_SLASH_DISTANCE) {
+        previousPoint.current = point;
+        return;
+      }
+      swipeHasMoved.current = true;
+      start = origin;
+      drawTrail({ ...origin, time: point.time - 1 });
+    }
     drawTrail(point);
-    const start = previousPoint.current ?? point;
     const steps = segmentSteps(start, point);
     for (let index = 1; index <= steps; index++) {
       const progress = index / steps;
-      testHit({ x: start.x + (point.x - start.x) * progress, y: start.y + (point.y - start.y) * progress, time: point.time });
+      if (testHit({ x: start.x + (point.x - start.x) * progress, y: start.y + (point.y - start.y) * progress, time: point.time })) break;
     }
     previousPoint.current = point;
   }
@@ -213,13 +253,9 @@ export function KanjiFruitGame({ title, cards, onExit, onComplete }: {
     slashingRef.current = false;
     setSlashing(false);
     previousPoint.current = null;
+    swipeOrigin.current = null;
+    swipeHasMoved.current = false;
     if (event?.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-  }
-
-  function keyboardCut(fruit: FlyingFruit) {
-    const bounds = fruitButtons.current.get(fruit.id)?.getBoundingClientRect();
-    const arena = arenaRef.current?.getBoundingClientRect();
-    if (bounds && arena) cutFruit(fruit.id, { x: bounds.left + bounds.width / 2 - arena.left, y: bounds.top + bounds.height / 2 - arena.top, time: performance.now() });
   }
 
   return (
@@ -261,14 +297,14 @@ export function KanjiFruitGame({ title, cards, onExit, onComplete }: {
         </svg>
         <div className="kanji-fruit-sky" aria-hidden="true">{[0, 1, 2, 3, 4, 5, 6, 7].map((petal) => <i key={petal} className={`kanji-fruit-petal petal-${petal}`} />)}</div>
         <div className="kanji-fruit-brand"><span className="kanji-fruit-brand-mark">花</span><span>Hán Việt Thần Tốc<small>Thử thách âm Hán Việt</small></span></div>
-        <div className="kanji-fruit-level"><span>{title}</span><b>Câu {round.index} / {round.cards.length}</b></div>
+        <div className="kanji-fruit-level"><span>{title}</span><b>Câu {round.phase === "transition" ? Math.max(1, round.index - 1) : round.index} / {round.cards.length}</b></div>
         <div className="kanji-fruit-score"><span className="score-chip"><span>🏆</span><small>ĐIỂM</small><b>{round.score}</b></span><span className="combo-chip"><small>COMBO</small><b>×{round.combo}</b></span><span className="life-chip" aria-label={`${round.lives} tim`}>{"♥".repeat(round.lives)}<span>{"♡".repeat(STARTING_LIVES - round.lives)}</span></span></div>
-        <div className="kanji-fruit-controls"><button data-game-control type="button" aria-label={musicEnabled ? "Tắt nhạc nền" : "Bật nhạc nền"} aria-pressed={musicEnabled} title={musicEnabled ? "Tắt nhạc nền" : "Bật nhạc nền"} onClick={() => { setMusicError(false); setMusicEnabled((enabled) => !enabled); }}>{musicEnabled ? "♫" : "♪"}</button><button data-game-control className="kanji-fruit-pause" type="button" aria-label="Tạm dừng" onClick={() => updateRound((current) => ({ ...current, phase: current.phase === "playing" ? "paused" : "playing" }))} disabled={round.phase === "finished"}>Ⅱ</button><button data-game-control type="button" aria-label="Chọn bài khác" onClick={onExit}>⌂</button></div>
+        <div className="kanji-fruit-controls"><button data-game-control type="button" aria-label={musicEnabled ? "Tắt nhạc nền" : "Bật nhạc nền"} aria-pressed={musicEnabled} title={musicEnabled ? "Tắt nhạc nền" : "Bật nhạc nền"} onClick={() => { setMusicError(false); setMusicEnabled((enabled) => !enabled); }}>{musicEnabled ? "♫" : "♪"}</button><button data-game-control className="kanji-fruit-pause" type="button" aria-label="Tạm dừng" onClick={() => updateRound((current) => ({ ...current, phase: current.phase === "playing" ? "paused" : "playing" }))} disabled={round.phase === "finished" || round.phase === "transition"}>Ⅱ</button><button data-game-control type="button" aria-label="Chọn bài khác" onClick={onExit}>⌂</button></div>
         <div className="kanji-fruit-question" key={round.selected?.id ?? "end"}><span className="kanji-fruit-question-prompt">Âm Hán Việt của chữ này là gì?</span><div className="kanji-fruit-question-orb"><strong lang="ja">{round.selected?.kanji ?? "遊"}</strong></div></div>
         {round.fruits.map((fruit) => {
           const x = fruit.x + fruit.drift * fruit.progress + Math.sin(fruit.progress * Math.PI) * fruit.sway;
           const y = 7 + Math.sin(fruit.progress * Math.PI) * fruit.arc - fruit.progress * 12;
-          return <button key={fruit.id} ref={(node) => { if (node) fruitButtons.current.set(fruit.id, node); else fruitButtons.current.delete(fruit.id); }} className="kanji-fruit-option" type="button" aria-label={`Chém trái ${fruit.label}`} onClick={(event) => { if (event.detail === 0) keyboardCut(fruit); }} style={{ left: `${x}%`, bottom: `${y}%`, transform: `translate(-50%, 50%) scale(${1 - fruit.progress * .12})` }}>
+          return <button key={fruit.id} ref={(node) => { if (node) fruitButtons.current.set(fruit.id, node); else fruitButtons.current.delete(fruit.id); }} className="kanji-fruit-option" type="button" aria-label={`Vuốt qua trái ${fruit.label} để chém`} style={{ left: `${x}%`, bottom: `${y}%`, transform: `translate(-50%, 50%) scale(${1 - fruit.progress * .12})` }}>
             <span className="kanji-fruit-label" style={{ fontSize: "clamp(1.05rem, 2.5vw, 1.9rem)" }}>{fruit.label}</span><FruitArtwork type={fruit.fruitType} seed={fruit.id} />
           </button>;
         })}
@@ -276,9 +312,38 @@ export function KanjiFruitGame({ title, cards, onExit, onComplete }: {
         <svg className="kanji-fruit-slash" aria-hidden="true"><defs><linearGradient id="slash-paint"><stop stopColor="#fff"/><stop offset=".45" stopColor="#8cf4ff"/><stop offset="1" stopColor="#ffd979"/></linearGradient></defs>{trail.length > 1 && <><polyline points={trail.map((point) => `${point.x},${point.y}`).join(" ")} fill="none" stroke="#4be2ff" strokeWidth="25" strokeLinecap="round" strokeLinejoin="round" opacity=".18" /><polyline points={trail.map((point) => `${point.x},${point.y}`).join(" ")} fill="none" stroke="url(#slash-paint)" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" /><polyline points={trail.map((point) => `${point.x},${point.y}`).join(" ")} fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></>}</svg>
         <div className="kanji-fruit-ground"><span /><span /><span /></div>
         <div className="kanji-fruit-progress"><span style={{ width: `${(round.index - (round.selected ? 1 : 0)) / round.cards.length * 100}%` }} /><b>{round.index - (round.selected ? 1 : 0)} / {round.cards.length}</b><strong>+100</strong><em>♥ +1</em></div>
-        {round.phase === "ready" && <div className="kanji-fruit-overlay"><div className="kanji-fruit-guide"><span className="kanji-fruit-guide-icon">⚔️</span><h2>Hướng dẫn</h2><ul><li>Nhìn Kanji ở giữa màn hình.</li><li>Vuốt một đường qua trái cây mang âm Hán Việt đúng để chém.</li><li>Chém đúng được <strong>100 điểm</strong>; chém nhầm hoặc để trái đúng rơi sẽ mất <strong>1 tim</strong>.</li></ul><button type="button" onClick={() => updateRound((current) => ({ ...current, phase: "playing" }))}>Bắt đầu chơi</button></div></div>}
+        {round.phase === "ready" && <div className="kanji-fruit-overlay"><div className="kanji-fruit-guide"><span className="kanji-fruit-guide-icon">⚔️</span><h2>Hướng dẫn</h2><ul><li>Nhìn Kanji ở giữa màn hình.</li><li>Vuốt một đường qua trái cây mang âm Hán Việt đúng để chém.</li><li>Bạn có <strong>{STARTING_LIVES} tim</strong>. Chém đúng được <strong>100 điểm</strong>; chém nhầm hoặc để trái đúng rơi sẽ mất <strong>1 tim</strong>.</li><li>Sau mỗi lần chém đúng, câu tiếp theo xuất hiện sau một nhịp ngắn.</li></ul><button type="button" onClick={() => updateRound((current) => ({ ...current, phase: "playing" }))}>Bắt đầu chơi</button></div></div>}
         {round.phase === "paused" && <div className="kanji-fruit-overlay"><div className="kanji-fruit-guide"><span className="kanji-fruit-guide-icon">Ⅱ</span><h2>Đã tạm dừng</h2><p>Lượt chơi của bạn đang được giữ lại.</p><button type="button" onClick={() => updateRound((current) => ({ ...current, phase: "playing" }))}>▶ Tiếp tục</button><button type="button" onClick={onExit}>Chọn nội dung khác</button></div></div>}
-        {round.phase === "finished" && <div className="kanji-fruit-overlay"><div className="kanji-fruit-result"><span className="kanji-fruit-result-mark">{round.lives ? "🏆" : "🌸"}</span><h2>{round.lives ? "Hoàn thành!" : "Kết thúc lượt chơi"}</h2><p>{title}</p><div className="kanji-fruit-result-score"><small>Tổng điểm</small><strong>{round.score}</strong></div><div className="kanji-fruit-result-stats"><span><b>{round.answered}</b> Kanji đúng</span><span><b>×{round.bestCombo}</b> combo tốt nhất</span><span><b>{round.missed}</b> quả bỏ lỡ</span></div><p role="status">{rewardMessage}</p><div className="kanji-fruit-result-actions"><button type="button" onClick={() => { const next = startKanjiFruitRound(cards); sessionId.current = createGameSessionId(); submittedSession.current = ""; setRewardMessage(""); roundRef.current = next; sliced.current.clear(); setRound(next); }}>Chơi lại</button><button type="button" onClick={onExit}>Chọn nội dung</button><Link to="/games">Danh sách trò chơi</Link></div></div></div>}
+        {round.phase === "finished" && <div className="kanji-fruit-overlay kanji-fruit-result-overlay">
+          <div className="kanji-fruit-result-layout">
+            <div className="kanji-fruit-result">
+              <span className="kanji-fruit-result-mark">{round.lives ? "🏆" : "🌸"}</span>
+              <h2>{round.lives ? "Hoàn thành!" : "Kết thúc lượt chơi"}</h2>
+              <p>{title}</p>
+              <div className="kanji-fruit-result-score"><small>Tổng điểm</small><strong>{round.score}</strong></div>
+              <div className="kanji-fruit-result-stats"><span><b>{round.answered}</b> Kanji đúng</span><span><b>×{round.bestCombo}</b> combo tốt nhất</span><span><b>{round.wrongCount}</b> Kanji sai</span></div>
+              <p role="status">{rewardMessage}</p>
+              <div className="kanji-fruit-result-actions">
+                <button type="button" onClick={() => {
+                  const next = startKanjiFruitRound(cards);
+                  sessionId.current = createGameSessionId();
+                  submittedSession.current = "";
+                  playingMilliseconds.current = 0;
+                  setRewardMessage("");
+                  setLeaderboardReady(false);
+                  roundRef.current = next;
+                  sliced.current.clear();
+                  setRound(next);
+                }}>Chơi lại</button>
+                <button type="button" onClick={onExit}>Chọn nội dung</button>
+                <Link to="/games">Danh sách trò chơi</Link>
+              </div>
+            </div>
+            {leaderboardReady
+              ? <GameLeaderboard gameType="KANJI_FRUIT" title="Chém Kanji" />
+              : <p className="kanji-fruit-result-loading" role="status">Đang cập nhật bảng xếp hạng…</p>}
+          </div>
+        </div>}
         <p className="kanji-fruit-message" role="status">{musicError ? "Không phát được nhạc nền." : round.message}</p>
       </div>
     </section>

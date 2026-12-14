@@ -2,6 +2,7 @@ import { useRef, type MutableRefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, MathUtils, Vector3 } from "three";
 import { CampusAvatar, type AvatarMotion } from "./CampusAvatar";
+import { DEFAULT_CUSTOMIZATION } from "./campusCharacterStyles";
 import { PLAYER_HALF_HEIGHT } from "./campusWorld";
 import type { CampusNetwork } from "./campusMultiplayer";
 
@@ -12,6 +13,7 @@ function RemotePlayer({ id, network }: { id: number; network: MutableRefObject<C
   const ready = useRef(false);
   const lastUpdate = useRef(0);
   const peer = network.current.peers.get(id);
+  const character = peer?.character ?? "male";
   useFrame((_, delta) => {
     const current = network.current.peers.get(id);
     if (!group.current || !current) return;
@@ -30,7 +32,10 @@ function RemotePlayer({ id, network }: { id: number; network: MutableRefObject<C
     motion.current = { speed: fresh ? state.speed : 0, running: fresh && state.running, seated: !!state.seatId,
       gesture: fresh ? state.gesture ?? undefined : undefined };
   });
-  return <group ref={group}><CampusAvatar character={peer?.character ?? "male"} name={peer?.name ?? "Học viên"} motion={motion} /></group>;
+  return <group ref={group}>
+    <CampusAvatar character={character} name={peer?.name ?? "Học viên"} motion={motion}
+      customization={peer?.customization ?? DEFAULT_CUSTOMIZATION[character]} />
+  </group>;
 }
 
 export function CampusRemotePlayers({ roster, network }: { roster: number[]; network: MutableRefObject<CampusNetwork> }) {

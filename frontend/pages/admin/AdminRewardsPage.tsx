@@ -4,7 +4,7 @@ import axios from "axios";
 import { apiClient } from "../../services/api";
 import "../feedback/FeedbackPage.css";
 const types:Record<string,string>={BADGE:"Huy hiệu",AVATAR_FRAME:"Khung đại diện",AVATAR:"Ảnh đại diện",THEME:"Giao diện"};
-const activities:Record<string,string>={EXERCISE:"Bài tập bài giảng",LESSON_TEST:"Kiểm tra bài học",CHAPTER_TEST:"Kiểm tra chương",LISTENING:"Nghe",READING:"Đọc",CONJUGATION:"Chia động từ",GAME:"Trò chơi"};
+const activities:Record<string,string>={EXERCISE:"Bài tập bài giảng",LESSON_TEST:"Kiểm tra bài học",CHAPTER_TEST:"Kiểm tra chương",LISTENING:"Nghe",READING:"Đọc",SPEAKING:"Nói",CONJUGATION:"Chia động từ",GAME:"Trò chơi"};
 type Item={id:number;item_type:string;name:string;description:string;coin_price:number;status:string;image_url:string;redeemedCount:number};
 type Rule={activity_type:string;coin_amount:number;enabled:boolean|number};
 type Draft={id?:number;itemType:string;name:string;description:string;coinPrice:string;status:string;imageUrl?:string};

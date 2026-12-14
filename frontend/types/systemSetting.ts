@@ -4,6 +4,7 @@ export interface SystemSettings {
   announcementContent: string;
   learningReminderEnabled: boolean;
   feedbackEmailEnabled: boolean;
+  maxDailyAiUsage: number;
 }
 
 export interface SystemSettingResponse {
