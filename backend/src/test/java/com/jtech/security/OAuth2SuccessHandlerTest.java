@@ -25,6 +25,7 @@ import com.jtech.repository.UserRepository;
 import jakarta.servlet.ServletException;
 import java.io.IOException;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +52,7 @@ class OAuth2SuccessHandlerTest {
     private static final String FRONTEND_URL = "http://localhost:5173";
     private static final String EMAIL = "student@example.test";
     private static final long USER_ID = 10L;
+    private static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     @Mock private UserRepository userRepository;
     @Mock private RoleRepository roleRepository;
@@ -96,8 +98,12 @@ class OAuth2SuccessHandlerTest {
         );
         when(cookieService.createExchangeCookie(exchangeCode)).thenReturn(exchangeCookie);
 
+        LocalDateTime beforeLogin = LocalDateTime.now(VIETNAM_ZONE);
         logInWithEmail(EMAIL);
+        LocalDateTime afterLogin = LocalDateTime.now(VIETNAM_ZONE);
 
+        verify(userRepository).save(user);
+        assertLoginTimeBetween(user.getLastLogin(), beforeLogin, afterLogin);
         ArgumentCaptor<RefreshToken> savedToken = ArgumentCaptor.forClass(RefreshToken.class);
         verify(refreshTokenRepository).save(savedToken.capture());
         RefreshToken refreshToken = savedToken.getValue();
@@ -218,16 +224,20 @@ class OAuth2SuccessHandlerTest {
         LocalDateTime previousLogin = LocalDateTime.of(2020, 1, 1, 0, 0);
         user.setLastLogin(previousLogin);
 
-        LocalDateTime beforeLogin = LocalDateTime.now();
+        LocalDateTime beforeLogin = LocalDateTime.now(VIETNAM_ZONE);
         logInWithEmail(EMAIL);
-        LocalDateTime afterLogin = LocalDateTime.now();
+        LocalDateTime afterLogin = LocalDateTime.now(VIETNAM_ZONE);
 
         ArgumentCaptor<User> savedUser = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(savedUser.capture());
         assertSame(user, savedUser.getValue());
         LocalDateTime lastLogin = savedUser.getValue().getLastLogin();
-        assertNotNull(lastLogin);
+        assertLoginTimeBetween(lastLogin, beforeLogin, afterLogin);
         assertTrue(lastLogin.isAfter(previousLogin));
+    }
+
+    private void assertLoginTimeBetween(LocalDateTime lastLogin, LocalDateTime beforeLogin, LocalDateTime afterLogin) {
+        assertNotNull(lastLogin);
         assertTrue(!lastLogin.isBefore(beforeLogin) && !lastLogin.isAfter(afterLogin));
     }
 

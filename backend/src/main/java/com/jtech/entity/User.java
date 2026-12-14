@@ -5,6 +5,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "user_account")
@@ -110,6 +112,7 @@ public class User {
     private User createdBy;
 
     @Column(name = "last_login_at")
+    @JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)
     private LocalDateTime lastLogin;
 
     @Column(name = "created_at", insertable = false, updatable = false)

@@ -65,14 +65,23 @@ function getAvatarStyle(id: number) {
 
 function formatLastLogin(dateStr?: string | null) {
   if (!dateStr) return { time: "—", date: "Chưa đăng nhập" };
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return { time: "—", date: "—" };
+  // Giá trị DATETIME không kèm offset được lưu theo giờ Việt Nam.
+  const hasOffset = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(dateStr);
+  const d = new Date(hasOffset ? dateStr : `${dateStr}+07:00`);
+  if (Number.isNaN(d.getTime())) return { time: "—", date: "—" };
+  const timeZone = "Asia/Ho_Chi_Minh";
   const time = d.toLocaleTimeString("vi-VN", {
+    timeZone,
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
   });
-  const date = d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const date = d.toLocaleDateString("vi-VN", {
+    timeZone,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
   return { time, date };
 }
 
@@ -429,7 +438,7 @@ export function AdminUsersTab({ onNavigateToPending }: AdminUsersTabProps) {
                   users.map((user) => {
                     const initials = getUserInitials(user);
                     const avatarStyle = getAvatarStyle(user.id);
-                    const lastLoginInfo = formatLastLogin(user.lastLogin);
+                    const lastLoginInfo = formatLastLogin(user.lastLoginAt ?? user.lastLogin);
                     const isMod = user.role === "MODERATOR";
                     const isAdmin = user.role === "ADMIN";
                     const isActive = user.status === "ACTIVE";

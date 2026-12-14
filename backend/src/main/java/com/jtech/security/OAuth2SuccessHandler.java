@@ -12,6 +12,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
@@ -26,6 +27,7 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
 
     public static final String ACCOUNT_STATUS_SESSION_KEY = "ACCOUNT_STATUS";
     public static final String ACCOUNT_REASON_SESSION_KEY = "ACCOUNT_STATUS_REASON";
+    private static final ZoneId LOGIN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -74,11 +76,11 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
         }
 
         String fullName = oAuth2User.getAttribute("name");
+        LocalDateTime loginAt = LocalDateTime.now(LOGIN_ZONE);
         //User exit
         User user = userRepository
             .findByEmail(email)
             .map(existingUser -> {
-                LocalDateTime loginAt = LocalDateTime.now();
                 existingUser.setLastLogin(loginAt);
                 if (
                     (existingUser.getGoogleSub() == null ||
@@ -117,7 +119,6 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
                 newUser.setAvatarUrl(picture);
                 newUser.setStatus(UserStatus.PENDING);
                 newUser.setCoinBalance(0);
-                LocalDateTime loginAt = LocalDateTime.now();
                 newUser.setLastLogin(loginAt);
 
                 return userRepository.save(newUser);
