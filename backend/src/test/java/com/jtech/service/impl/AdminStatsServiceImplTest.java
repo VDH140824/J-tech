@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -23,7 +24,8 @@ class AdminStatsServiceImplTest {
         when(users.countByStatus(UserStatus.LOCKED)).thenReturn(1L);
         when(jdbc.queryForMap(contains("reading_session")))
                 .thenReturn(Map.of("input_tokens", 100L, "output_tokens", 50L));
-        when(jdbc.queryForMap(contains("gemini_rate_limit_event")))
+        when(jdbc.queryForMap(argThat(sql ->
+                sql.contains("audit_log") && sql.contains("GEMINI_RATE_LIMIT"))))
                 .thenReturn(Map.of("total", 4L, "last_30_days", 2L));
 
         var stats = new AdminStatsServiceImpl(users, jdbc).getDashboardStats();

@@ -1,5 +1,6 @@
 package com.jtech.controller;
 
+import com.jtech.service.AiReadingService;
 import com.jtech.service.StreakService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -28,6 +29,7 @@ public class StudentTestProgressController {
 
     /**
      * testType: MINI_TEST | CHAPTER_TEST; lessonId null với Mini test theo chương (Kanji) và Test chương.
+     * Test chương chỉ tính bài tổng hợp (skill ALL, theo chương) mà học viên làm ở ô "Chapter Test".
      * attempted: đã nộp ít nhất 1 lần; passed: có lần nộp đạt.
      */
     public record TestStatus(long id, String testType, Long lessonId, long chapterId, String skill,
@@ -53,7 +55,9 @@ public class StudentTestProgressController {
                 LEFT JOIN lesson l ON l.id = t.lesson_id
                 JOIN chapter ch ON ch.id = COALESCE(l.chapter_id, t.chapter_id)
                 JOIN course c ON c.id = ch.course_id
-                WHERE c.id = ? AND t.status = 'PUBLISHED' AND t.test_type IN ('MINI_TEST', 'CHAPTER_TEST')
+                WHERE c.id = ? AND t.status = 'PUBLISHED'
+                  AND (t.test_type = 'MINI_TEST'
+                    OR (t.test_type = 'CHAPTER_TEST' AND t.skill = 'ALL' AND t.lesson_id IS NULL))
                   AND ch.status = 'PUBLISHED' AND (l.id IS NULL OR l.status = 'PUBLISHED')
                   AND c.status = 'PUBLISHED' AND c.deleted_at IS NULL
                 ORDER BY ch.display_order, ch.chapter_no, t.id
@@ -89,7 +93,9 @@ public class StudentTestProgressController {
                 LEFT JOIN test_attempt a ON a.test_id = t.id
                   AND a.status IN ('SUBMITTED', 'AUTO_SUBMITTED')
                   AND a.user_id = (SELECT u.id FROM user_account u WHERE u.email = ?)
-                WHERE c.id = ? AND t.status = 'PUBLISHED' AND t.test_type IN ('MINI_TEST', 'CHAPTER_TEST')
+                WHERE c.id = ? AND t.status = 'PUBLISHED'
+                  AND (t.test_type = 'MINI_TEST'
+                    OR (t.test_type = 'CHAPTER_TEST' AND t.skill = 'ALL' AND t.lesson_id IS NULL))
                   AND ch.status = 'PUBLISHED' AND (l.id IS NULL OR l.status = 'PUBLISHED')
                   AND c.status = 'PUBLISHED' AND c.deleted_at IS NULL
                 GROUP BY t.id, t.test_type, t.skill, t.title, t.passing_score, t.duration_minutes,
@@ -104,6 +110,26 @@ public class StudentTestProgressController {
                 rs.getInt("attempts"), rs.getBigDecimal("best_score"), rs.getBoolean("passed"),
                 rs.getObject("last_submitted_at", LocalDateTime.class)),
                 principal.getName(), courseId);
+    }
+
+    /**
+     * Đọc hiểu AI của một khóa (Trang chủ): total = số bài đã tạo (đã nộp hoặc chưa nộp, bỏ bài tạo lỗi),
+     * passed = số bài đã nộp và đạt
+     * (điểm = số câu đúng / tổng câu x 100 >= AiReadingService.PASSING_SCORE). Chỉ đọc bảng reading_session.
+     */
+    public record ReadingStats(long total, long passed) {
+    }
+
+    @GetMapping("/readings")
+    @Transactional(readOnly = true)
+    public ReadingStats readings(@RequestParam Long courseId, Principal principal) {
+        return jdbc.queryForObject("""
+                SELECT COUNT(*) AS total,
+                  COALESCE(SUM(r.status = 'SUBMITTED' AND r.total_questions > 0 AND r.correct_count * 100 >= ? * r.total_questions), 0) AS passed
+                FROM reading_session r JOIN user_account u ON u.id = r.user_id
+                WHERE u.email = ? AND r.course_id = ? AND r.status IN ('GENERATED', 'SUBMITTED')
+                """, (rs, row) -> new ReadingStats(rs.getLong("total"), rs.getLong("passed")),
+                AiReadingService.PASSING_SCORE, principal.getName(), courseId);
     }
 
     /** Bài học người học hoạt động gần nhất (null nếu chưa học gì). */
