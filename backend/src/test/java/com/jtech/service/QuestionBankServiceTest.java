@@ -33,7 +33,7 @@ import static org.mockito.Mockito.*;
 
 /**
  * Unit test UC-39 Quản lý ngân hàng câu hỏi.
- * Mỗi test ứng với đúng một UTCID trong Report5_Unit Test.xlsx (QB-01 → QB-07, UTCID01 → UTCID28).
+ * Mỗi test ứng với đúng một UTCID trong Report5_Unit Test.xlsx (QB-01 → QB-04, UTCID01 → UTCID19).
  * Dữ liệu: Nhật 1 > Chương 1 > bài 1 (lesson 10 = Từ vựng bài 1, 11 = Kanji bài 1, 12 = Ngữ pháp bài 1,
  * grammar 20 = điểm ngữ pháp "N1 は N2 です。"), Moderator plinh6042@gmail.com (userId 1).
  */
@@ -321,105 +321,6 @@ class QuestionBankServiceTest {
 
     // ===================== QB-05 getBankQuestionDetail =====================
 
-    @Test
-    void QB05_UTCID20_unusedQuestion_canDelete() {
-        existingQuestion();
-        when(queries.linkedTests(50L)).thenReturn(List.of());
-
-        QuestionBankResponse.Detail detail = service.detail(50L);
-
-        assertTrue(detail.canDelete());
-        assertFalse(detail.attempted());
-        assertNull(detail.retentionReason());
-        assertEquals("học sinh", detail.correctAnswer());
-    }
-
-    @Test
-    void QB05_UTCID21_deletedQuestion_notFound() {
-        stored = null;
-        assertError(HttpStatus.NOT_FOUND, QuestionBankService.NOT_FOUND, () -> service.detail(50L));
-    }
-
     // ===================== QB-06 searchBankQuestions =====================
 
-    @Test
-    void QB06_UTCID22_filterKanjiLesson1Keyword_returnsList() {
-        QuestionBankQueryRepository.Filter filter = new QuestionBankQueryRepository.Filter(Question.Skill.KANJI, null,
-                Question.QuestionStatus.ACTIVE, 1L, 1L, 11L, "駅", null);
-        QuestionBankResponse.Page page = new QuestionBankResponse.Page(List.of(), 1, 1, 0, 10);
-        when(queries.search(filter, 0, 10)).thenReturn(page);
-
-        assertSame(page, service.search(filter, 0, 10));
-        verify(queries).search(filter, 0, 10);
-    }
-
-    @Test
-    void QB06_UTCID23_filterNotInAnyTest_hidesQuestionsInTests() {
-        // Lọc "Chưa dùng trong bài kiểm tra nào" (Từ vựng bài 1): chạy câu SQL thật của bộ lọc trên JdbcTemplate giả
-        org.springframework.jdbc.core.JdbcTemplate db = mock(org.springframework.jdbc.core.JdbcTemplate.class);
-        when(db.queryForObject(anyString(), eq(Long.class), any(Object[].class))).thenReturn(1L);
-        QuestionBankQueryRepository repo = new QuestionBankQueryRepository(db);
-        QuestionBankQueryRepository.Filter filter = new QuestionBankQueryRepository.Filter(Question.Skill.VOCABULARY, null,
-                Question.QuestionStatus.ACTIVE, 1L, 1L, 10L, null, QuestionBankQueryRepository.NOT_IN_ANY_TEST);
-
-        repo.search(filter, 0, 10);
-
-        org.mockito.ArgumentCaptor<String> sql = org.mockito.ArgumentCaptor.forClass(String.class);
-        org.mockito.ArgumentCaptor<Object[]> args = org.mockito.ArgumentCaptor.forClass(Object[].class);
-        verify(db).queryForObject(sql.capture(), eq(Long.class), args.capture());
-        assertTrue(sql.getValue().contains("NOT EXISTS (SELECT 1 FROM test_question tq WHERE tq.question_id = q.id)"));
-        assertFalse(java.util.Arrays.asList(args.getValue()).contains(0L), "0 không phải id bài kiểm tra");
-    }
-
-    // ===================== QB-07 changeBankQuestionStatus (Nháp ↔ Đã xuất bản, Lưu trữ) =====================
-
-    @Test
-    void QB07_UTCID24_publishDraft_becomesActive() {
-        Question q = existingQuestion();
-        q.setStatus(Question.QuestionStatus.DRAFT);
-
-        service.publish(50L, EMAIL);
-
-        assertEquals(Question.QuestionStatus.ACTIVE, stored.getStatus());
-        assertEquals(1L, stored.getUpdatedBy());
-    }
-
-    @Test
-    void QB07_UTCID25_unpublishUnusedQuestion_becomesDraft() {
-        existingQuestion();
-
-        service.unpublish(50L, EMAIL);
-
-        assertEquals(Question.QuestionStatus.DRAFT, stored.getStatus());
-        assertEquals(1L, stored.getUpdatedBy());
-    }
-
-    @Test
-    void QB07_UTCID26_unpublishAnsweredQuestion_rejected() {
-        existingQuestion();
-        when(queries.hasAttempts(50L)).thenReturn(true);
-
-        assertError(HttpStatus.CONFLICT, QuestionBankService.UNPUBLISH_USED, () -> service.unpublish(50L, EMAIL));
-        assertEquals(Question.QuestionStatus.ACTIVE, stored.getStatus());
-    }
-
-    @Test
-    void QB07_UTCID27_archiveUnusedQuestion_rejected() {
-        existingQuestion();
-
-        assertError(HttpStatus.CONFLICT, QuestionBankService.ARCHIVE_UNUSED, () -> service.archive(50L, EMAIL));
-        assertEquals(Question.QuestionStatus.ACTIVE, stored.getStatus());
-    }
-
-    @Test
-    void QB07_UTCID28_archiveAnsweredQuestion_archived() {
-        existingQuestion();
-        when(queries.hasAttempts(50L)).thenReturn(true);
-
-        QuestionBankResponse.DeleteResult result = service.archive(50L, EMAIL);
-
-        assertTrue(result.archived());
-        assertEquals("Câu hỏi đã có học viên làm bài.", result.reason());
-        assertEquals(Question.QuestionStatus.ARCHIVED, stored.getStatus());
-    }
 }

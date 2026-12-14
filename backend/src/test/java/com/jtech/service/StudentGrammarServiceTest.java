@@ -144,7 +144,7 @@ class StudentGrammarServiceTest {
     private static final List<Long> ISSUED = List.of(101L, 102L, 103L, 104L, 105L);
 
     @Test
-    void SG01_UTCID01_checkExercise_lanDauDung4Tren5_diem80HoanThanh() {
+    void SG03_UTCID01_checkExercise_lanDauDung4Tren5_diem80HoanThanh() {
         when(queries.exerciseQuestions(LESSON)).thenReturn(EXERCISE_8);
         when(queries.sectionProgress(STUDENT, LESSON)).thenReturn(new SectionProgress(false, null),
                 new SectionProgress(true, new BigDecimal("80.00")));
@@ -160,7 +160,7 @@ class StudentGrammarServiceTest {
     }
 
     @Test
-    void SG01_UTCID02_checkExercise_nopLaiDung3Tren5_diemCaoNhatVan80() {
+    void SG03_UTCID02_checkExercise_nopLaiDung3Tren5_diemCaoNhatVan80() {
         when(queries.exerciseQuestions(LESSON)).thenReturn(EXERCISE_8);
         when(queries.sectionProgress(STUDENT, LESSON)).thenReturn(new SectionProgress(true, new BigDecimal("80.00")));
 
@@ -173,7 +173,7 @@ class StudentGrammarServiceTest {
     }
 
     @Test
-    void SG01_UTCID03_checkExercise_mot1CauDaLuuTru_baoLoiKhongCham() {
+    void SG03_UTCID03_checkExercise_mot1CauDaLuuTru_baoLoiKhongCham() {
         // Câu 105 đã được phát nhưng Moderator chuyển sang Lưu trữ nên không còn trong câu bài tập của bài.
         when(queries.exerciseQuestions(LESSON)).thenReturn(EXERCISE_8.stream().filter(q -> q.id() != 105L).toList());
 
@@ -183,7 +183,7 @@ class StudentGrammarServiceTest {
     }
 
     @Test
-    void SG01_UTCID04_checkExercise_baiKhongConCauNao_baoLoi() {
+    void SG03_UTCID04_checkExercise_baiKhongConCauNao_baoLoi() {
         when(queries.exerciseQuestions(LESSON)).thenReturn(List.of());
         List<Long> issued = List.of(101L, 102L, 103L);
 
@@ -194,7 +194,7 @@ class StudentGrammarServiceTest {
 
     // ===== SG-04 startGrammarMiniTest =====
     @Test
-    void SG02_UTCID05_start_lanDau_taoLuot1Con15Phut() throws Exception {
+    void SG04_UTCID05_start_lanDau_taoLuot1Con15Phut() throws Exception {
         when(queries.attempts(TEST, STUDENT)).thenReturn(List.of());
         when(queries.nextAttemptNo(TEST, STUDENT)).thenReturn(1);
         when(queries.insertAttempt(anyLong(), anyLong(), anyInt(), anyInt(), anyString(), any(), any())).thenReturn(ATTEMPT);
@@ -209,7 +209,7 @@ class StudentGrammarServiceTest {
     }
 
     @Test
-    void SG02_UTCID06_start_dangLamDoCon10Phut_moLaiGiuDapAn() throws Exception {
+    void SG04_UTCID06_start_dangLamDoCon10Phut_moLaiGiuDapAn() throws Exception {
         when(queries.attempts(TEST, STUDENT)).thenReturn(List.of(
                 inProgress(ATTEMPT, 1, NOW.plusMinutes(10), Map.of("201", "A"))));
 
@@ -222,7 +222,7 @@ class StudentGrammarServiceTest {
     }
 
     @Test
-    void SG02_UTCID07_start_luotCuHetGio_tuNopVaTaoLuot2() throws Exception {
+    void SG04_UTCID07_start_luotCuHetGio_tuNopVaTaoLuot2() throws Exception {
         AttemptRow old = inProgress(ATTEMPT, 1, NOW.minusMinutes(1), Map.of("201", "A"));
         when(queries.attempts(TEST, STUDENT)).thenReturn(List.of(old));
         when(queries.nextAttemptNo(TEST, STUDENT)).thenReturn(2);
@@ -238,14 +238,14 @@ class StudentGrammarServiceTest {
     }
 
     @Test
-    void SG02_UTCID08_start_miniTestNhap_baoLoi() {
+    void SG04_UTCID08_start_miniTestNhap_baoLoi() {
         when(queries.isPublished(TEST)).thenReturn(false);
 
         assertError(HttpStatus.NOT_FOUND, "Bài học chưa có mini test được xuất bản.", () -> service.start(TEST, EMAIL));
     }
 
     @Test
-    void SG02_UTCID09_start_miniTestChuaCoCau_baoLoi() {
+    void SG04_UTCID09_start_miniTestChuaCoCau_baoLoi() {
         when(queries.attempts(TEST, STUDENT)).thenReturn(List.of());
         when(queries.testQuestions(TEST)).thenReturn(List.of());
 
@@ -254,7 +254,7 @@ class StudentGrammarServiceTest {
 
     // ===== SG-06 submitGrammarMiniTest =====
     @Test
-    void SG03_UTCID10_submit_dung8Tren10_diem80Dat() throws Exception {
+    void SG06_UTCID10_submit_dung8Tren10_diem80Dat() throws Exception {
         when(queries.attempt(ATTEMPT)).thenReturn(
                 Optional.of(inProgress(ATTEMPT, 1, NOW.plusMinutes(5), Map.of())), Optional.of(submitted(8)));
 
@@ -269,7 +269,7 @@ class StudentGrammarServiceTest {
     }
 
     @Test
-    void SG03_UTCID11_submit_dung6Tren10_diem60ChuaDat() throws Exception {
+    void SG06_UTCID11_submit_dung6Tren10_diem60ChuaDat() throws Exception {
         when(queries.attempt(ATTEMPT)).thenReturn(
                 Optional.of(inProgress(ATTEMPT, 1, NOW.plusMinutes(5), Map.of())), Optional.of(submitted(6)));
 
@@ -282,7 +282,7 @@ class StudentGrammarServiceTest {
     }
 
     @Test
-    void SG03_UTCID12_submit_treHon30Giay_chamTheoDapAnDaLuu() throws Exception {
+    void SG06_UTCID12_submit_treHon30Giay_chamTheoDapAnDaLuu() throws Exception {
         when(queries.attempt(ATTEMPT)).thenReturn(
                 Optional.of(inProgress(ATTEMPT, 1, NOW.minusSeconds(31), Map.of("201", "A"))),
                 Optional.of(submitted(1)));
@@ -295,7 +295,7 @@ class StudentGrammarServiceTest {
     }
 
     @Test
-    void SG03_UTCID13_submit_nopLaiLuotDaNop_traKetQuaCu() throws Exception {
+    void SG06_UTCID13_submit_nopLaiLuotDaNop_traKetQuaCu() throws Exception {
         when(queries.attempt(ATTEMPT)).thenReturn(Optional.of(submitted(8)));
 
         StudentGrammarResponse.AttemptResult r = service.submit(ATTEMPT, answers(TEST_IDS, 2), EMAIL);
