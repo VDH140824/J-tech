@@ -15,6 +15,8 @@ public interface AuthService {
 
     UserResponse getCurrentUser(Principal principal);
 
+    UserResponse getCurrentUser(Principal principal, boolean recordEntry);
+
     UserResponse updateProfile(Long userId, UpdateProfileRequest request);
 
     UserResponse updateAvatar(MultipartFile file);
