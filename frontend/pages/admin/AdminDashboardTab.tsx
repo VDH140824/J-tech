@@ -199,24 +199,25 @@ export function AdminDashboardTab() {
           <div className="chart-title-group">
             <h3 className="chart-title">📈 Biểu đồ tăng trưởng người dùng</h3>
             <span className="chart-subtitle">
-              Thống kê theo chu kỳ 6 tháng gần nhất
+              Số tài khoản mới theo tháng, từ tháng có tài khoản đầu tiên
             </span>
           </div>
-          <span className="chart-realtime-badge">● Thời gian thực</span>
+          <span className="chart-realtime-badge">Dữ liệu tại lần tải gần nhất</span>
         </div>
 
-        <div className="admin-barchart-container">
+        {stats?.userGrowthStats.length === 0 && <p role="status">Chưa có dữ liệu tài khoản để thống kê.</p>}
+        <div className="admin-barchart-container" style={{ overflowX: "auto" }}>
           {stats?.userGrowthStats.map((item) => {
             const heightPercent = Math.round(
               (item.value / maxGrowthValue) * 100,
             );
             return (
-              <div key={item.label} className="barchart-column">
+              <div key={item.label} className="barchart-column" style={{ minWidth: 80 }}>
                 <span className="barchart-tooltip">{item.value}</span>
                 <div className="barchart-track">
                   <div
                     className="barchart-fill"
-                    style={{ height: `${Math.max(heightPercent, 12)}%` }}
+                    style={{ height: `${heightPercent}%` }}
                   />
                 </div>
                 <span className="barchart-label">{item.label}</span>

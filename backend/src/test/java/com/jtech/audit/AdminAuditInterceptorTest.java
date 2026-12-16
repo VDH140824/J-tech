@@ -23,6 +23,8 @@ class AdminAuditInterceptorTest {
     private final MockHttpServletResponse response=new MockHttpServletResponse();
     static class LessonController { public void updateLesson() {} }
     static class AuthController { public void refresh() {} }
+    static class AdminUserController { public void changeUserRole() {} }
+    static class ModeratorChapterController { public void create() {} }
     private HandlerMethod handler() throws Exception { return new HandlerMethod(new LessonController(),LessonController.class.getMethod("updateLesson")); }
     private void login(String role) {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("admin@test.local","secret",
@@ -55,7 +57,7 @@ class AdminAuditInterceptorTest {
     @Test void ignoresReadsAndOtherRoles() throws Exception {
         var handler=handler(); login("ROLE_ADMIN"); request.setMethod("GET");
         interceptor.preHandle(request,response,handler); interceptor.afterCompletion(request,response,handler,null);
-        request.setMethod("DELETE"); login("ROLE_MODERATOR");
+        request.setMethod("DELETE"); login("ROLE_STUDENT");
         interceptor.preHandle(request,response,handler); interceptor.afterCompletion(request,response,handler,null);
         verifyNoInteractions(users,logs);
     }
@@ -72,5 +74,43 @@ class AdminAuditInterceptorTest {
         interceptor.preHandle(request,response,handler);
         interceptor.afterCompletion(request,response,handler,null);
         verifyNoInteractions(users,logs);
+    }
+    @Test void snapshotsRoleBeforeMutationAndCapturesSafeResponseFields() throws Exception {
+        login("ROLE_ADMIN");
+        var actor=new User(); actor.setUserId(3L); actor.setFullName("Minh Thu");
+        var target=new User(); target.setFullName("Nguyễn Văn A");
+        var role=new com.jtech.entity.Role(); role.setRoleName("STUDENT"); target.setRole(role);
+        when(users.findByEmail(anyString())).thenReturn(Optional.of(actor));
+        when(users.findById(8L)).thenReturn(Optional.of(target));
+        request.setAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE,Map.of("id","8"));
+        var handler=new HandlerMethod(new AdminUserController(),AdminUserController.class.getMethod("changeUserRole"));
+        interceptor.preHandle(request,response,handler);
+        role.setRoleName("MODERATOR");
+        var advice=new BusinessAuditResponseAdvice(new ObjectMapper());
+        advice.beforeBodyWrite(Map.of("id",8,"fullName","Nguyễn Văn A","role","MODERATOR","accessToken","secret"),null,
+            org.springframework.http.MediaType.APPLICATION_JSON,null,
+            new org.springframework.http.server.ServletServerHttpRequest(request),new org.springframework.http.server.ServletServerHttpResponse(response));
+        interceptor.afterCompletion(request,response,handler,null);
+        var detail=org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(logs).append(eq(3L),eq("Thay đổi quyền tài khoản"),anyString(),eq(8L),eq("INFO"),detail.capture(),anyString(),isNull());
+        var tree=new ObjectMapper().readTree(detail.getValue());
+        assertEquals("STUDENT",tree.get("previousRole").asText());
+        assertEquals("MODERATOR",tree.get("role").asText());
+        assertEquals("Nguyễn Văn A",tree.get("targetName").asText());
+        assertFalse(detail.getValue().contains("secret"));
+    }
+    @Test void moderatorChapterCreationIncludesChapterAndCourseNames() throws Exception {
+        login("ROLE_MODERATOR"); request.setMethod("POST");
+        var actor=new User(); actor.setUserId(3L); actor.setFullName("Minh Thu");
+        when(users.findByEmail(anyString())).thenReturn(Optional.of(actor));
+        var handler=new HandlerMethod(new ModeratorChapterController(),ModeratorChapterController.class.getMethod("create"));
+        interceptor.preHandle(request,response,handler);
+        new BusinessAuditResponseAdvice(new ObjectMapper()).beforeBodyWrite(Map.of("id",12,"title","Chào hỏi","courseName","Tiếng Nhật N5"),null,
+            org.springframework.http.MediaType.APPLICATION_JSON,null,
+            new org.springframework.http.server.ServletServerHttpRequest(request),new org.springframework.http.server.ServletServerHttpResponse(response));
+        response.setStatus(201); interceptor.afterCompletion(request,response,handler,null);
+        var detail=org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(logs).append(eq(3L),eq("Thêm chương học"),anyString(),eq(12L),eq("INFO"),detail.capture(),anyString(),isNull());
+        assertTrue(detail.getValue().contains("Chào hỏi")); assertTrue(detail.getValue().contains("Tiếng Nhật N5"));
     }
 }

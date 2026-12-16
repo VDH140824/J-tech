@@ -58,6 +58,12 @@ export function ModeratorKanjiPage({ chapterId, courseName, chapterNo, chapterTi
   const [image, setImage] = useState<File>();
   const [preview, setPreview] = useState("");
   const [formError, setFormError] = useState("");
+  const [characterError, setCharacterError] = useState("");
+  const [readingErrors, setReadingErrors] = useState<Partial<Record<"onyomi" | "kunyomi", string>>>({});
+  const readingError = (key: "onyomi" | "kunyomi", value: string) =>
+    /^[\p{Script=Hiragana}\p{Script=Katakana}ー]*$/u.test(value)
+      ? "" : `${key === "onyomi" ? "Âm On" : "Âm Kun"} chỉ chấp nhận Hiragana, Katakana và dấu kéo dài âm ー.`;
+  const [exampleRows, setExampleRows] = useState<{ word: string; reading: string; meaning: string; legacy?: boolean }[]>([]);
   const dialogRef = useRef<HTMLElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const hasDialog = editing || !!detail;
@@ -215,6 +221,14 @@ export function ModeratorKanjiPage({ chapterId, courseName, chapterNo, chapterTi
     try { setDetail(await getChapterKanji(chapterId, id)); } catch (e) { setError(message(e)); } finally { setBusy(false); }
   }
   function edit(item?: KanjiItem) {
+    setReadingErrors({});
+    setCharacterError("");
+    setExampleRows((item?.examples || "").split(/\r?\n/).filter(line => line.trim()).map(line => {
+      const parts = line.split("|").map(part => part.trim());
+      return parts.length === 3
+        ? { word: parts[0], reading: parts[1], meaning: parts[2] }
+        : { word: line, reading: "", meaning: "", legacy: true };
+    }));
     setDetail(item);
     setInput(item ? {
       characterText: item.characterText, sinoVietnamese: item.sinoVietnamese ?? "", onyomi: item.onyomi ?? "",
@@ -224,11 +238,27 @@ export function ModeratorKanjiPage({ chapterId, courseName, chapterNo, chapterTi
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!/^\p{Script=Han}{1,5}$/u.test(input.characterText.trim())) { setFormError("Nhập từ 1 đến 5 chữ Hán hợp lệ."); return; }
+    if (busy) return;
+    const errors = { onyomi: readingError("onyomi", input.onyomi), kunyomi: readingError("kunyomi", input.kunyomi) };
+    setReadingErrors(errors);
+    if (errors.onyomi || errors.kunyomi) { setFormError(""); return; }
+    const rows = exampleRows.filter(row => row.word.trim() || row.reading.trim() || row.meaning.trim());
+    if (rows.some(row => !row.legacy && (!row.word.trim() || !row.reading.trim() || !row.meaning.trim()
+      || [row.word, row.reading, row.meaning].some(value => /[|\r\n]/.test(value))))) {
+      setFormError("Mỗi ví dụ cần đủ từ tiếng Nhật, cách đọc và nghĩa; không nhập dấu | hoặc xuống dòng trong từng ô."); return;
+    }
+    const examples = rows.map(row => row.legacy ? row.word : [row.word, row.reading, row.meaning].map(value => value.trim()).join(" | ")).join("\n");
+    if (examples.length > 16000) { setFormError("Tổng nội dung ví dụ không được vượt quá 16.000 ký tự."); return; }
+    if (!/^\p{Script=Han}{1,5}$/u.test(input.characterText.trim())) {
+      setCharacterError("Vui lòng nhập chữ Kanji. Chỉ chấp nhận chữ Hán.");
+      setFormError("");
+      return;
+    }
+    setCharacterError("");
     if (!input.meaningVi.trim()) { setFormError("Vui lòng nhập nghĩa tiếng Việt."); return; }
     setBusy(true); setFormError("");
     try {
-      const result = await saveChapterKanji(chapterId, detail?.id, input, image);
+      const result = await saveChapterKanji(chapterId, detail?.id, { ...input, examples }, image);
       setEditing(false); setDetail(result); setReload(n => n + 1); setNotice("Đã lưu Kanji.");
     } catch (e) { setFormError(message(e)); } finally { setBusy(false); }
   }
@@ -382,18 +412,48 @@ export function ModeratorKanjiPage({ chapterId, courseName, chapterNo, chapterTi
         <button disabled={page + 1 >= (data?.totalPages ?? 0)} onClick={() => setPage(n => n + 1)}>Sau →</button></div>
     </>}
     </>}
-    {hasDialog && <div className="kanji-overlay"><section ref={dialogRef} tabIndex={-1} className="kanji-dialog" role="dialog" aria-modal="true" aria-label={editing ? "Nhập Kanji" : "Chi tiết Kanji"}>
+    {hasDialog && <div className="kanji-overlay"><section ref={dialogRef} tabIndex={-1} className={`kanji-dialog ${editing ? "kanji-card-form-dialog" : ""}`} role="dialog" aria-modal="true" aria-label={editing ? "Nhập Kanji" : "Chi tiết Kanji"}>
       <button className="kanji-close" aria-label="Đóng" disabled={busy} onClick={() => { setEditing(false); setDetail(undefined); }}>×</button>
-      {editing ? <form onSubmit={submit}><h3>{detail ? "Cập nhật flashcard Kanji" : "Thêm flashcard Kanji"}</h3>
+      {editing ? <form className="kanji-card-form" onSubmit={submit}><h3 className="modal-title">{detail ? "Cập nhật flashcard Kanji" : "Thêm flashcard Kanji"}</h3>
+        <p className="modal-description">Nhập chữ Hán và nghĩa tiếng Việt. Bổ sung cách đọc, ví dụ và ảnh để thẻ dễ ghi nhớ hơn.</p>
         {formError && <p role="alert" className="kanji-error">{formError}</p>}
         <fieldset disabled={busy}>
+          <div className="kanji-card-form-layout"><div className="kanji-card-form-fields">
+          <div className="kanji-card-form-grid">
           <label>Thứ tự hiển thị<input type="number" min={0} required={!!detail} value={input.displayOrder ?? ""} onChange={e => setInput({ ...input, displayOrder: e.target.value === "" ? undefined : Number(e.target.value) })} /></label>
           <label>Trạng thái<select value={input.status ?? "DRAFT"} onChange={e => setInput({ ...input, status: e.target.value as KanjiItem["status"] })}>
             {Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select></label>
-          {([["characterText", "Chữ Hán *", 10], ["sinoVietnamese", "Âm Hán Việt", 50], ["onyomi", "Âm On (音読み)", 100], ["kunyomi", "Âm Kun (訓読み)", 100], ["meaningVi", "Nghĩa tiếng Việt *", 255], ["examples", "Ví dụ", 16000], ["mnemonicStory", "Câu chuyện ghi nhớ", 16000]] as const).map(([key, label, max]) =>
-            <label key={key}>{label}{key === "examples" || key === "mnemonicStory" ? <textarea maxLength={max} value={input[key]} onChange={e => setInput({ ...input, [key]: e.target.value })} />
-              : <input required={key === "characterText" || key === "meaningVi"} maxLength={max} value={input[key]} onChange={e => setInput({ ...input, [key]: e.target.value })} />}</label>)}
+          {([["characterText", "Chữ Hán *", 10], ["sinoVietnamese", "Âm Hán Việt", 50], ["onyomi", "Âm On (音読み)", 100], ["kunyomi", "Âm Kun (訓読み)", 100], ["meaningVi", "Nghĩa tiếng Việt *", 255], ["mnemonicStory", "Câu chuyện ghi nhớ", 16000]] as const).map(([key, label, max]) =>
+            <label className={key === "meaningVi" || key === "mnemonicStory" ? "kanji-card-form-wide" : undefined} key={key}>{label}{key === "mnemonicStory" ? <textarea maxLength={max} value={input[key]} onChange={e => setInput({ ...input, [key]: e.target.value })} />
+              : <input required={key === "meaningVi"} maxLength={max} value={input[key]}
+                  aria-required={key === "characterText" || key === "meaningVi"}
+                  aria-invalid={key === "characterText" ? !!characterError : (key === "onyomi" || key === "kunyomi") ? !!readingErrors[key] : undefined}
+                  aria-describedby={key === "characterText" ? "kanji-character-help" : (key === "onyomi" || key === "kunyomi") ? `kanji-${key}-help` : undefined}
+                  onChange={e => {
+                    setInput({ ...input, [key]: e.target.value });
+                    if (key === "onyomi" || key === "kunyomi") setReadingErrors(previous => ({ ...previous, [key]: readingError(key, e.target.value) }));
+                    if (key === "characterText") setCharacterError(e.target.value && !/^\p{Script=Han}+$/u.test(e.target.value.trim())
+                      ? "Vui lòng nhập chữ Kanji. Chỉ chấp nhận chữ Hán." : "");
+                  }} />}
+              {key === "characterText" && <small id="kanji-character-help" className={characterError ? "kanji-error" : undefined}
+                role={characterError ? "alert" : undefined}>{characterError || "Chỉ chấp nhận chữ Kanji (chữ Hán)."}</small>}
+              {(key === "onyomi" || key === "kunyomi") && <small id={`kanji-${key}-help`} className={readingErrors[key] ? "kanji-error" : undefined}
+                role={readingErrors[key] ? "alert" : undefined}>{readingErrors[key] || "Chỉ nhận Hiragana, Katakana và dấu kéo dài âm ー."}</small>}
+            </label>)}
+          </div>
+          <section aria-label="Ví dụ Kanji"><h4>Ví dụ</h4>
+            {exampleRows.map((row, index) => <div className="kanji-card-example" key={index}>
+              {row.legacy ? <label className="kanji-card-form-wide">Ví dụ {index + 1} (nội dung cũ)
+                <textarea value={row.word} maxLength={16000} onChange={event => setExampleRows(previous => previous.map((value, i) => i === index ? { ...value, word: event.target.value } : value))} />
+              </label> : ([ ["word", "Từ tiếng Nhật", "学校"], ["reading", "Cách đọc", "がっこう"], ["meaning", "Nghĩa tiếng Việt", "Trường học"] ] as const).map(([key, label, placeholder]) =>
+                <label key={key}>{label}<input aria-label={`${label} ví dụ ${index + 1}`} placeholder={placeholder} value={row[key]} maxLength={1000}
+                  onChange={event => setExampleRows(previous => previous.map((value, i) => i === index ? { ...value, [key]: event.target.value } : value))} /></label>)}
+              <button type="button" aria-label={`Bỏ ví dụ ${index + 1}`} onClick={() => setExampleRows(previous => previous.filter((_, i) => i !== index))}>Bỏ ví dụ</button>
+            </div>)}
+            <button type="button" onClick={() => setExampleRows(previous => [...previous, { word: "", reading: "", meaning: "" }])}>+ Thêm ví dụ</button>
+          </section></div>
+          <aside className="kanji-card-form-image">
           <label>Ảnh minh họa (PNG, JPEG, GIF · tối đa 5 MB)
             <button type="button" onClick={() => imageInputRef.current?.click()}>Chọn ảnh</button>
             <span>{image?.name || "Chưa chọn ảnh"}</span>
@@ -406,7 +466,12 @@ export function ModeratorKanjiPage({ chapterId, courseName, chapterNo, chapterTi
           }} /></label>
           {(preview || (detail?.imageUrl && !input.removeImage)) && <img className="kanji-image" src={preview || detail?.imageUrl} alt="Ảnh minh họa" />}
           {detail?.imageUrl && <label className="kanji-check"><input type="checkbox" checked={input.removeImage} disabled={!!image} onChange={e => setInput({ ...input, removeImage: e.target.checked })} /> Xóa ảnh hiện tại</label>}
-          <button className="mod-btn-add" type="submit">{busy ? "Đang lưu…" : "Lưu Kanji"}</button>
+          {!preview && (!detail?.imageUrl || input.removeImage) && <div className="kanji-card-image-placeholder">Ảnh minh họa sẽ xuất hiện tại đây</div>}
+          </aside></div>
+          <div className="kanji-card-form-actions">
+            <button type="button" className="btn-modal-cancel" onClick={() => { setEditing(false); setDetail(undefined); }}>Hủy</button>
+            <button className="mod-btn-add" type="submit">{busy ? "Đang lưu…" : "Lưu flashcard"}</button>
+          </div>
         </fieldset></form> : detail && <><h2 className="kanji-character">{detail.characterText}</h2><p>{labels[detail.status]}</p>
           {error && <p role="alert" className="kanji-error">{error}</p>}
           {detail.imageUrl && <img className="kanji-image" src={detail.imageUrl} alt={`Minh họa ${detail.characterText}`} />}

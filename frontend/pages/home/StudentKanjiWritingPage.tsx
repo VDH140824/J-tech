@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { matchKanjiStroke, matchesKanjiCharacter, measureStrokeTemplate, type StrokePoint } from "./kanjiStrokeMatching";
+import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
+import { matchKanjiStroke, matchKanjiCharacter, measureStrokeTemplate, type StrokePoint } from "./kanjiStrokeMatching";
 import { getKanjiCharacters, getKanjiStrokeBlock, getKanjiStrokeCode, kanjiStrokeBlockQuery } from "./kanjiStrokeData";
 import "./StudentKanjiWritingPage.css";
 
@@ -14,6 +14,8 @@ type WritingMode = "recall" | "trace";
 const feedbackText = {
   order: "Sai thứ tự nét. Hãy thử lại.",
   direction: "Bạn viết ngược hướng. Hãy xem lại bản mẫu.",
+  shape: "Nét này chưa giống nét mẫu. Hãy viết lại nét này.",
+  size: "Kích thước nét còn khác mẫu. Hãy viết lại gần bằng nét mẫu.",
   tap: "Hãy kéo chuột hoặc ngón tay để tạo một nét.",
 };
 
@@ -107,10 +109,11 @@ function WritingBoard({
   const [revealed, setRevealed] = useState(false);
   const trace = mode === "trace";
   const recall = mode === "recall";
+  const startMarkerId = useId();
   const [accepted, setAccepted] = useState<StrokePoint[][]>([]);
   const [draft, setDraft] = useState<StrokePoint[]>([]);
   const [rejected, setRejected] = useState<StrokePoint[]>([]);
-  const [feedback, setFeedback] = useState<keyof typeof feedbackText | "character" | null>(null);
+  const [feedback, setFeedback] = useState<keyof typeof feedbackText | "character-shape" | "character-size" | null>(null);
   const pointer = useRef<{ id: number; points: StrokePoint[] } | null>(null);
   const referencePaths = useRef<SVGGElement>(null);
 
@@ -123,7 +126,7 @@ function WritingBoard({
   const hasTemplate = strokes.length > 0;
   const loading = query.isFetching && !hasTemplate;
   const finished = hasTemplate && accepted.length === strokes.length;
-  const showSample = !recall || revealed || finished;
+  const showSample = revealed || (recall && finished);
 
   useEffect(() => {
     if (!rejected.length) return;
@@ -191,8 +194,9 @@ function WritingBoard({
         setFeedback(result);
         return;
       }
-      if (nextStrokes.length === templates.length && !matchesKanjiCharacter(nextStrokes, templates)) {
-        setFeedback("character");
+      if (nextStrokes.length === templates.length) {
+        const result = matchKanjiCharacter(nextStrokes, templates);
+        if (result !== "correct") setFeedback(`character-${result}`);
       }
     }
     setAccepted(nextStrokes);
@@ -231,8 +235,9 @@ function WritingBoard({
         )}
         <button type="button" aria-pressed={trace} onClick={() => changeMode("trace")}>Tô theo mẫu</button>
       </div>
-      <div className="kanji-writing-boards">
-        <div className={`kanji-writing-panel kanji-writing-example${recall ? " kanji-writing-recall" : ""}`}>
+      <div className={`kanji-writing-boards${trace ? " kanji-writing-boards-trace" : ""}`}>
+        <div className={`kanji-writing-panel kanji-writing-example${recall ? " kanji-writing-recall" : ""}`}
+          hidden={trace && !showSample && hasTemplate}>
           {recall && (
             <>
               <h3>Âm Hán Việt</h3>
@@ -281,11 +286,21 @@ function WritingBoard({
               if (!event.currentTarget.hasPointerCapture(event.pointerId)) cancelStroke(event);
             }}>
             <GuideGrid />
+            {trace && hasTemplate && !finished && (
+              <defs>
+                <marker id={startMarkerId} markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="7"
+                  refX="3.5" refY="3.5" aria-hidden="true">
+                  <circle className="kanji-writing-start-point" cx="3.5" cy="3.5" r="2.35" />
+                </marker>
+              </defs>
+            )}
             <g ref={referencePaths} visibility="hidden" aria-hidden="true">
               {strokes.map((path, index) => <path key={index} d={path} />)}
             </g>
             {trace && hasTemplate && !finished && strokes.map((path, index) => (
-              <path key={index} d={path} className={accepted.length === index ? "kanji-writing-next" : "kanji-writing-trace"} />
+              <path key={index} d={path}
+                className={accepted.length === index ? "kanji-writing-next" : "kanji-writing-trace"}
+                markerStart={accepted.length === index ? `url(#${startMarkerId})` : undefined} />
             ))}
             {trace && !hasTemplate && <text lang="ja" className="kanji-writing-glyph kanji-writing-trace-glyph" x="54.5" y="54.5">{character}</text>}
             {accepted.map((stroke, index) => <path key={index} className="kanji-writing-ink" d={linePath(stroke)} />)}
@@ -298,16 +313,21 @@ function WritingBoard({
               reset();
               setRevealed(false);
             }}>Viết lại</button>
+            {trace && hasTemplate && (
+              <button type="button" aria-expanded={revealed} onClick={() => setRevealed(!revealed)}>
+                {revealed ? "Ẩn mẫu động" : "Xem thứ tự nét"}
+              </button>
+            )}
           </div>
           <p className={feedback ? "kanji-writing-feedback is-error" : "kanji-writing-feedback"} role="status">
-            {feedback === "character" ? "Đã đủ nét, nhưng dáng chữ còn khác mẫu. Bạn có thể hoàn tác hoặc viết lại để thử lần nữa."
+            {feedback === "character-size" ? "Đã đủ nét. Hãy viết lại để chiều rộng và chiều cao gần với chữ mẫu hơn."
+              : feedback === "character-shape" ? "Đã đủ nét, nhưng dáng chữ còn khác mẫu. Bạn có thể hoàn tác hoặc viết lại để thử lần nữa."
               : feedback ? `Nét ${accepted.length + 1}/${strokes.length}. ${feedbackText[feedback]}` : finished
               ? `Đã hoàn thành ${strokes.length} nét. Chữ bạn viết gần với chữ mẫu.` : hasTemplate
                 ? `Viết nét ${accepted.length + 1}/${strokes.length}.` : "Dùng chuột hoặc ngón tay để viết."}
           </p>
         </div>
       </div>
-      <p className="kanji-writing-credit">Mẫu nét từ <a href="https://kanjivg.tagaini.net/">KanjiVG</a></p>
     </>
   );
 }

@@ -26,6 +26,21 @@ public class ModeratorCourseController {
         this.repository = repository;
     }
 
+    @ExceptionHandler(org.springframework.web.bind.MethodArgumentNotValidException.class)
+    public ResponseEntity<java.util.Map<String, Object>> handleValidation(org.springframework.web.bind.MethodArgumentNotValidException ex) {
+        var errors = new java.util.LinkedHashMap<String, String>();
+        ex.getBindingResult().getFieldErrors().forEach(error -> errors.putIfAbsent(error.getField(), error.getDefaultMessage()));
+        return ResponseEntity.badRequest().body(java.util.Map.of("message", "Vui lòng kiểm tra thông tin khóa học.", "errors", errors));
+    }
+
+    private boolean validThumbnail(String value) {
+        try {
+            var uri = new java.net.URI(value);
+            return ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
+                    && uri.getHost() != null;
+        } catch (java.net.URISyntaxException ex) { return false; }
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<java.util.Map<String, String>> handleStatus(ResponseStatusException exception) {
         return ResponseEntity.status(exception.getStatusCode()).body(java.util.Map.of("message", exception.getReason() == null ? "Yêu cầu không hợp lệ." : exception.getReason()));
@@ -57,7 +72,9 @@ public class ModeratorCourseController {
         if (repository.existsByCodeIgnoreCase(request.code().trim())) throw new IllegalStateException("Mã khóa học đã tồn tại.");
         Course course = new Course();
         applyRequest(course, request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(repository.saveAndFlush(course).getId());
+        repository.saveAndFlush(course);
+        com.jtech.audit.BusinessAuditResponseAdvice.target(course.getId(),course.getName(),null);
+        return ResponseEntity.status(HttpStatus.CREATED).body(course.getId());
     }
 
     @PutMapping("/{id}")
@@ -67,6 +84,7 @@ public class ModeratorCourseController {
         if (repository.existsByCodeIgnoreCaseAndIdNot(request.code().trim(), id)) throw new IllegalStateException("Mã khóa học đã tồn tại.");
         applyRequest(course, request);
         repository.saveAndFlush(course);
+        com.jtech.audit.BusinessAuditResponseAdvice.target(course.getId(),course.getName(),null);
         return ResponseEntity.noContent().build();
     }
 
@@ -74,6 +92,7 @@ public class ModeratorCourseController {
     @Transactional
     public ResponseEntity<Void> deleteCourse(@PathVariable Long id) {
         Course course = repository.findOneById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy khóa học."));
+        com.jtech.audit.BusinessAuditResponseAdvice.target(course.getId(),course.getName(),null);
         if (course.getChapters().isEmpty()) {
             repository.delete(course);
         } else {
@@ -87,7 +106,7 @@ public class ModeratorCourseController {
 
     private void applyRequest(Course course, CourseRequest request) {
         String thumbnail = request.thumbnailUrl() == null ? "" : request.thumbnailUrl().trim();
-        if (!thumbnail.isEmpty() && !thumbnail.matches("(?i)^https?://[^\\s]+$")) throw new IllegalArgumentException("Ảnh khóa học phải là đường dẫn HTTP hoặc HTTPS.");
+        if (!thumbnail.isEmpty() && !validThumbnail(thumbnail)) throw new IllegalArgumentException("Ảnh khóa học phải là đường dẫn HTTP hoặc HTTPS.");
         course.setCode(request.code().trim());
         course.setName(request.name().trim());
         course.setDescription(request.description() == null ? null : request.description().trim());

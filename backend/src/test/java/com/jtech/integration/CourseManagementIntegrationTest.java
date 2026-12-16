@@ -8,9 +8,101 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+// Runs without a database so request validation is checked in every local build.
+class CourseFormValidationTest {
+    @Test void specialCharactersAreRejectedOnCreateAndUpdate() throws Exception {
+        for (String field : List.of("code", "name")) {
+            for (String symbol : List.of("@", "#", "$", "%", "_", "-", ".", "/", "!", "🙂", "\t", "\n", "\u200b", "\u0301")) {
+                var input = new HashMap<String, Object>(Map.of("code", "JPD113", "name", "Nhật 1", "displayOrder", 0, "status", "DRAFT"));
+                input.put(field, symbol + "N5");
+                for (String method : List.of("POST", "PUT")) {
+                    mvc.perform(request(org.springframework.http.HttpMethod.valueOf(method), "/moderator/courses" + (method.equals("PUT") ? "/1" : ""))
+                        .contentType("application/json").content(json.writeValueAsBytes(input)))
+                        .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors." + field).isNotEmpty());
+                }
+            }
+        }
+        org.mockito.Mockito.verifyNoInteractions(repository);
+    }
+
+    @Test void allowsAccentsAndSpacesInNamesButNotInsideCodes() {
+        try (var factory = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+            var validator = factory.getValidator();
+            for (String name : List.of("Nhật 1", "Tiếng Nhật N5", java.text.Normalizer.normalize("Nhật 1", java.text.Normalizer.Form.NFD))) {
+                var input = new com.jtech.dto.request.CourseRequest(" JPD113 ", name, "", "", 0, com.jtech.entity.Course.Status.DRAFT, null);
+                assertTrue(validator.validate(input).isEmpty());
+            }
+            var invalid = new com.jtech.dto.request.CourseRequest("JPD 113", "Nhật 1", "", "", 0, com.jtech.entity.Course.Status.DRAFT, null);
+            assertFalse(validator.validate(invalid).isEmpty());
+        }
+    }
+    private final com.jtech.repository.CourseRepository repository = org.mockito.Mockito.mock(com.jtech.repository.CourseRepository.class);
+    private final org.springframework.test.web.servlet.MockMvc mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders
+        .standaloneSetup(new com.jtech.controller.ModeratorCourseController(repository))
+        .setControllerAdvice(new com.jtech.exception.GlobalExceptionHandler()).build();
+    private final com.fasterxml.jackson.databind.ObjectMapper json = new com.fasterxml.jackson.databind.ObjectMapper();
+
+    @Test void invalidFieldsReturnFieldErrorsForCreateAndUpdate() throws Exception {
+        for (var invalid : Map.<String, Object>of("code", " ", "name", " ", "description", "x".repeat(10001), "thumbnailUrl", "x".repeat(501), "displayOrder", -1).entrySet()) {
+            var input = new HashMap<String, Object>(Map.of("code", "JPD113", "name", "Nhật 1", "displayOrder", 0, "status", "DRAFT"));
+            input.put(invalid.getKey(), invalid.getValue());
+            for (String method : List.of("POST", "PUT")) {
+                mvc.perform(request(org.springframework.http.HttpMethod.valueOf(method), "/moderator/courses" + (method.equals("PUT") ? "/1" : ""))
+                    .contentType("application/json").content(json.writeValueAsBytes(input)))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors." + invalid.getKey()).isNotEmpty());
+            }
+        }
+        org.mockito.Mockito.verifyNoInteractions(repository);
+    }
+
+    @Test void rejectsMalformedThumbnailAndDuplicateCode() throws Exception {
+        for (String url : List.of("https://", "https:///a", "ftp://example.com/a", "https://example.com/a b")) {
+            mvc.perform(post("/moderator/courses").contentType("application/json").content(json.writeValueAsBytes(
+                Map.of("code", "JPD113", "name", "Nhật 1", "displayOrder", 0, "status", "DRAFT", "thumbnailUrl", url))))
+                .andExpect(status().isBadRequest());
+        }
+        org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).saveAndFlush(org.mockito.ArgumentMatchers.any());
+        org.mockito.Mockito.when(repository.existsByCodeIgnoreCase("JPD113")).thenReturn(true);
+        mvc.perform(post("/moderator/courses").contentType("application/json").content(json.writeValueAsBytes(
+            Map.of("code", " JPD113 ", "name", "Nhật 1", "displayOrder", 0, "status", "DRAFT"))))
+            .andExpect(status().isConflict());
+    }
+}
+
 @DisplayName("Course Management — Integration Tests")
 @TestClassOrder(ClassOrderer.OrderAnnotation.class)
 class CourseManagementIntegrationTest extends BaseIntegrationTest {
+
+    @Test
+    void rejectsInvalidCourseFieldsOnCreateAndUpdate() throws Exception {
+        var input = new HashMap<String, Object>(Map.of("code", key + "V", "name", "Nhật 1", "displayOrder", 0, "status", "DRAFT"));
+        for (var invalid : Map.<String, Object>of("code", "   ", "name", " ", "description", "a".repeat(10001), "thumbnailUrl", "a".repeat(501), "displayOrder", -1).entrySet()) {
+            var request = new HashMap<>(input);
+            request.put(invalid.getKey(), invalid.getValue());
+            for (String method : List.of("POST", "PUT")) {
+                String path = "/moderator/courses" + (method.equals("PUT") ? "/" + course : "");
+                perform(moderator, body(method, path, request)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors." + invalid.getKey()).isNotEmpty());
+            }
+        }
+        for (String url : List.of("https://", "https:///a", "ftp://example.com/a", "https://example.com/a b")) {
+            var request = new HashMap<>(input);
+            request.put("thumbnailUrl", url);
+            perform(moderator, body("POST", "/moderator/courses", request)).andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void trimsCourseInputAndRejectsDuplicateCode() throws Exception {
+        var request = Map.of("code", " " + key + "V ", "name", " Nhật 1 ", "description", " Mô tả ",
+            "thumbnailUrl", " https://example.com/a.png ", "displayOrder", 0, "status", "DRAFT");
+        long id = send(moderator, "POST", "/moderator/courses", request).asLong();
+        var saved = read(moderator, "/moderator/courses/" + id + "/edit");
+        assertEquals("Nhật 1", saved.required("name").asText());
+        assertEquals("Mô tả", saved.required("description").asText());
+        assertEquals("https://example.com/a.png", saved.required("thumbnailUrl").asText());
+        perform(moderator, body("POST", "/moderator/courses", request)).andExpect(status().isConflict());
+    }
 
     private String chapters() { return "/student/courses/" + course + "/chapters"; }
 
