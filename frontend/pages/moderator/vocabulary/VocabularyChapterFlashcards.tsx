@@ -528,21 +528,25 @@ export function VocabularyChapterFlashcards({
                 Sửa / thêm từ vựng
               </button>
             )}
-            <button
-              className="mod-btn-back"
-              data-vocab-action="export"
-              disabled={!visible.length}
-              onClick={exportCards}
-            >
-              Xuất file CSV
-            </button>
-            <button
-              className="mod-btn-back"
-              disabled={!visible.length}
-              onClick={shuffle}
-            >
-              Trộn thẻ
-            </button>
+            {!student && (
+              <button
+                className="mod-btn-back"
+                data-vocab-action="export"
+                disabled={!visible.length}
+                onClick={exportCards}
+              >
+                Xuất file CSV
+              </button>
+            )}
+            {!student && (
+              <button
+                className="mod-btn-back"
+                disabled={!visible.length}
+                onClick={shuffle}
+              >
+                Trộn thẻ
+              </button>
+            )}
           </div>
           {student && deck === null && visible.length > 0 ? (
             <section
@@ -649,7 +653,13 @@ export function VocabularyChapterFlashcards({
                 key={card.id}
                 word={card.word}
                 reading={card.reading}
-              />
+              >
+                {student && (
+                  <button type="button" className="mod-btn-back" onClick={shuffle}>
+                    Trộn thẻ
+                  </button>
+                )}
+              </VocabularyPronunciation>
               {student && (
                 <div
                   className="mod-vocab-flashcard-progress-actions"

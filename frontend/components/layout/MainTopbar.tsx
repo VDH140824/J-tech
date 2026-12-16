@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { UserMenu } from "./UserMenu";
@@ -13,12 +12,7 @@ const iconProps = {
   strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true,
 };
 
-interface MainTopbarProps {
-  onSearch?: (query: string) => void;
-}
-
-export function MainTopbar({ onSearch }: MainTopbarProps) {
-  const [searchQuery, setSearchQuery] = useState("");
+export function MainTopbar() {
   const user = useAuthStore((state) => state.user);
   const role = user?.role?.trim().toUpperCase();
   const isStudent = user?.status?.toUpperCase() === "ACTIVE" &&
@@ -27,25 +21,8 @@ export function MainTopbar({ onSearch }: MainTopbarProps) {
   const streak = useQuery({ queryKey: ["progress-streak", user?.id], queryFn: getStreakSummary, enabled: isStudent });
   const coins = useQuery({ queryKey: ["home-coin-balance", user?.id], queryFn: getCoinBalance, enabled: isStudent });
 
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchQuery(e.target.value);
-    onSearch?.(e.target.value);
-  };
-
   return (
     <header className="dekiru-topbar">
-      <div className="topbar-search">
-        <svg className="search-icon" width="18" height="18" {...iconProps}><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-        <input
-          type="text"
-          placeholder="Tìm bài học, từ vựng, ngữ pháp…"
-          aria-label="Tìm kiếm"
-          value={searchQuery}
-          onChange={handleSearchChange}
-          className="search-input"
-        />
-      </div>
-
       <div className="topbar-actions">
         {isStudent && (
           <>
