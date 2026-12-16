@@ -326,7 +326,7 @@ export function AdminUsersTab({ onNavigateToPending }: AdminUsersTabProps) {
             <span className="search-mag-icon">🔍</span>
             <input
               type="text"
-              placeholder="Tìm theo email, tên hiển thị hoặc ID..."
+              placeholder="Tìm theo email, tên hiển thị..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="admin-filter-input"
