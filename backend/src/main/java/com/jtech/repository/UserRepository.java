@@ -2,12 +2,14 @@ package com.jtech.repository;
 
 import com.jtech.entity.User;
 import com.jtech.entity.UserStatus;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -18,6 +20,18 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @EntityGraph(attributePaths = { "role" })
     Optional<User> findByEmail(String email);
+
+    @Modifying(clearAutomatically = true)
+    @Query("""
+        UPDATE User u SET u.lastLogin = :loginAt
+        WHERE u.email = :email AND u.status = :status
+          AND (u.lastLogin IS NULL OR u.lastLogin < :loginAt)
+        """)
+    int updateLastLoginIfNewer(
+        @Param("email") String email,
+        @Param("status") UserStatus status,
+        @Param("loginAt") LocalDateTime loginAt
+    );
 
     boolean existsByEmail(String email);
 

@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 interface Props {
+  children?: ReactNode;
   word: string;
   reading?: string | null;
 }
 
-export function VocabularyPronunciation({ word, reading }: Props) {
+export function VocabularyPronunciation({ word, reading, children }: Props) {
   const supported =
     typeof window !== "undefined" &&
     "speechSynthesis" in window &&
@@ -105,6 +106,7 @@ export function VocabularyPronunciation({ word, reading }: Props) {
         >
           Nghe chậm
         </button>
+        {children}
         {speaking && (
           <button
             type="button"
