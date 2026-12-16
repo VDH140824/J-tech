@@ -6,7 +6,9 @@ import com.jtech.repository.UserRepository;
 import com.jtech.service.AdminStatsService;
 import java.util.ArrayList;
 import java.util.List;
-import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.util.HashMap;
 import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -67,12 +69,27 @@ public class AdminStatsServiceImpl implements AdminStatsService {
         stats.setGeminiRateLimitEventsLast30Days(((Number) rateLimits.get("last_30_days")).longValue());
 
         List<AdminDashboardStatsResponse.MonthlyStat> growthStats = new ArrayList<>();
-        LocalDate now = LocalDate.now();
-        for (int i = 5; i >= 0; i--) {
-            LocalDate date = now.minusMonths(i);
-            String label = "Thg " + date.getMonthValue() + "/" + date.getYear();
-            long value = Math.max(1, totalUsers - (i * 3 + (long) (Math.sin(i) * 2)));
-            growthStats.add(new AdminDashboardStatsResponse.MonthlyStat(label, value));
+        var now = java.time.LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        YearMonth currentMonth = YearMonth.from(now);
+        List<Map<String,Object>> registrations = jdbc.queryForList("""
+            SELECT DATE_FORMAT(created_at, '%Y-%m') AS registration_month, COUNT(*) AS registrations
+            FROM user_account
+            WHERE created_at IS NOT NULL AND created_at <= ?
+            GROUP BY DATE_FORMAT(created_at, '%Y-%m')
+            ORDER BY registration_month
+            """, now);
+        Map<YearMonth,Long> counts = new HashMap<>();
+        for (var row : registrations) {
+            counts.put(YearMonth.parse(row.get("registration_month").toString()),
+                ((Number)row.get("registrations")).longValue());
+        }
+        // No invented history before the first account; missing months represent zero registrations.
+        if (!counts.isEmpty()) {
+            YearMonth firstMonth = counts.keySet().stream().min(YearMonth::compareTo).orElseThrow();
+            for (YearMonth month=firstMonth; !month.isAfter(currentMonth); month=month.plusMonths(1)) {
+                String label = "Thg " + month.getMonthValue() + "/" + month.getYear();
+                growthStats.add(new AdminDashboardStatsResponse.MonthlyStat(label,counts.getOrDefault(month,0L)));
+            }
         }
         stats.setUserGrowthStats(growthStats);
 

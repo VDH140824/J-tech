@@ -14,6 +14,21 @@
   margin-top: 1rem;
 }
 
+.kanji-writing-boards-trace {
+  grid-template-columns: minmax(0, 29rem);
+  justify-content: center;
+}
+
+.kanji-writing-boards-trace .kanji-writing-panel {
+  width: 100%;
+}
+
+.kanji-writing-boards-trace .kanji-writing-example {
+  order: 1;
+  max-width: 22rem;
+  justify-self: center;
+}
+
 .kanji-writing-panel {
   display: flex;
   flex-direction: column;
@@ -21,6 +36,8 @@
   gap: .65rem;
   min-width: 0;
 }
+
+.kanji-writing-example[hidden] { display: none; }
 
 .kanji-writing-panel h3,
 .kanji-writing-panel p {
@@ -80,6 +97,7 @@
 .kanji-writing-trace-glyph { fill: #c9d1de; }
 .kanji-writing-trace { stroke: #c9d1de; }
 .kanji-writing-next { stroke: #699be3; }
+.kanji-writing-start-point { fill: #135b68; stroke: #fff; stroke-width: .75; }
 .kanji-writing-ink { stroke: #124c99; }
 .kanji-writing-rejected { stroke: #bc2f2f; }
 

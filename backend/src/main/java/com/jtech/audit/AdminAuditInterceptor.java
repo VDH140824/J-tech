@@ -18,9 +18,16 @@ import org.springframework.web.servlet.HandlerMapping;
 public class AdminAuditInterceptor implements HandlerInterceptor {
     private static final Logger LOG = LoggerFactory.getLogger(AdminAuditInterceptor.class);
     private static final String ACTOR = AdminAuditInterceptor.class.getName()+".actor";
+    static final String CONTEXT = AdminAuditInterceptor.class.getName()+".context";
     // Explicit business operations only. Authentication, uploads for temporary previews,
     // learning attempts and other technical requests are not administrative changes.
     private static final Map<String,String> ACTIONS = Map.ofEntries(
+        Map.entry("ModeratorCourseController.createCourse", "Tạo khóa học"),
+        Map.entry("ModeratorCourseController.updateCourse", "Chỉnh sửa khóa học"),
+        Map.entry("ModeratorCourseController.deleteCourse", "Xóa khóa học"),
+        Map.entry("ModeratorChapterController.create", "Thêm chương học"),
+        Map.entry("ModeratorChapterController.update", "Chỉnh sửa chương học"),
+        Map.entry("ModeratorChapterController.delete", "Xóa chương học"),
         Map.entry("AdminSystemSettingController.update", "Cập nhật cấu hình hệ thống"),
         Map.entry("AdminUserController.approveUser", "Phê duyệt tài khoản"),
         Map.entry("AdminUserController.rejectUser", "Từ chối tài khoản"),
@@ -61,8 +68,24 @@ public class AdminAuditInterceptor implements HandlerInterceptor {
         var auth=SecurityContextHolder.getContext().getAuthentication();
         if (businessAction(handler)!=null && Set.of("POST","PUT","PATCH","DELETE").contains(request.getMethod())
             && auth!=null && auth.isAuthenticated() && auth.getAuthorities().stream()
-                .anyMatch(a -> Set.of("ROLE_ADMIN","ADMIN").contains(a.getAuthority()))) {
-            users.findByEmail(auth.getName()).ifPresent(user -> request.setAttribute(ACTOR,user.getUserId()));
+                .anyMatch(a -> Set.of("ROLE_ADMIN","ADMIN","ROLE_MODERATOR","MODERATOR").contains(a.getAuthority()))) {
+            users.findByEmail(auth.getName()).ifPresent(user -> {
+                request.setAttribute(ACTOR,user.getUserId());
+                Map<String,Object> context=new LinkedHashMap<>();
+                context.put("actorName",user.getFullName()==null ? user.getEmail() : user.getFullName());
+                request.setAttribute(CONTEXT,context);
+                var method=(HandlerMethod)handler;
+                Object variables=request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);
+                if (method.getBeanType().getSimpleName().equals("AdminUserController") && variables instanceof Map<?,?> map && map.get("id")!=null) {
+                    try {
+                        users.findById(Long.valueOf(map.get("id").toString())).ifPresent(target -> {
+                            context.put("targetName",target.getFullName()==null ? target.getEmail() : target.getFullName());
+                            if (target.getRole()!=null) context.put("previousRole",target.getRole().getRoleName());
+                            if (target.getStatus()!=null) context.put("previousStatus",target.getStatus().name());
+                        });
+                    } catch (NumberFormatException ignored) { }
+                }
+            });
         }
         return true;
     }
@@ -81,12 +104,16 @@ public class AdminAuditInterceptor implements HandlerInterceptor {
             detail.put("route",Objects.toString(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE),""));
             detail.put("status",status);
             detail.put("result",status>=200 && status<300 ? "SUCCESS" : "FAILED");
+            if (request.getAttribute(CONTEXT) instanceof Map<?,?> context) {
+                context.forEach((key,value) -> detail.put(key.toString(),value));
+            }
             Long entityId=null;
             Object variables=request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);
             if (variables instanceof Map<?,?> map) {
-                Object id=map.get("id");
+                Object id=map.get("chapterId")!=null ? map.get("chapterId") : map.get("id");
                 if (id!=null) { try { entityId=Long.valueOf(id.toString()); } catch (NumberFormatException ignored) {} }
             }
+            if (detail.get("targetId") instanceof Number number) entityId=number.longValue();
             logs.append(actorId,action,clip(method.getBeanType().getSimpleName().replace("Controller",""),50),
                 entityId,level,json.writeValueAsString(detail),clip(request.getRemoteAddr(),45),clip(request.getHeader("User-Agent"),255));
         } catch (Exception failure) {

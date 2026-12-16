@@ -1,52 +1,83 @@
 import { useQueries } from "@tanstack/react-query";
 import { getKanjiStrokeBlock, getKanjiStrokeCode, kanjiStrokeBlockQuery } from "./kanjiStrokeData";
+import {
+  layoutKanjiWorksheet,
+  worksheetCellSize,
+  worksheetColumns,
+  worksheetHeight,
+  worksheetLabelHeight,
+  worksheetMargin,
+  worksheetRows,
+  worksheetWidth,
+  type WorksheetKanji,
+  type WorksheetSection,
+} from "./kanjiWorksheetLayout";
 
-export type WorksheetKanji = {
-  character: string;
-  sinoVietnamese: string | null;
-  meaning: string | null;
-};
+export type { WorksheetKanji } from "./kanjiWorksheetLayout";
 
-const columns = 12;
+const japaneseFont = '"Yu Gothic", "Hiragino Sans", "Noto Sans JP", Meiryo, sans-serif';
+const gridWidth = worksheetColumns * worksheetCellSize;
 const traceCells = 4;
-const blankCells = 5;
 
-function WorksheetRow({ entry, strokes }: { entry: WorksheetKanji; strokes: string[] }) {
-  const traceStart = 1 + strokes.length;
-  const cells = Math.max(2, Math.ceil((traceStart + traceCells + blankCells) / columns)) * columns;
+function shorten(text: string, max: number): string {
+  const characters = Array.from(text);
+  return characters.length > max ? `${characters.slice(0, max - 1).join("")}…` : text;
+}
 
+function WorksheetGrid() {
+  const height = worksheetRows * worksheetCellSize;
+  const vertical = (column: number) => `M${column * worksheetCellSize},0 V${height}`;
+  const horizontal = (row: number) => `M0,${row * worksheetCellSize} H${gridWidth}`;
+  const cellEdges = [
+    ...Array.from({ length: worksheetColumns - 1 }, (_, i) => vertical(i + 1)),
+    ...Array.from({ length: worksheetRows - 1 }, (_, i) => horizontal(i + 1)),
+  ].join(" ");
+  const guides = [
+    ...Array.from({ length: worksheetColumns }, (_, i) => vertical(i + 0.5)),
+    ...Array.from({ length: worksheetRows }, (_, i) => horizontal(i + 0.5)),
+  ].join(" ");
   return (
-    <section className="kanji-worksheet-row" aria-label={entry.character}>
-      <h3>
-        <span lang="ja">{entry.character}</span>
-        {entry.sinoVietnamese && <strong>{entry.sinoVietnamese}</strong>}
-        {entry.meaning && <span>{entry.meaning}</span>}
-      </h3>
-      <div className="kanji-worksheet-grid" aria-hidden="true">
-        {Array.from({ length: cells }, (_, index) => {
+    <g fill="none">
+      <path d={guides} stroke="#bdbdbd" strokeWidth=".17" strokeDasharray=".65 .55" />
+      <rect width={gridWidth} height={height} stroke="#929292" strokeWidth=".22" />
+      <path d={cellEdges} stroke="#929292" strokeWidth=".22" />
+    </g>
+  );
+}
+
+function WorksheetRow({ entry, top }: WorksheetSection) {
+  const { character, sinoVietnamese, meaning, strokes } = entry;
+  const traceStart = 1 + strokes.length;
+  const illustratedCells = Math.min(traceStart + traceCells, worksheetRows * worksheetColumns - 1);
+  const definition = [sinoVietnamese, meaning].filter(Boolean).join(" · ");
+  return (
+    <g transform={`translate(${worksheetMargin} ${top})`}>
+      <text x="0" y="4" fontFamily={japaneseFont} fontSize="4.2" fontWeight="700" lang="ja">{character}</text>
+      <text x="7" y="4" fontSize="3.1">{shorten(definition, 58)}</text>
+      <g transform={`translate(0 ${worksheetLabelHeight})`} aria-hidden="true">
+        <WorksheetGrid />
+        {Array.from({ length: illustratedCells }, (_, index) => {
           const guide = index > 0 && index < traceStart;
-          const trace = index >= traceStart && index < traceStart + traceCells;
+          const trace = index >= traceStart;
           const paths = guide ? strokes.slice(0, index) : strokes;
+          const x = (index % worksheetColumns) * worksheetCellSize;
+          const y = Math.floor(index / worksheetColumns) * worksheetCellSize;
           return (
-            <svg key={index} viewBox="0 0 109 109" className="kanji-worksheet-cell">
-              <path className="kanji-worksheet-guides" d="M54.5 0v109 M0 54.5h109" />
-              {(index === 0 || guide || trace) && (
-                strokes.length ? paths.map((path, stroke) => (
-                  <path
-                    key={stroke}
-                    className={guide && stroke === index - 1 ? "kanji-worksheet-new-stroke" : undefined}
-                    opacity={trace || (guide && stroke < index - 1) ? 0.35 : 1}
-                    d={path}
-                  />
-                )) : (
-                  <text lang="ja" x="54.5" y="54.5" opacity={trace ? 0.35 : 1}>{entry.character}</text>
-                )
+            <g key={index} transform={`translate(${x} ${y}) scale(${worksheetCellSize / 109})`}>
+              {strokes.length ? paths.map((path, stroke) => (
+                <path key={stroke} d={path} fill="none"
+                  stroke={guide && stroke === index - 1 ? "#c23b28" : "#171717"}
+                  strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
+                  opacity={trace || (guide && stroke < index - 1) ? 0.35 : 1} />
+              )) : (
+                <text lang="ja" fontFamily={japaneseFont} fontSize="76" textAnchor="middle"
+                  dominantBaseline="central" x="54.5" y="54.5" opacity={trace ? 0.35 : 1}>{character}</text>
               )}
-            </svg>
+            </g>
           );
         })}
-      </div>
-    </section>
+      </g>
+    </g>
   );
 }
 
@@ -63,15 +94,18 @@ export function StudentKanjiWorksheet({
   const pending = queries.some((query) => query.isPending || (query.isFetching && !query.data));
   const failed = queries.filter((query) => query.isError);
   const data = new Map(blocks.map((block, index) => [block, queries[index].data]));
+  const pages = layoutKanjiWorksheet(entries.map((entry) => {
+    const code = getKanjiStrokeCode(entry.character);
+    const strokes = data.get(getKanjiStrokeBlock(code))?.[code] ?? [];
+    return { ...entry, strokes };
+  }));
 
   return (
     <>
       <div className="kanji-practice-preview-controls">
         <div className="kanji-practice-actions">
           <button type="button" onClick={onEdit}>← Sửa danh sách chữ</button>
-          <button className="kanji-practice-primary" type="button" disabled={pending} onClick={() => window.print()}>
-            In / Lưu PDF
-          </button>
+          <button className="kanji-practice-primary" type="button" disabled={pending} onClick={() => window.print()}>In phiếu</button>
         </div>
         {pending && <p role="status">Đang tải mẫu nét cho phiếu in…</p>}
         {!!failed.length && (
@@ -81,24 +115,35 @@ export function StudentKanjiWorksheet({
           </div>
         )}
       </div>
-      <article className="kanji-worksheet" lang="vi">
-        <header className="kanji-worksheet-header">
-          <h2>Phiếu luyện viết Kanji</h2>
-          <p>{courseName} · {chapterTitle}</p>
-          <div className="kanji-worksheet-fields">
-            <span>Họ tên <i /></span>
-            <span>Ngày <i /></span>
-          </div>
-        </header>
-        {entries.map((entry) => {
-          const code = getKanjiStrokeCode(entry.character);
-          const strokes = data.get(getKanjiStrokeBlock(code))?.[code] ?? [];
-          return <WorksheetRow key={entry.character} entry={entry} strokes={strokes} />;
-        })}
-        <footer className="kanji-worksheet-credit">
-          J-Tech
-        </footer>
-      </article>
+      <div className="kanji-worksheet" lang="vi">
+        {pages.map((sections, index) => (
+          <svg key={index} className="kanji-worksheet-page" role="img"
+            aria-label={`Phiếu luyện viết Kanji, trang ${index + 1} trên ${pages.length}`}
+            xmlns="http://www.w3.org/2000/svg" lang="vi" width="210mm" height="297mm"
+            viewBox={`0 0 ${worksheetWidth} ${worksheetHeight}`} fontFamily="system-ui, sans-serif" fill="#171717">
+            <title>Phiếu luyện viết Kanji</title>
+            <rect width={worksheetWidth} height={worksheetHeight} fill="#fff" />
+            <text x={worksheetWidth / 2} y="19" fontSize="5.7" fontWeight="700" textAnchor="middle">
+              Phiếu luyện viết Kanji
+            </text>
+            <text x={worksheetWidth / 2} y="25" fontSize="3.5" textAnchor="middle">
+              {shorten(`${courseName} · ${chapterTitle}`, 59)}
+            </text>
+            <g fontSize="3.3">
+              <text x="101" y="33.2">Họ tên</text>
+              <text x="159" y="33.2">Ngày</text>
+              <path d="M113 33.8h40 M169 33.8h29" fill="none" stroke="#858585" strokeWidth=".2" />
+            </g>
+            {sections.map((section) => <WorksheetRow key={section.entry.character} {...section} />)}
+            <text x={worksheetMargin} y="287.5" fontSize="3.25" fontWeight="600">J-Tech</text>
+            {pages.length > 1 && (
+              <text x={worksheetWidth - worksheetMargin} y="287.5" fontSize="3.1" textAnchor="end">
+                {index + 1} / {pages.length}
+              </text>
+            )}
+          </svg>
+        ))}
+      </div>
     </>
   );
 }

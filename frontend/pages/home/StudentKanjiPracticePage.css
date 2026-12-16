@@ -190,120 +190,22 @@
 }
 
 .kanji-worksheet {
-  box-sizing: border-box;
-  max-width: 210mm;
-  min-height: min(90vw, 55rem);
-  margin-inline: auto;
-  padding: clamp(.75rem, 5vw, 12mm);
-  border: 1px solid #d4dde5;
-  background: #fff;
-  color: #151515;
-  font: .88rem/1.35 system-ui, sans-serif;
-}
-
-.kanji-worksheet-header {
-  margin-bottom: 1rem;
-  text-align: center;
-}
-
-.kanji-worksheet-header h2,
-.kanji-worksheet-header p {
-  margin: 0 0 .3rem;
-}
-
-.kanji-worksheet-fields,
-.kanji-worksheet-fields span {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: .35rem;
-}
-
-.kanji-worksheet-fields {
-  justify-content: flex-end;
-  gap: .35rem 1rem;
-  margin-top: .8rem;
-}
-
-.kanji-worksheet-fields i {
-  width: clamp(4rem, 18vw, 9rem);
-  border-bottom: 1px solid #858585;
-}
-
-.kanji-worksheet-row {
-  margin-bottom: .9rem;
-  break-inside: avoid;
-}
-
-.kanji-worksheet-row h3 {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0 .5rem;
-  margin: 0 0 .25rem;
-  font: inherit;
-}
-
-.kanji-worksheet-row h3 [lang="ja"] {
-  font-size: 1.15em;
-  font-weight: 700;
-}
-
-.kanji-worksheet-grid {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  border: 1px solid #929292;
+  gap: 1rem;
+  max-width: 210mm;
+  margin-inline: auto;
 }
 
-.kanji-worksheet-cell {
+.kanji-worksheet-page {
   display: block;
-  box-sizing: border-box;
   width: 100%;
-  aspect-ratio: 1;
-  border-right: 1px solid #929292;
-  border-bottom: 1px solid #929292;
-}
-
-.kanji-worksheet-cell:nth-child(12n) {
-  border-right: 0;
-}
-
-.kanji-worksheet-cell:nth-last-child(-n + 12) {
-  border-bottom: 0;
-}
-
-.kanji-worksheet-cell path {
-  fill: none;
-  stroke: #171717;
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.kanji-worksheet-cell .kanji-worksheet-guides {
-  stroke: #bdbdbd;
-  stroke-width: 1.2;
-  stroke-dasharray: 5 4;
-}
-
-.kanji-worksheet-cell .kanji-worksheet-new-stroke {
-  stroke: #c23b28;
-}
-
-.kanji-worksheet-cell text {
-  dominant-baseline: central;
-  text-anchor: middle;
-  font: 76px "Yu Gothic", "Hiragino Sans", "Noto Sans CJK JP", sans-serif;
-}
-
-.kanji-worksheet-credit {
-  color: #444;
-  font-size: .75rem;
+  height: auto;
+  outline: 1px solid #d4dde5;
 }
 
 @page kanji-worksheet {
   size: A4;
-  margin: 12mm;
+  margin: 0;
 }
 
 @media print {
@@ -335,12 +237,18 @@
 
   .kanji-worksheet {
     page: kanji-worksheet;
-    width: auto;
+    display: block;
     max-width: none;
-    min-height: 0;
-    margin: 0 1mm;
-    padding: 0;
-    border: 0;
+    margin: 0;
     print-color-adjust: exact;
   }
+
+  .kanji-worksheet-page {
+    width: 209.8mm;
+    margin-inline: auto;
+    outline: 0;
+    break-inside: avoid;
+  }
+
+  .kanji-worksheet-page + .kanji-worksheet-page { break-before: page; }
 }
