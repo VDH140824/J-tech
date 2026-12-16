@@ -31,8 +31,10 @@ export async function logout(): Promise<void> {
  * GET /api/users/me
  * Returns the currently authenticated user's profile.
  */
-export async function getCurrentUser(): Promise<UserResponse> {
-  const { data } = await apiClient.get<UserResponse>("/users/me");
+export async function getCurrentUser(recordEntry = false): Promise<UserResponse> {
+  const { data } = await apiClient.get<UserResponse>("/users/me", {
+    headers: recordEntry ? { "X-JTech-Session-Entry": "true" } : undefined,
+  });
   return data;
 }
 

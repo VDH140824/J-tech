@@ -13,6 +13,7 @@ import com.jtech.service.AuthService;
 import com.jtech.service.CloudinaryService;
 import java.security.Principal;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -25,6 +26,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class AuthServiceImpl implements AuthService {
+
+    private static final ZoneId LOGIN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
@@ -107,13 +110,20 @@ public class AuthServiceImpl implements AuthService {
             if (email == null || email.isBlank()) throw new IllegalArgumentException(
                 "OAuth2 account email not found"
             );
-            return mapToUserResponse(
-                userRepository
-                    .findByEmail(email)
-                    .orElseThrow(() -> new IllegalArgumentException("User not found"))
-            );
+            return mapToUserResponse(findUserByEmail(email));
         }
         return mapToUserResponse(getAuthenticatedUser());
+    }
+
+    @Override
+    @Transactional
+    public UserResponse getCurrentUser(Principal principal, boolean recordEntry) {
+        if (!recordEntry) return getCurrentUser(principal);
+
+        String email = getAuthenticatedEmail();
+        LocalDateTime loginAt = LocalDateTime.now(LOGIN_ZONE).withNano(0);
+        userRepository.updateLastLoginIfNewer(email, UserStatus.ACTIVE, loginAt);
+        return mapToUserResponse(findUserByEmail(email));
     }
 
     @Override
@@ -210,6 +220,10 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private User getAuthenticatedUser() {
+        return findUserByEmail(getAuthenticatedEmail());
+    }
+
+    private String getAuthenticatedEmail() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (
             authentication == null || !authentication.isAuthenticated() ||
@@ -223,6 +237,10 @@ public class AuthServiceImpl implements AuthService {
         if (email == null || email.isBlank()) throw new AuthenticationCredentialsNotFoundException(
             "Authenticated user is required"
         );
+        return email;
+    }
+
+    private User findUserByEmail(String email) {
         return userRepository
             .findByEmail(email)
             .orElseThrow(() -> new IllegalArgumentException("User not found"));
