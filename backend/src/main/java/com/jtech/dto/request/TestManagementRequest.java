@@ -34,8 +34,8 @@ public record TestManagementRequest(
         Integer durationMinutes,
  
         @NotNull(message = "Vui lòng nhập điểm đạt.")
-        @DecimalMin(value = "0", message = "Điểm đạt từ 0 đến 100.")
-        @DecimalMax(value = "100", message = "Điểm đạt từ 0 đến 100.")
+        @DecimalMin(value = "50", message = "Điểm đạt từ 50 đến 100 điểm.")
+        @DecimalMax(value = "100", message = "Điểm đạt từ 50 đến 100 điểm.")
         BigDecimal passingScore,
  
         List<Long> questionIds) {
