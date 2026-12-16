@@ -12,6 +12,8 @@ import com.jtech.mapper.UserMapper;
 import com.jtech.repository.RoleRepository;
 import com.jtech.repository.UserRepository;
 import com.jtech.service.AdminUserService;
+import java.util.regex.Pattern;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -22,6 +24,15 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AdminUserServiceImpl implements AdminUserService {
+
+    private static final Pattern EMAIL_LOCAL_PART = Pattern.compile(
+        "[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*"
+    );
+    private static final String EMAIL_DOMAIN_LABEL = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
+    private static final Pattern EMAIL_DOMAIN = Pattern.compile(
+        "(?:" + EMAIL_DOMAIN_LABEL + "\\.)+" + EMAIL_DOMAIN_LABEL
+    );
+    private static final Pattern GMAIL_LOCAL_PART = Pattern.compile("[a-z0-9]+(?:\\.[a-z0-9]+)*");
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -180,22 +191,35 @@ public class AdminUserServiceImpl implements AdminUserService {
     @Override
     @Transactional
     public UserResponse preCreateUser(PreCreateUserRequest request) {
-        String rawEmail = request.getEmail();
-        if (rawEmail == null || rawEmail.isBlank()) {
+        String email = request.getEmail();
+        if (email == null || email.isBlank()) {
             throw new IllegalArgumentException("Email không được để trống");
         }
-        String email = rawEmail.trim().toLowerCase();
-        if (email.length() > 255) {
-            throw new IllegalArgumentException("Email không được vượt quá 255 ký tự");
+        if (email.length() > 254) {
+            throw new IllegalArgumentException("Email không được vượt quá 254 ký tự");
         }
-        if (!email.matches("^[^@\\s]+@[^@\\s.]+(?:\\.[^@\\s.]+)+$")) {
+        int at = email.indexOf('@');
+        if (at <= 0 || at != email.lastIndexOf('@')) {
+            throw new IllegalArgumentException("Email phải có tên người dùng và một ký tự @");
+        }
+        String localPart = email.substring(0, at);
+        String domain = email.substring(at + 1);
+        if (!EMAIL_DOMAIN.matcher(domain).matches()) {
+            throw new IllegalArgumentException("Tên miền email không hợp lệ");
+        }
+        if ("gmail.com".equals(domain) &&
+            (localPart.length() < 6 || localPart.length() > 30 || !GMAIL_LOCAL_PART.matcher(localPart).matches())) {
             throw new IllegalArgumentException(
-                "Email không đúng định dạng: cần có tên và tên miền hợp lệ, không chứa khoảng trắng hoặc dấu chấm liên tiếp"
+                "Tên Gmail phải dài từ 6 đến 30 ký tự, chỉ gồm chữ cái, chữ số và dấu chấm giữa các ký tự"
             );
         }
+        if (localPart.length() > 64 || !EMAIL_LOCAL_PART.matcher(localPart).matches()) {
+            throw new IllegalArgumentException("Phần tên trước @ không đúng định dạng hoặc vượt quá 64 ký tự");
+        }
 
+        String duplicateEmailMessage = "Email đã tồn tại trong hệ thống: " + email;
         if (userRepository.findByEmail(email).isPresent()) {
-            throw new IllegalStateException("Email đã tồn tại trong hệ thống: " + email);
+            throw new IllegalStateException(duplicateEmailMessage);
         }
 
         String roleName = request.getRole() == null ? "" : request.getRole().trim().toUpperCase();
@@ -213,15 +237,24 @@ public class AdminUserServiceImpl implements AdminUserService {
             .findByRoleName(roleName)
             .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy role: " + roleName));
 
-        String fullName = email.contains("@") ? email.substring(0, email.indexOf('@')) : email;
-
         User user = new User();
         user.setEmail(email);
         user.setRole(role);
         user.setStatus(UserStatus.ACTIVE);
-        user.setFullName(fullName.length() > 50 ? fullName.substring(0, 50) : fullName);
+        user.setFullName(localPart.length() > 50 ? localPart.substring(0, 50) : localPart);
         user.setCoinBalance(0);
 
-        return UserMapper.toResponse(userRepository.save(user));
+        try {
+            return UserMapper.toResponse(userRepository.saveAndFlush(user));
+        } catch (DataIntegrityViolationException exception) {
+            if (exception.getCause() instanceof ConstraintViolationException violation) {
+                String constraint = violation.getConstraintName();
+                if (constraint != null &&
+                    "uq_user_account_email".equalsIgnoreCase(constraint.substring(constraint.lastIndexOf('.') + 1))) {
+                    throw new IllegalStateException(duplicateEmailMessage, exception);
+                }
+            }
+            throw exception;
+        }
     }
 }

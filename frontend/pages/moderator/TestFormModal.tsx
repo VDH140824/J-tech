@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { isAxiosError } from "axios";
 import {
   FORMAT_LABEL,
@@ -93,6 +93,11 @@ export function TestFormModal({
 
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Cuộn lên đầu popup để thấy thông báo lỗi
+  const errorRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [error]);
 
   useEffect(() => {
     if (!open) return;
@@ -277,6 +282,9 @@ export function TestFormModal({
     ) {
       return `Thời gian làm bài của ${TEST_TYPE_LABEL[testType].toLowerCase()} từ ${limits.minMinutes} đến ${limits.maxMinutes} phút.`;
     }
+    if (!locked && selected.length < limits.minQuestions) {
+      return `${TEST_TYPE_LABEL[testType]} cần ít nhất ${limits.minQuestions} câu hỏi (hiện có ${selected.length} câu).`;
+    }
     if (!locked && selected.length > limits.maxQuestions) {
       return `${TEST_TYPE_LABEL[testType]} tối đa ${limits.maxQuestions} câu hỏi.`;
     }
@@ -284,10 +292,10 @@ export function TestFormModal({
     if (
       passing.trim() === "" ||
       Number.isNaN(score) ||
-      score < 0 ||
+      score < 50 ||
       score > 100
     )
-      return "Điểm đạt từ 0 đến 100.";
+      return "Điểm đạt từ 50 đến 100 điểm.";
     return null;
   };
 
@@ -386,7 +394,11 @@ export function TestFormModal({
         </div>
         <div className="modal-form-body">
           {error && (
-            <div className="admin-alert-banner error qb-banner" role="alert">
+            <div
+              ref={errorRef}
+              className="admin-alert-banner error qb-banner"
+              role="alert"
+            >
               ⚠️ {error}
             </div>
           )}
@@ -561,11 +573,13 @@ export function TestFormModal({
               />
             </label>
             <label className="qb-field">
-              <span className="modal-label">Điểm đạt (%) *</span>
+              <span className="modal-label">
+                Điểm đạt * <span className="cell-email">50–100 điểm</span>
+              </span>
               <input
                 className="modal-input"
                 type="number"
-                min={0}
+                min={50}
                 max={100}
                 step="0.5"
                 value={passing}
@@ -707,8 +721,7 @@ export function TestFormModal({
                 <span
                   className={`cell-email ${selected.length < limits.minQuestions || atMax ? "tm-limit-warn" : ""}`}
                 >
-                  Tối thiểu {limits.minQuestions} câu để xuất bản, tối đa{" "}
-                  {limits.maxQuestions} câu
+                  Cần từ {limits.minQuestions} đến {limits.maxQuestions} câu
                   {atMax ? " — đã đủ số câu tối đa" : ""}
                 </span>
                 {testType === "CHAPTER_TEST" && (
@@ -722,7 +735,8 @@ export function TestFormModal({
               <div className="tm-list">
                 {selected.length === 0 ? (
                   <p className="cell-email">
-                    Chưa chọn câu hỏi nào. Đề nháp được lưu không có câu hỏi.
+                    Chưa chọn câu hỏi nào. Cần chọn ít nhất {limits.minQuestions}{" "}
+                    câu hỏi để lưu bài kiểm tra.
                   </p>
                 ) : (
                   selected.map((q, index) => (

@@ -101,7 +101,8 @@ class AccountManagementIntegrationTest extends BaseIntegrationTest {
         @Order(3)
         @DisplayName("TC_ACC_CREATE_003 — Reject duplicate email")
         void tc_acc_create_003() throws Exception {
-            perform(admin, body("POST", USERS + "/pre-create", Map.of("email", student, "role", "STUDENT")))
+            String duplicateEmail = "  " + student.toUpperCase(Locale.ROOT) + "  ";
+            perform(admin, body("POST", USERS + "/pre-create", Map.of("email", duplicateEmail, "role", "STUDENT")))
                 .andExpect(status().isConflict());
             assertEquals(4, number("select count(*) from user_account where full_name=?", key));
         }
@@ -113,6 +114,27 @@ class AccountManagementIntegrationTest extends BaseIntegrationTest {
             perform(admin, body("POST", USERS + "/pre-create", Map.of("email", "new" + student, "role", "UNKNOWN")))
                 .andExpect(status().isBadRequest());
             assertEquals(4, number("select count(*) from user_account where full_name=?", key));
+        }
+
+        @Test
+        @Order(5)
+        @DisplayName("TC_ACC_CREATE_005 — Reject invalid Gmail username")
+        void tc_acc_create_005() throws Exception {
+            perform(admin, body("POST", USERS + "/pre-create", Map.of("email", "---@gmail.com", "role", "MODERATOR")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Tên Gmail")));
+        }
+
+        @Test
+        @Order(6)
+        @DisplayName("TC_ACC_CREATE_006 — Accept and normalize an FPT address")
+        void tc_acc_create_006() throws Exception {
+            String email = key.toLowerCase(Locale.ROOT) + "@fpt.edu.vn";
+            String rawEmail = "  " + email.toUpperCase(Locale.ROOT) + "  ";
+            perform(admin, body("POST", USERS + "/pre-create", Map.of("email", rawEmail, "role", "MODERATOR")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.email").value(email));
+            assertEquals(1, number("select count(*) from user_account where email=?", email));
         }
     }
 

@@ -76,10 +76,9 @@ function formatLastLogin(dateStr?: string | null) {
   return { time, date };
 }
 
-function validatePreCreateEmail(value: string): string | null {
-  const email = value.trim().toLowerCase();
+function validatePreCreateEmail(email: string): string | null {
   if (!email) return "Email không được để trống.";
-  if (email.length > 255) return "Email không được vượt quá 255 ký tự.";
+  if (email.length > 254) return "Email không được vượt quá 254 ký tự.";
   if (/\s/.test(email)) return "Email không được chứa khoảng trắng.";
 
   const atIndex = email.indexOf("@");
@@ -87,10 +86,19 @@ function validatePreCreateEmail(value: string): string | null {
   if (email.lastIndexOf("@") !== atIndex) return "Email không được chứa nhiều ký tự @.";
   if (atIndex === 0) return "Email thiếu tên người dùng trước ký tự @.";
 
+  const localPart = email.slice(0, atIndex);
   const domain = email.slice(atIndex + 1);
-  if (!domain || !domain.includes(".")) return "Email thiếu tên miền hợp lệ.";
-  if (domain.includes("..") || !/^[^@\s.]+(?:\.[^@\s.]+)+$/.test(domain)) {
+  if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(domain)) {
     return "Tên miền email không hợp lệ.";
+  }
+  if (
+    domain === "gmail.com" &&
+    (localPart.length < 6 || localPart.length > 30 || !/^[a-z0-9]+(?:\.[a-z0-9]+)*$/.test(localPart))
+  ) {
+    return "Tên Gmail phải dài từ 6 đến 30 ký tự, chỉ gồm chữ cái, chữ số và dấu chấm giữa các ký tự.";
+  }
+  if (localPart.length > 64 || !/^[a-z0-9!#$%&'*+\/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+\/=?^_`{|}~-]+)*$/.test(localPart)) {
+    return "Phần tên trước @ không đúng định dạng hoặc vượt quá 64 ký tự.";
   }
   return null;
 }
@@ -180,16 +188,17 @@ export function AdminUsersTab({ onNavigateToPending }: AdminUsersTabProps) {
   const handlePreCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setPreCreateError(null);
-    const validationError = validatePreCreateEmail(preCreateEmail);
+    const email = preCreateEmail.trim().toLowerCase();
+    const validationError = validatePreCreateEmail(email);
     if (validationError) {
       setPreCreateError(validationError);
       return;
     }
     try {
       setPreCreateLoading(true);
-      await preCreateAdminUser({ email: preCreateEmail.trim(), role: preCreateRole });
+      await preCreateAdminUser({ email, role: preCreateRole });
       window.dispatchEvent(new Event("admin-users-changed"));
-      showNotification(`Đã tạo tài khoản ${preCreateEmail.trim()} với quyền ${preCreateRole}!`);
+      showNotification(`Đã tạo tài khoản ${email} với quyền ${preCreateRole}!`);
       setShowPreCreate(false);
       //reset input box
       setPreCreateEmail("");
@@ -317,7 +326,7 @@ export function AdminUsersTab({ onNavigateToPending }: AdminUsersTabProps) {
             <span className="search-mag-icon">🔍</span>
             <input
               type="text"
-              placeholder="Tìm theo email, tên hiển thị hoặc ID..."
+              placeholder="Tìm theo email, tên hiển thị..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="admin-filter-input"

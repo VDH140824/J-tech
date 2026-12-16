@@ -492,7 +492,7 @@ export function TestManagementTab() {
                     <td className="cell-email">{scopeText(t)}</td>
                     <td className="cell-email">{t.questionCount}</td>
                     <td className="cell-email">{t.durationMinutes} phút</td>
-                    <td className="cell-email">{Number(t.passingScore)}%</td>
+                    <td className="cell-email">{Number(t.passingScore)}/100</td>
                     <td className="cell-email">{t.attemptCount}</td>
                     <td>
                       <span
@@ -577,7 +577,7 @@ export function TestManagementTab() {
                 <span>Thời gian / điểm đạt</span>
                 <span>
                   {viewing.summary.durationMinutes} phút ·{" "}
-                  {Number(viewing.summary.passingScore)}%
+                  {Number(viewing.summary.passingScore)}/100
                 </span>
               </div>
               <div className="qb-detail-row">

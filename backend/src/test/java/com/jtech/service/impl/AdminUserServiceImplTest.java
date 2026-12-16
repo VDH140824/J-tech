@@ -14,6 +14,9 @@ import com.jtech.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -28,6 +31,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 
@@ -509,7 +513,7 @@ void UTCID03() {
         Role moderator = role("MODERATOR");
         when(userRepository.findByEmail("moderator@example.com")).thenReturn(Optional.empty());
         when(roleRepository.findByRoleName("MODERATOR")).thenReturn(Optional.of(moderator));
-        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // Act
         UserResponse result = service.preCreateUser(request);
@@ -520,7 +524,7 @@ void UTCID03() {
         assertEquals("moderator@example.com", result.getEmail());
         assertEquals(0, result.getCoinBalance());
         assertEquals("moderator", result.getFullName());
-        verify(userRepository).save(any(User.class));
+        verify(userRepository).saveAndFlush(any(User.class));
     }
 
 
@@ -528,22 +532,22 @@ void UTCID03() {
     @Test
     void UTCID26() {
         // Arrange
-        PreCreateUserRequest request = preCreateRequest("  NEW@EXAMPLE.COM  ", "MODERATOR");
-        when(userRepository.findByEmail("new@example.com")).thenReturn(Optional.empty());
+        PreCreateUserRequest request = preCreateRequest("  NEW@FPT.EDU.VN  ", "MODERATOR");
+        when(userRepository.findByEmail("new@fpt.edu.vn")).thenReturn(Optional.empty());
         when(roleRepository.findByRoleName("MODERATOR")).thenReturn(Optional.of(role("MODERATOR")));
-        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // Act
         UserResponse result = service.preCreateUser(request);
 
         // Assert
-        assertEquals("new@example.com", result.getEmail());
+        assertEquals("new@fpt.edu.vn", result.getEmail());
         assertEquals("MODERATOR", result.getRole());
         assertEquals("ACTIVE", result.getStatus());
-        verify(userRepository).findByEmail("new@example.com");
+        verify(userRepository).findByEmail("new@fpt.edu.vn");
         ArgumentCaptor<User> savedUser = ArgumentCaptor.forClass(User.class);
-        verify(userRepository).save(savedUser.capture());
-        assertEquals("new@example.com", savedUser.getValue().getEmail());
+        verify(userRepository).saveAndFlush(savedUser.capture());
+        assertEquals("new@fpt.edu.vn", savedUser.getValue().getEmail());
     }
 
     // UTCID27: Từ chối tạo tài khoản khi email đã tồn tại.
@@ -561,7 +565,7 @@ void UTCID03() {
         // Assert
         assertEquals("Email đã tồn tại trong hệ thống: moderator@example.com", error.getMessage());
         verifyNoInteractions(roleRepository);
-        verify(userRepository, never()).save(any(User.class));
+        verify(userRepository, never()).saveAndFlush(any(User.class));
     }
 
     // UTCID28: Cắt tên tạo từ email xuống tối đa 50 ký tự.
@@ -573,7 +577,7 @@ void UTCID03() {
         PreCreateUserRequest request = preCreateRequest(email, "MODERATOR");
         when(userRepository.findByEmail(email)).thenReturn(Optional.empty());
         when(roleRepository.findByRoleName("MODERATOR")).thenReturn(Optional.of(role("MODERATOR")));
-        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // Act
         UserResponse result = service.preCreateUser(request);
@@ -583,41 +587,39 @@ void UTCID03() {
         assertEquals("a".repeat(50), result.getFullName());
         assertEquals("MODERATOR", result.getRole());
         assertEquals("ACTIVE", result.getStatus());
-        verify(userRepository).save(any(User.class));
+        verify(userRepository).saveAndFlush(any(User.class));
     }
 
-    // UTCID29: Chấp nhận email dài đúng 255 ký tự.
+    // UTCID29: Chấp nhận email dài đúng 254 ký tự.
     @Test
     void UTCID29() {
-        String suffix = "@example.com";
-        String email = "a".repeat(255 - suffix.length()) + suffix;
+        String email = "a".repeat(64) + "@" + "b".repeat(63) + "." + "c".repeat(63) + "." + "d".repeat(61);
         PreCreateUserRequest request = preCreateRequest(email, "MODERATOR");
         Role moderator = role("MODERATOR");
         when(userRepository.findByEmail(email)).thenReturn(Optional.empty());
         when(roleRepository.findByRoleName("MODERATOR")).thenReturn(Optional.of(moderator));
-        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         UserResponse result = service.preCreateUser(request);
 
-        assertEquals(255, email.length());
+        assertEquals(254, email.length());
         assertEquals(email, result.getEmail());
         assertEquals("MODERATOR", result.getRole());
         assertEquals("ACTIVE", result.getStatus());
-        verify(userRepository).save(any(User.class));
+        verify(userRepository).saveAndFlush(any(User.class));
     }
 
-    // UTCID30: Từ chối email dài hơn 255 ký tự.
+    // UTCID30: Từ chối email dài hơn 254 ký tự.
     @Test
     void UTCID30() {
-        String suffix = "@example.com";
-        String email = "a".repeat(256 - suffix.length()) + suffix;
+        String email = "a".repeat(64) + "@" + "b".repeat(63) + "." + "c".repeat(63) + "." + "d".repeat(62);
         PreCreateUserRequest request = preCreateRequest(email, "MODERATOR");
 
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
                 () -> service.preCreateUser(request));
 
-        assertEquals(256, email.length());
-        assertEquals("Email không được vượt quá 255 ký tự", error.getMessage());
+        assertEquals(255, email.length());
+        assertEquals("Email không được vượt quá 254 ký tự", error.getMessage());
         verifyNoInteractions(userRepository, roleRepository);
     }
 
@@ -699,6 +701,64 @@ void UTCID03() {
 
         // Assert
         verifyNoInteractions(userRepository, roleRepository);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {
+        "   ", "---@gmail.com", "------@gmail.com", "hung_123@gmail.com", "hung+123@gmail.com",
+        "hung..123@gmail.com", ".hung123@gmail.com", "hung123.@gmail.com", "hung@gmail.com",
+        "abcdefghijklmnopqrstuvwxyz12345@gmail.com", "hung..123@fpt.edu.vn", ".hung@fpt.edu.vn",
+        "hung.@fpt.edu.vn", "hung@-fpt.edu.vn", "hung@fpt-.edu.vn", "hung@f_pt.edu.vn"
+    })
+    void preCreateRejectsInvalidAddresses(String email) {
+        assertThrows(IllegalArgumentException.class, () -> service.preCreateUser(preCreateRequest(email, "MODERATOR")));
+        verifyNoInteractions(userRepository, roleRepository);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "hung123@gmail.com", "hung.nguyen@gmail.com", "123456@gmail.com",
+        "abcdefghijklmnopqrstuvwxyz1234@gmail.com", "hung_123+mod@fpt.edu.vn"
+    })
+    void preCreateAcceptsValidAddresses(String email) {
+        when(roleRepository.findByRoleName("MODERATOR")).thenReturn(Optional.of(role("MODERATOR")));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        assertEquals(email, service.preCreateUser(preCreateRequest(email, "MODERATOR")).getEmail());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"uq_user_account_email", "user_account.uq_user_account_email"})
+    void preCreateReportsDuplicateEmailWhenInsertConflicts(String constraint) {
+        String email = "moderator@fpt.edu.vn";
+        when(roleRepository.findByRoleName("MODERATOR")).thenReturn(Optional.of(role("MODERATOR")));
+        DataIntegrityViolationException conflict = insertConstraintViolation(constraint);
+        when(userRepository.saveAndFlush(any(User.class))).thenThrow(conflict);
+
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> service.preCreateUser(preCreateRequest(email, "MODERATOR")));
+
+        assertEquals("Email đã tồn tại trong hệ thống: " + email, error.getMessage());
+        assertSame(conflict, error.getCause());
+    }
+
+    @Test
+    void preCreatePropagatesUnrelatedInsertFailure() {
+        String email = "moderator@fpt.edu.vn";
+        when(roleRepository.findByRoleName("MODERATOR")).thenReturn(Optional.of(role("MODERATOR")));
+        DataIntegrityViolationException failure = insertConstraintViolation("uq_user_account_google_sub");
+        when(userRepository.saveAndFlush(any(User.class))).thenThrow(failure);
+
+        assertSame(failure, assertThrows(DataIntegrityViolationException.class,
+                () -> service.preCreateUser(preCreateRequest(email, "MODERATOR"))));
+    }
+
+    private DataIntegrityViolationException insertConstraintViolation(String constraint) {
+        var cause = new org.hibernate.exception.ConstraintViolationException(
+            "Duplicate key", new SQLException("Duplicate key", "23000", 1062), constraint
+        );
+        return new DataIntegrityViolationException("Insert failed", cause);
     }
 
     private Role role(String roleName) {
