@@ -86,6 +86,7 @@ public class ModeratorChapterController {
         if (!ch.getLessons().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Chương đang có bài học. Hãy ẩn hoặc lưu trữ chương để giữ dữ liệu học tập.");
         }
+        com.jtech.audit.BusinessAuditResponseAdvice.target(ch.getId(),ch.getTitle(),ch.getCourse().getName());
         chapters.delete(ch);
         // Database foreign keys also protect tests, reading/listening content and study history.
         chapters.flush();

@@ -7,6 +7,12 @@ import "./AdminSystemLogsPage.css";
 
 // Translate historical controller/method names without changing stored audit records.
 const actionLabels: Record<string, string> = {
+  "ModeratorCourseController.createCourse": "Tạo khóa học",
+  "ModeratorCourseController.updateCourse": "Chỉnh sửa khóa học",
+  "ModeratorCourseController.deleteCourse": "Xóa khóa học",
+  "ModeratorChapterController.create": "Thêm chương học",
+  "ModeratorChapterController.update": "Chỉnh sửa chương học",
+  "ModeratorChapterController.delete": "Xóa chương học",
   "AdminSystemSettingController.update": "Cập nhật cấu hình hệ thống",
   "AdminUserController.approveUser": "Phê duyệt tài khoản",
   "AdminUserController.rejectUser": "Từ chối tài khoản",
@@ -39,11 +45,33 @@ const actionLabels: Record<string, string> = {
 };
 const actionLabel = (action: string) => actionLabels[action] ?? action;
 const entityLabels: Record<string, string> = {
+  ModeratorCourse: "Khóa học", ModeratorChapter: "Chương học",
   AdminSystemSetting: "Cấu hình hệ thống", AdminUser: "Tài khoản", RewardAdmin: "Phần thưởng",
   StreakMilestoneAdmin: "Mốc học liên tiếp", Feedback: "Phản hồi", Lesson: "Bài học",
   Grammar: "Ngữ pháp", Kanji: "Hán tự", Auth: "Phiên đăng nhập",
 };
 const entityLabel = (entity: string | null) => entity ? entityLabels[entity] ?? entity : "—";
+
+function businessDetail(log: SystemLog) {
+  const info = log.detail && typeof log.detail === "object" && !Array.isArray(log.detail)
+    ? log.detail as Record<string, unknown> : {};
+  const text = (key: string) => typeof info[key] === "string" ? info[key] as string : "";
+  const actor = text("actorName") || log.fullName || log.email || "Người thực hiện";
+  const action = actionLabel(log.action);
+  const target = text("targetName");
+  const roles: Record<string, string> = { ADMIN: "Quản trị viên", MODERATOR: "Người quản lý nội dung", STUDENT: "Sinh viên" };
+  const succeeded = info.result === "SUCCESS";
+  const failed = info.result === "FAILED";
+  let description = `${actor}: ${action}${target ? ` “${target}”` : ""}.`;
+  if (target && text("previousRole") && text("role") && action === "Thay đổi quyền tài khoản" && succeeded) {
+    description = `${actor} đổi vai trò của “${target}” từ ${roles[text("previousRole")] || text("previousRole")} thành ${roles[text("role")] || text("role")}.`;
+  } else if (text("courseName") && target) {
+    description = `${actor}: ${action} “${target}” trong khóa học “${text("courseName")}”.`;
+  }
+  if (failed) description = `${actor} thực hiện thao tác ${action.toLowerCase()}${target ? ` đối với “${target}”` : ""} nhưng không thành công.`;
+  return { description, result: succeeded ? "Thành công" : failed ? "Không thành công" : "Không có thông tin kết quả",
+    incomplete: !target && log.entityType !== "AdminSystemSetting" };
+}
 
 const displayDate = (value: string) => {
   // Database DATETIME values follow the application's Asia/Ho_Chi_Minh timezone.
@@ -140,9 +168,12 @@ export function AdminSystemLogsPage() {
         ["Người thực hiện", detail.fullName || detail.email || "Hệ thống / không xác định"],
         ["Email", detail.email], ["ID người thực hiện", detail.userId], ["Hành động", actionLabel(detail.action)],
         ["Loại đối tượng", entityLabel(detail.entityType)], ["ID đối tượng", detail.entityId], ["Mức độ", detail.level],
-        ["Địa chỉ IP", detail.ipAddress], ["User Agent", detail.userAgent],
+        ["Địa chỉ IP", detail.ipAddress],
       ] as const).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? "—"}</dd></div>)}</dl>
-      <h3>Nội dung chi tiết</h3><pre>{JSON.stringify(detail.detail, null, 2) ?? "Không có nội dung chi tiết."}</pre>
+      <h3>Nội dung chi tiết</h3>
+      <p>{businessDetail(detail).description}</p>
+      <dl><div><dt>Kết quả</dt><dd>{businessDetail(detail).result}</dd></div></dl>
+      {businessDetail(detail).incomplete && <p>Nhật ký này chưa lưu tên đối tượng hoặc thông tin thay đổi cụ thể.</p>}
     </article>}
     {!loading && !error && !id && data && <div className="admin-table-card">
       <div className="system-log-table-scroll"><table>

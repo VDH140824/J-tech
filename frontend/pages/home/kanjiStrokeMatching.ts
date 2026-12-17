@@ -68,10 +68,14 @@ function bounds(strokes: StrokePoint[][]) {
       bottom = Math.max(bottom, y);
     }
   }
+  const width = right - left;
+  const height = bottom - top;
   return {
     x: (left + right) / 2,
     y: (top + bottom) / 2,
-    size: Math.max(right - left, bottom - top),
+    width,
+    height,
+    size: Math.max(width, height),
   };
 }
 
@@ -126,29 +130,51 @@ export function matchKanjiStroke(
   if (wrongOrder) return "order";
 
   // Compare directions independently of the size and position of this stroke.
-  const writtenShape = normalize(
-    written.evenlySpaced,
-    bounds([written.evenlySpaced]),
-  );
-  const expectedShape = normalize(expected, bounds([expected]));
+  const drawnBounds = bounds([written.evenlySpaced]);
+  const expectedBounds = bounds([expected]);
+  const writtenShape = normalize(written.evenlySpaced, drawnBounds);
+  const expectedShape = normalize(expected, expectedBounds);
   const { forward, backward } = strokeDirectionErrors(
     writtenShape,
     expectedShape,
   );
-  return backward <= 0.3 && backward + 0.08 < forward ? "direction" : "correct";
+  if (backward <= 0.3 && backward + 0.08 < forward) return "direction";
+
+  // A few board units of tolerance keep short strokes drawable with a mouse.
+  const referenceLength = templates[index].length;
+  const extentTolerance = Math.max(3, expectedBounds.size * 0.35);
+  if (Math.abs(drawnBounds.size - expectedBounds.size) > extentTolerance)
+    return "size";
+  if (
+    written.length < referenceLength * 0.6 - 2 ||
+    written.length > referenceLength * 1.55 + 2
+  )
+    return "size";
+
+  const shapeTolerance = expectedBounds.size < 10 ? 0.24 : 0.2;
+  const positionTolerance = Math.max(18, expectedBounds.size * 0.28);
+  if (forward > shapeTolerance || expectedError > positionTolerance)
+    return "shape";
+  return "correct";
 }
 
-export function matchesKanjiCharacter(
+export function matchKanjiCharacter(
   strokes: StrokePoint[][],
   templates: MeasuredStroke[],
 ) {
-  if (!strokes.length || strokes.length !== templates.length) return false;
+  if (!strokes.length || strokes.length !== templates.length) return "shape";
 
   const written = strokes.map((stroke) => measure(stroke).evenlySpaced);
   const reference = templates.map((stroke) => stroke.evenlySpaced);
   const drawnBounds = bounds(written);
   const referenceBounds = bounds(reference);
-  if (drawnBounds.size < Math.max(2, referenceBounds.size * 0.25)) return false;
+  const widthTolerance = Math.max(5, referenceBounds.width * 0.3);
+  const heightTolerance = Math.max(5, referenceBounds.height * 0.3);
+  if (
+    Math.abs(drawnBounds.width - referenceBounds.width) > widthTolerance ||
+    Math.abs(drawnBounds.height - referenceBounds.height) > heightTolerance
+  )
+    return "size";
 
   // Fit both characters into the same square while preserving their proportions.
   const errors = written.map((stroke, i) =>
@@ -158,5 +184,5 @@ export function matchesKanjiCharacter(
     ),
   );
   const average = errors.reduce((sum, error) => sum + error, 0) / errors.length;
-  return average <= 0.16 && Math.max(...errors) <= 0.28;
+  return average <= 0.16 && Math.max(...errors) <= 0.28 ? "correct" : "shape";
 }

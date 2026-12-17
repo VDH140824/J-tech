@@ -113,3 +113,21 @@
 .kanji-exercise-modal input:not([type="radio"]),.kanji-exercise-modal select,.kanji-exercise-modal textarea{padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;box-sizing:border-box;max-width:100%}
 .kanji-excel-dialog .modal-form-body{display:flex;flex-direction:column;gap:12px}
 .kanji-excel-dialog p{margin:0;line-height:1.6}
+.kanji-dialog.kanji-card-form-dialog{width:960px}
+.kanji-card-form-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(220px,1fr);gap:24px}
+.kanji-card-form-fields,.kanji-card-form-image{min-width:0}
+.kanji-card-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.kanji-card-form-wide{grid-column:1/-1}
+.kanji-card-form input:not([type="checkbox"]),.kanji-card-form select,.kanji-card-form textarea{width:100%;box-sizing:border-box}
+.kanji-card-form label{font-size:.88rem;font-weight:600;color:#475569}
+.kanji-card-form-image{padding:16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;align-self:start}
+.kanji-card-form-image .kanji-image{display:block;width:100%;margin:16px auto;max-height:280px}
+.kanji-card-image-placeholder{padding:48px 16px;text-align:center;border:1px dashed #cbd5e1;border-radius:10px;color:#64748b}
+.kanji-card-example{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px;margin-bottom:12px;border:1px solid #e2e8f0;border-radius:10px}
+.kanji-card-example label{margin:0}
+.kanji-card-example button{justify-self:start;grid-column:1/-1}
+.kanji-card-form-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:24px;padding-top:16px;border-top:1px solid #e2e8f0}
+.kanji-card-form .kanji-card-form-actions button{width:auto;margin:0;padding:10px 20px;font-size:.88rem;font-weight:700}
+.kanji-card-form .kanji-card-form-actions .btn-modal-cancel{background:#f1f5f9;color:#475569}
+.kanji-card-form .kanji-card-form-actions button[type="submit"]{background:#0d9488}
+@media(max-width:700px){.kanji-card-form-layout,.kanji-card-form-grid,.kanji-card-example{grid-template-columns:minmax(0,1fr)}.kanji-card-form-dialog{padding:20px}}

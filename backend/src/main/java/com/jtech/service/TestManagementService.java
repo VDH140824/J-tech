@@ -47,6 +47,9 @@ public class TestManagementService {
     static final int MINI_MIN_QUESTIONS = 5, MINI_MAX_QUESTIONS = 20, MINI_MIN_MINUTES = 5, MINI_MAX_MINUTES = 40;
     static final int CHAPTER_MIN_QUESTIONS = 15, CHAPTER_MAX_QUESTIONS = 40;
     static final int CHAPTER_MIN_MINUTES = 5, CHAPTER_MAX_MINUTES = 40;
+    // Điểm đạt từ 50 đến 100 điểm (thang 100)
+    static final int MIN_PASSING_SCORE = 50;
+    static final String BAD_PASSING_SCORE = "Điểm đạt từ 50 đến 100 điểm.";
     static final String TOO_FEW = "%s cần ít nhất %d câu hỏi để xuất bản (hiện có %d câu).";
     static final String TOO_MANY = "%s tối đa %d câu hỏi (đang chọn %d câu).";
     static final String BAD_DURATION = "Thời gian làm bài của %s từ %d đến %d phút.";
@@ -274,8 +277,8 @@ public class TestManagementService {
         }
         if (request.durationMinutes() == null) throw badRequest("Vui lòng nhập thời gian làm bài.");
         BigDecimal score = request.passingScore();
-        if (score == null || score.compareTo(BigDecimal.ZERO) < 0 || score.compareTo(BigDecimal.valueOf(100)) > 0) {
-            throw badRequest("Điểm đạt từ 0 đến 100.");
+        if (score == null || score.compareTo(BigDecimal.valueOf(MIN_PASSING_SCORE)) < 0 || score.compareTo(BigDecimal.valueOf(100)) > 0) {
+            throw badRequest(BAD_PASSING_SCORE);
         }
     }
 
