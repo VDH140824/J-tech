@@ -1,5 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
+import { createStudyTimer } from "../../clients/gameApi";
+import { recordKanjiWritingDuration } from "../../clients/streakApi";
 import {
   matchKanjiStroke,
   matchKanjiCharacter,
@@ -536,6 +538,24 @@ function WritingBoard({
                 onClick={() => setRevealed(!revealed)}
               >
                 {revealed ? "Ẩn mẫu động" : "Xem thứ tự nét"}
+              </button>
+            )}
+            {trackDuration && (!hasTemplate || durationStatus === "error") && (
+              <button
+                type="button"
+                disabled={
+                  !accepted.length ||
+                  !!draft.length ||
+                  durationStatus === "saving" ||
+                  durationStatus === "saved"
+                }
+                onClick={() => void saveDuration()}
+              >
+                {durationStatus === "saved"
+                  ? "Đã hoàn tất lượt viết"
+                  : durationStatus === "error"
+                    ? "Thử lưu lại"
+                    : "Hoàn tất lượt viết"}
               </button>
             )}
           </div>

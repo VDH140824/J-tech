@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { isAxiosError } from "axios";
-import type { JlptLevel } from "../../api/courseApi";
+import type { JlptLevel } from "../../clients/courseApi";
 import {
   getCourseForEdit,
   saveCourse,
   type CourseInput,
   type CourseStatus,
-} from "../../api/moderatorCourseApi";
+} from "../../clients/moderatorCourseApi";
 
 export function courseError(error: unknown) {
   if (isAxiosError(error))
