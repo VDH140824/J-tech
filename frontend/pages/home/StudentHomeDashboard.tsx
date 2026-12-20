@@ -16,6 +16,7 @@ import {
   getLastLesson,
 } from "../../api/studentHomeApi";
 import { useAuthStore } from "../../store/authStore";
+import { SystemAnnouncement } from "../../components/layout/SystemAnnouncement";
 import { parseLessonDocuments } from "../../utils/lessonDocuments";
 import "./StudentHomeDashboard.css";
 
@@ -233,6 +234,7 @@ export function StudentHomeDashboard() {
   return (
     <div className="sh-page">
       <div className="sh-main">
+        <SystemAnnouncement />
         {/* Lời chào (chuỗi ngày và xu nằm ở thanh trên cùng) */}
         <div className="sh-greeting">
           <div>

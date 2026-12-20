@@ -9,6 +9,7 @@ import {
 } from "../../api/adminApi";
 import { getAdminHome, timeAgo } from "../../api/staffHomeApi";
 import { useAuthStore } from "../../store/authStore";
+import { SystemAnnouncement } from "../../components/layout/SystemAnnouncement";
 import type { UserResponse } from "../../types/auth";
 import "./StudentHomeDashboard.css";
 import "./StaffHomeDashboard.css";
@@ -119,6 +120,7 @@ export function AdminHomeDashboard() {
   return (
     <div className="sh-page">
       <div className="sh-main">
+        <SystemAnnouncement />
         <header className="sh-greeting">
           <div>
             <h1>

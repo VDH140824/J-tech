@@ -189,6 +189,10 @@
   margin-bottom: 1rem;
 }
 
+.kanji-practice-preview-controls .kanji-practice-picker {
+  flex-wrap: wrap;
+}
+
 .kanji-worksheet {
   display: grid;
   gap: 1rem;
