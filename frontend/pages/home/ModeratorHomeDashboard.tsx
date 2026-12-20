@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { getModeratorHome, timeAgo } from "../../api/staffHomeApi";
 import { useAuthStore } from "../../store/authStore";
+import { SystemAnnouncement } from "../../components/layout/SystemAnnouncement";
 import "./StudentHomeDashboard.css";
 import "./StaffHomeDashboard.css";
 
@@ -87,6 +88,7 @@ export function ModeratorHomeDashboard() {
   return (
     <div className="sh-page">
       <div className="sh-main">
+        <SystemAnnouncement />
         <header className="sh-greeting">
           <div>
             <h1>

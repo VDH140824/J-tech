@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { getCourses, type CourseSummary } from "../../api/courseApi";
 import { useAuthStore } from "../../store/authStore";
 import { checkIsAdmin, checkIsModerator } from "../../utils/auth";
+import { SystemAnnouncement } from "../../components/layout/SystemAnnouncement";
 import bannerCatImg from "../../assets/banner-cat.png";
 import { StudentHomeDashboard } from "./StudentHomeDashboard";
 import { AdminHomeDashboard } from "./AdminHomeDashboard";
@@ -437,6 +438,7 @@ export function HomePage() {
     <div className="dekiru-content-grid">
       {/* MAIN COLUMN (LEFT SIDE OF WORKSPACE) */}
       <div className="dekiru-left-workspace">
+        <SystemAnnouncement />
         {user?.role?.replace("ROLE_", "") === "STUDENT" && (
           <button
             type="button"

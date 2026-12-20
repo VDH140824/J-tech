@@ -1,13 +1,15 @@
+import { useId, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { getKanjiStrokeBlock, getKanjiStrokeCode, kanjiStrokeBlockQuery } from "./kanjiStrokeData";
 import {
   layoutKanjiWorksheet,
   worksheetCellSize,
   worksheetColumns,
+  worksheetDefaultRows,
   worksheetHeight,
   worksheetLabelHeight,
   worksheetMargin,
-  worksheetRows,
+  worksheetRowOptions,
   worksheetWidth,
   type WorksheetKanji,
   type WorksheetSection,
@@ -24,17 +26,17 @@ function shorten(text: string, max: number): string {
   return characters.length > max ? `${characters.slice(0, max - 1).join("")}…` : text;
 }
 
-function WorksheetGrid() {
-  const height = worksheetRows * worksheetCellSize;
+function WorksheetGrid({ rows }: { rows: number }) {
+  const height = rows * worksheetCellSize;
   const vertical = (column: number) => `M${column * worksheetCellSize},0 V${height}`;
   const horizontal = (row: number) => `M0,${row * worksheetCellSize} H${gridWidth}`;
   const cellEdges = [
     ...Array.from({ length: worksheetColumns - 1 }, (_, i) => vertical(i + 1)),
-    ...Array.from({ length: worksheetRows - 1 }, (_, i) => horizontal(i + 1)),
+    ...Array.from({ length: rows - 1 }, (_, i) => horizontal(i + 1)),
   ].join(" ");
   const guides = [
     ...Array.from({ length: worksheetColumns }, (_, i) => vertical(i + 0.5)),
-    ...Array.from({ length: worksheetRows }, (_, i) => horizontal(i + 0.5)),
+    ...Array.from({ length: rows }, (_, i) => horizontal(i + 0.5)),
   ].join(" ");
   return (
     <g fill="none">
@@ -45,17 +47,17 @@ function WorksheetGrid() {
   );
 }
 
-function WorksheetRow({ entry, top }: WorksheetSection) {
+function WorksheetRow({ entry, top, rows }: WorksheetSection) {
   const { character, sinoVietnamese, meaning, strokes } = entry;
   const traceStart = 1 + strokes.length;
-  const illustratedCells = Math.min(traceStart + traceCells, worksheetRows * worksheetColumns - 1);
+  const illustratedCells = Math.min(traceStart + traceCells, rows * worksheetColumns - 1);
   const definition = [sinoVietnamese, meaning].filter(Boolean).join(" · ");
   return (
     <g transform={`translate(${worksheetMargin} ${top})`}>
       <text x="0" y="4" fontFamily={japaneseFont} fontSize="4.2" fontWeight="700" lang="ja">{character}</text>
       <text x="7" y="4" fontSize="3.1">{shorten(definition, 58)}</text>
       <g transform={`translate(0 ${worksheetLabelHeight})`} aria-hidden="true">
-        <WorksheetGrid />
+        <WorksheetGrid rows={rows} />
         {Array.from({ length: illustratedCells }, (_, index) => {
           const guide = index > 0 && index < traceStart;
           const trace = index >= traceStart;
@@ -89,24 +91,48 @@ export function StudentKanjiWorksheet({
   entries: WorksheetKanji[];
   onEdit: () => void;
 }) {
+  const [selectedRows, setSelectedRows] = useState(worksheetDefaultRows);
+  const rowHintId = useId();
   const blocks = [...new Set(entries.map(({ character }) => getKanjiStrokeBlock(getKanjiStrokeCode(character))))];
   const queries = useQueries({ queries: blocks.map(kanjiStrokeBlockQuery) });
   const pending = queries.some((query) => query.isPending || (query.isFetching && !query.data));
   const failed = queries.filter((query) => query.isError);
   const data = new Map(blocks.map((block, index) => [block, queries[index].data]));
-  const pages = layoutKanjiWorksheet(entries.map((entry) => {
+  const characters = entries.map((entry) => {
     const code = getKanjiStrokeCode(entry.character);
     const strokes = data.get(getKanjiStrokeBlock(code))?.[code] ?? [];
     return { ...entry, strokes };
-  }));
+  });
+  const minimumRows = characters.reduce((minimum, { strokes }) => {
+    const requiredCells = 1 + strokes.length + 1; // Chữ mẫu, hướng dẫn từng nét và ít nhất một ô trống.
+    return Math.max(minimum, Math.ceil(requiredCells / worksheetColumns));
+  }, 1);
+  const rows = Math.max(selectedRows, minimumRows);
+  const pages = layoutKanjiWorksheet(characters, rows);
 
   return (
     <>
       <div className="kanji-practice-preview-controls">
         <div className="kanji-practice-actions">
           <button type="button" onClick={onEdit}>← Sửa danh sách chữ</button>
+          <label className="kanji-practice-picker">
+            Số dòng cho mỗi chữ
+            <select
+              value={rows}
+              disabled={pending}
+              aria-describedby={minimumRows > 1 ? rowHintId : undefined}
+              onChange={(event) => setSelectedRows(Number(event.target.value))}
+            >
+              {worksheetRowOptions.map((option) => (
+                <option key={option} value={option} disabled={option < minimumRows}>{option} dòng</option>
+              ))}
+            </select>
+          </label>
           <button className="kanji-practice-primary" type="button" disabled={pending} onClick={() => window.print()}>In phiếu</button>
         </div>
+        {minimumRows > 1 && (
+          <p id={rowHintId}>Cần ít nhất {minimumRows} dòng để đủ ô hướng dẫn và ô viết trống cho các chữ đã chọn.</p>
+        )}
         {pending && <p role="status">Đang tải mẫu nét cho phiếu in…</p>}
         {!!failed.length && (
           <div className="kanji-practice-error" role="alert">

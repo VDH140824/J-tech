@@ -1,8 +1,11 @@
+import { useId, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getSystemAnnouncement } from "../../api/systemSettingApi";
 import "../../pages/admin/AdminSystemSettingsPage.css";
 
 export function SystemAnnouncement() {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   const query = useQuery({
     queryKey: ["system-announcement"],
     queryFn: ({ signal }) => getSystemAnnouncement(signal),
@@ -10,8 +13,30 @@ export function SystemAnnouncement() {
     refetchOnWindowFocus: true,
     retry: 1,
   });
-  if (query.isError || !query.data?.enabled) return null;
-  return <aside className="system-announcement" role="status" aria-label="Thông báo hệ thống">
-    <strong>{query.data.title}</strong><p>{query.data.content}</p>
-  </aside>;
+  const announcement = query.data;
+  if (query.isError || !announcement?.enabled) return null;
+
+  return (
+    <section className="system-announcement" aria-label="Thông báo hệ thống">
+      <strong className="system-announcement-title">{announcement.title}</strong>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => dialogRef.current?.showModal()}
+      >
+        Xem chi tiết
+      </button>
+      <dialog
+        ref={dialogRef}
+        className="system-announcement-dialog"
+        aria-labelledby={titleId}
+      >
+        <h2 id={titleId}>{announcement.title}</h2>
+        <p>{announcement.content}</p>
+        <form method="dialog">
+          <button type="submit">Đóng</button>
+        </form>
+      </dialog>
+    </section>
+  );
 }
