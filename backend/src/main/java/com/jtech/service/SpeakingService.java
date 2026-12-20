@@ -39,6 +39,7 @@ public class SpeakingService {
     static final int MAX_ATTEMPTS_PER_LINE = 3;
     static final String TOO_MANY_ATTEMPTS = "Bạn đã nói câu này " + MAX_ATTEMPTS_PER_LINE
             + " lần. Hãy chuyển sang câu tiếp theo.";
+    private static final double PRON_SCORE_FACTOR = 0.93;
     private static final double WEAK_WORD_SCORE = 85;
     private static final int MAX_WEAK_WORDS = 12;
     private static final TypeReference<List<ScriptLine>> SCRIPT = new TypeReference<>() {};
@@ -163,7 +164,7 @@ public class SpeakingService {
         List<WordScore> words = assessment.words().stream().map(w -> new WordScore(w.text(), w.accuracy(),
                 hasFree && !fixed.contains(w.text()) ? Boolean.TRUE : null)).toList();
         TurnResult scored = new TurnResult(lineIndex, assessment.recognizedText(), words, assessment.accuracy(),
-                assessment.fluency(), assessment.completeness(), assessment.pronScore(), null, null);
+                assessment.fluency(), assessment.completeness(), assessment.pronScore() * PRON_SCORE_FACTOR, null, null);
 
         var review = feedback.reviewTurn(session.context(), lineIndex, scored);
         if (review != null && SpeakingFeedbackClient.INAPPROPRIATE.equals(review.value().verdict())) {
