@@ -26,7 +26,8 @@ class SpeakingPracticeIntegrationTest extends BaseIntegrationTest {
         scenario = insert("""
             insert into speaking_scenario(chapter_id,title,situation,ai_role,student_role,sample_script,status)
             values(?,?,'Meeting','Teacher','Student',
-              '[{"speaker":"AI","segments":[{"text":"こんにちは"}]},{"speaker":"STUDENT","segments":[{"text":"はい"}]}]',
+              '[{"speaker":"AI","segments":[{"text":"こんにちは"}]},{"speaker":"STUDENT","segments":[{"text":"はい"}]},
+                {"speaker":"AI","segments":[{"text":"さようなら"}]},{"speaker":"STUDENT","segments":[{"text":"さようなら"}]}]',
               'PUBLISHED')
             """, chapter, key);
         when(azure.recognize(any())).thenReturn("はい");
@@ -96,7 +97,10 @@ class SpeakingPracticeIntegrationTest extends BaseIntegrationTest {
         @DisplayName("TC_SPEAK_005 — Score a learner turn")
         void tc_speak_005() throws Exception {
             var score = ok(student, turn(start(false), 1));
-            assertEquals(90, score.required("pronScore").asInt());
+            assertEquals(83.7, score.required("pronScore").asDouble(), 0.0001);
+            assertEquals(90, score.required("accuracy").asDouble());
+            assertEquals(90, score.required("fluency").asDouble());
+            assertEquals(90, score.required("completeness").asDouble());
             assertEquals("はい", score.required("recognizedText").asText());
         }
 
@@ -134,8 +138,12 @@ class SpeakingPracticeIntegrationTest extends BaseIntegrationTest {
         @DisplayName("TC_SPEAK_009 — Resubmission replaces the same line")
         void tc_speak_009() throws Exception {
             String url = spoken();
-            ok(student, turn(url, 1));
-            assertEquals(1, read(student, url).required("turnCount").asInt());
+            when(azure.assess(any(), anyString())).thenReturn(new AzurePronunciationClient.Assessment(
+                "はい", List.of(new AzurePronunciationClient.Word("はい", 100)), 100, 100, 100, 100));
+            assertEquals(93, ok(student, turn(url, 1)).required("pronScore").asDouble(), 0.0001);
+            var result = read(student, url);
+            assertEquals(1, result.required("turnCount").asInt());
+            assertEquals(93, result.required("pronScore").asDouble());
         }
 
         @Test
@@ -156,8 +164,13 @@ class SpeakingPracticeIntegrationTest extends BaseIntegrationTest {
         @DisplayName("TC_SPEAK_011 — Finish and reload the scored result")
         void tc_speak_011() throws Exception {
             String url = spoken();
+            when(azure.recognize(any())).thenReturn("さようなら");
+            when(azure.assess(any(), anyString())).thenReturn(new AzurePronunciationClient.Assessment(
+                "さようなら", List.of(new AzurePronunciationClient.Word("さようなら", 70)), 70, 70, 70, 70));
+            assertEquals(65.1, ok(student, turn(url, 3)).required("pronScore").asDouble(), 0.0001);
             var result = ok(student, post(url + "/finish"));
-            assertEquals(1, result.required("turnCount").asInt());
+            assertEquals(2, result.required("turnCount").asInt());
+            assertEquals(74.4, result.required("pronScore").asDouble());
             assertEquals(result, read(student, url));
             assertEquals(1, sessions());
         }
