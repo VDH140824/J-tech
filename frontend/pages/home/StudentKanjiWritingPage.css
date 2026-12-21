@@ -14,7 +14,7 @@
   margin-top: 1rem;
 }
 
-.kanji-writing-boards-trace {
+.kanji-writing-boards-trace:not(.kanji-writing-boards-paired) {
   grid-template-columns: minmax(0, 29rem);
   justify-content: center;
 }
@@ -23,7 +23,7 @@
   width: 100%;
 }
 
-.kanji-writing-boards-trace .kanji-writing-example {
+.kanji-writing-boards-trace:not(.kanji-writing-boards-paired) .kanji-writing-example {
   order: 1;
   max-width: 22rem;
   justify-self: center;
@@ -178,9 +178,10 @@
 .kanji-writing-credit { font-size: .85rem; }
 
 @media (max-width: 36rem) {
-  .kanji-writing-boards { grid-template-columns: minmax(0, 1fr); }
+  .kanji-writing-boards:not(.kanji-writing-boards-paired) { grid-template-columns: minmax(0, 1fr); }
+  .kanji-writing-boards-paired { gap: .5rem; }
   .kanji-writing-panel { width: min(100%, 22rem); }
-  .kanji-writing-example {
+  .kanji-writing-boards:not(.kanji-writing-boards-paired) .kanji-writing-example {
     display: grid;
     grid-template-columns: 6rem minmax(0, 1fr);
     align-items: center;

@@ -29,7 +29,6 @@ import { FeedbackPage } from "../pages/feedback/FeedbackPage";
 import { GamesPage } from "../pages/games/GamesPage";
 import { VocabularyRainPage } from "../pages/games/VocabularyRainPage";
 import { KanjiFruitPage } from "../pages/games/KanjiFruitPage";
-import { useCurrentUser } from "../hooks/useAuth";
 import { StudentClassPostListPage } from "../pages/classroom/StudentClassPostListPage";
 import { StudentPostListPage } from "../pages/classroom/StudentPostListPage";
 import { PostDetailPage } from "../pages/classroom/PostDetailPage";
@@ -47,21 +46,6 @@ import { LastLessonTracker } from "../components/ui/LastLessonTracker";
 
 const Campus3DPage = lazy(() => import("../game_3d/Campus3DPage"));
 const StudentKanjiPracticePage = lazy(() => import("../pages/home/StudentKanjiPracticePage"));
-
-function KanjiFruitRoute() {
-  const { isLoading } = useCurrentUser();
-  if (isLoading)
-    return (
-      <p role="status" style={{ padding: "2rem" }}>
-        Đang kiểm tra tài khoản…
-      </p>
-    );
-  return (
-    <StudentProtectedRoute>
-      <KanjiFruitPage />
-    </StudentProtectedRoute>
-  );
-}
 
 export function AppRouter() {
   return (
@@ -159,7 +143,14 @@ export function AppRouter() {
               </StudentProtectedRoute>
             }
           />
-          <Route path="/games/kanji-fruit" element={<KanjiFruitRoute />} />
+          <Route
+            path="/games/kanji-fruit"
+            element={
+              <StudentProtectedRoute>
+                <KanjiFruitPage />
+              </StudentProtectedRoute>
+            }
+          />
           <Route
             path="/feedback"
             element={

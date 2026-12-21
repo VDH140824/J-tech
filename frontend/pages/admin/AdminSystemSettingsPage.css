@@ -12,8 +12,78 @@
 .system-settings button[type=submit] { background: #e11d48; color: #fff; border-color: #e11d48; }
 .system-settings button:disabled { opacity: .5; cursor: default; }
 .settings-hint { color: #64748b; font-size: .85rem; }
-.settings-preview, .system-announcement { margin: 16px 0; padding: 16px; border: 1px solid #bfdbfe; border-radius: 10px; background: #eff6ff; color: #1e3a8a; overflow-wrap: anywhere; }
-.settings-preview p, .system-announcement p { margin: 8px 0 0; white-space: pre-wrap; color: inherit; }
+.settings-preview { margin: 16px 0; padding: 16px; border: 1px solid #bfdbfe; border-radius: 10px; background: #eff6ff; color: #1e3a8a; overflow-wrap: anywhere; }
+.settings-preview p { margin: 8px 0 0; white-space: pre-wrap; color: inherit; }
 .settings-success { padding: 12px; background: #dcfce7; color: #166534; border-radius: 8px; }
 .settings-error { padding: 12px; background: #fee2e2; color: #991b1b; border-radius: 8px; }
 @media (max-width: 600px) { .settings-group { padding: 16px; } }
+
+.system-announcement {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  width: 100%;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.dekiru-left-workspace > .system-announcement {
+  margin-bottom: 16px;
+}
+
+.system-announcement-title {
+  flex: 1 1 12rem;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.system-announcement button {
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: #1d4ed8;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.system-announcement > button {
+  flex: 0 0 auto;
+}
+
+.system-announcement-dialog {
+  box-sizing: border-box;
+  width: min(32rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  overflow-y: auto;
+  border: 1px solid #bfdbfe;
+  border-radius: 14px;
+  padding: 20px;
+  background: #fff;
+  color: #1e293b;
+}
+
+.system-announcement-dialog::backdrop {
+  background: rgb(15 23 42 / 55%);
+}
+
+.system-announcement-dialog h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.system-announcement-dialog p {
+  margin: 12px 0;
+  white-space: pre-wrap;
+}

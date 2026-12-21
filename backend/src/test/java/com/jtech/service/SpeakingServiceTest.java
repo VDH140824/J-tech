@@ -319,12 +319,15 @@ class SpeakingServiceTest {
     void turnIsSavedWithoutFeedbackWhenGeminiDoesNotAnswer() throws Exception {
         givenSession(sessionRow("IN_PROGRESS", false, null, null));
         givenLockedSession("IN_PROGRESS", null);
-        givenSpokenLine1();
+        when(azure.recognize(WAV)).thenReturn("お水をください");
+        when(azure.assess(eq(WAV), anyString())).thenReturn(new Assessment("お水をください",
+                List.of(word("お水", 90)), 90, 90, 100, 90));
         when(feedback.reviewTurn(any(), eq(1), any())).thenReturn(null);
 
         TurnResult turn = service.submitTurn(SESSION_ID, 1, WAV, EMAIL);
 
         assertNull(turn.feedback());
+        assertEquals(83.7, turn.pronScore(), 0.0001);
         Object[] args = singleUpdate("UPDATE speaking_session SET turns_data");
         List<TurnResult> saved = turns((String) args[1]);
         assertEquals(1, saved.size());
@@ -360,6 +363,11 @@ class SpeakingServiceTest {
         TurnResult turn = service.submitTurn(SESSION_ID, 1, WAV, EMAIL);
 
         assertEquals(review, turn.feedback());
+        assertEquals(78.12, turn.pronScore(), 0.0001);
+        assertEquals(85, turn.accuracy());
+        assertEquals(80, turn.fluency());
+        assertEquals(100, turn.completeness());
+        assertEquals(90, turn.words().getFirst().accuracy());
         Object[] args = singleUpdate("UPDATE speaking_session SET turns_data");
         List<TurnResult> saved = turns((String) args[1]);
         assertEquals(List.of(turn), saved);
@@ -388,7 +396,9 @@ class SpeakingServiceTest {
                 turn(3, "ありがとうございます", 88), turn(1, "お水をくだしゃい", 60)));
         givenSession(sessionRow("IN_PROGRESS", false, earlier, null));
         givenLockedSession("IN_PROGRESS", earlier);
-        givenSpokenLine1();
+        when(azure.recognize(WAV)).thenReturn("お水をください");
+        when(azure.assess(eq(WAV), anyString())).thenReturn(new Assessment("お水をください",
+                List.of(word("お水", 100)), 100, 100, 100, 100));
 
         service.submitTurn(SESSION_ID, 1, WAV, EMAIL);
 
@@ -396,6 +406,8 @@ class SpeakingServiceTest {
         List<TurnResult> saved = turns((String) args[1]);
         assertEquals(List.of(1, 3), saved.stream().map(TurnResult::lineIndex).toList());
         assertEquals("お水をください", saved.getFirst().recognizedText());
+        assertEquals(93, saved.getFirst().pronScore(), 0.0001);
+        assertEquals(88, saved.getLast().pronScore());
         assertEquals(2, saved.getFirst().attempts(), "an earlier turn without a count is its first attempt");
         assertEquals(2, args[2]);
     }
@@ -439,9 +451,9 @@ class SpeakingServiceTest {
 
     @Test
     void finishCompletesTheSessionWithAnOverallReview() throws Exception {
-        String turns = json.writeValueAsString(List.of(turn(1, "お水をください", 80), turn(3, "ありがとう", 91)));
+        String turns = json.writeValueAsString(List.of(turn(1, "お水をください", 74.4), turn(3, "ありがとう", 84.63)));
         givenSession(sessionRow("IN_PROGRESS", false, turns, null), sessionRow("COMPLETED", false, turns, "Phát âm tốt."));
-        when(feedback.reviewSession(any(), anyList(), eq(85.5)))
+        when(feedback.reviewSession(any(), anyList(), eq(79.5)))
                 .thenReturn(new SpeakingFeedbackClient.Reply<>("Phát âm tốt.", 50, 20));
 
         SessionResult result = service.finish(SESSION_ID, EMAIL);
@@ -451,7 +463,7 @@ class SpeakingServiceTest {
         assertEquals(List.of("Phát âm tốt.", 50, 20, SESSION_ID), List.of(args).subList(1, 5));
         assertEquals("Phát âm tốt.", result.overallFeedback());
         assertEquals(2, result.turnCount());
-        assertEquals(85.5, result.pronScore());
+        assertEquals(79.5, result.pronScore());
     }
 
     @Test
@@ -460,6 +472,7 @@ class SpeakingServiceTest {
         givenSession(sessionRow("COMPLETED", false, turns, "Đã tổng kết."));
 
         SessionResult result = service.finish(SESSION_ID, EMAIL);
+        assertEquals(80, result.pronScore());
 
         assertEquals("Đã tổng kết.", result.overallFeedback());
         verifyNoInteractions(feedback);

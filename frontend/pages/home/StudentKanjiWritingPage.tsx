@@ -353,32 +353,23 @@ function WritingBoard({
         </button>
       </div>
       <div
-        className={`kanji-writing-boards${trace ? " kanji-writing-boards-trace" : ""}`}
+        className={`kanji-writing-boards${trace ? " kanji-writing-boards-trace" : ""}${showSample ? " kanji-writing-boards-paired" : ""}`}
       >
         <div
           className={`kanji-writing-panel kanji-writing-example${recall ? " kanji-writing-recall" : ""}`}
           hidden={trace && !showSample && hasTemplate}
         >
-          {recall && (
+          {recall && !showSample && (
             <>
               <h3>Âm Hán Việt</h3>
               <p className="kanji-writing-reading" lang="vi">
                 {sinoVietnamese}
               </p>
-              {!finished && (
-                <button
-                  type="button"
-                  aria-expanded={revealed}
-                  onClick={() => setRevealed(!revealed)}
-                >
-                  {revealed ? "Ẩn mặt chữ" : "Xem mặt chữ"}
-                </button>
-              )}
             </>
           )}
           {showSample && (
             <>
-              {(!recall || finished) && <h3>Chữ mẫu</h3>}
+              <h3>{hasTemplate ? "Thứ tự nét" : "Chữ mẫu"}</h3>
               <svg
                 className="kanji-writing-board kanji-writing-preview"
                 viewBox="0 0 109 109"
@@ -400,6 +391,15 @@ function WritingBoard({
                 )}
               </svg>
             </>
+          )}
+          {recall && !finished && (
+            <button
+              type="button"
+              aria-expanded={revealed}
+              onClick={() => setRevealed(!revealed)}
+            >
+              {revealed ? "Ẩn mặt chữ" : "Xem mặt chữ"}
+            </button>
           )}
           {loading && <p role="status">Đang tải mẫu nét…</p>}
           {!loading && !hasTemplate && (
