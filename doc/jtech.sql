@@ -35,6 +35,7 @@ DROP TABLE IF EXISTS streak_milestone;
 DROP TABLE IF EXISTS user_inventory;
 DROP TABLE IF EXISTS store_item;
 DROP TABLE IF EXISTS coin_transaction;
+DROP TABLE IF EXISTS game_result;
 DROP TABLE IF EXISTS game_session;
 DROP TABLE IF EXISTS game;
 
@@ -15042,8 +15043,5 @@ LEFT JOIN question q ON q.lesson_id = l.id AND q.skill = 'VOCABULARY'
 WHERE l.skill_type = 'VOCABULARY'
 GROUP BY l.id, l.title
 ORDER BY l.id;
-
-ALTER TABLE jtech.audit_log
-  ADD INDEX idx_audit_log_gemini_rate_created (entity_type, action, created_at);
 
 COMMIT;
