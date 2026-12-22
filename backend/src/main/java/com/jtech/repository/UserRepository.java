@@ -21,6 +21,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @EntityGraph(attributePaths = { "role" })
     Optional<User> findByEmail(String email);
 
+    @EntityGraph(attributePaths = { "role" })
+    Optional<User> findWithRoleByUserId(Long userId);
+
     @Modifying(clearAutomatically = true)
     @Query("""
         UPDATE User u SET u.lastLogin = :loginAt

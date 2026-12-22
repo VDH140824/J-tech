@@ -78,7 +78,7 @@ public class AdminAuditInterceptor implements HandlerInterceptor {
                 Object variables=request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);
                 if (method.getBeanType().getSimpleName().equals("AdminUserController") && variables instanceof Map<?,?> map && map.get("id")!=null) {
                     try {
-                        users.findById(Long.valueOf(map.get("id").toString())).ifPresent(target -> {
+                        users.findWithRoleByUserId(Long.valueOf(map.get("id").toString())).ifPresent(target -> {
                             context.put("targetName",target.getFullName()==null ? target.getEmail() : target.getFullName());
                             if (target.getRole()!=null) context.put("previousRole",target.getRole().getRoleName());
                             if (target.getStatus()!=null) context.put("previousStatus",target.getStatus().name());

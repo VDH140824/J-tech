@@ -1,7 +1,9 @@
 package com.jtech.audit;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jtech.entity.Role;
 import com.jtech.entity.User;
+import com.jtech.entity.UserStatus;
 import com.jtech.repository.*;
 import java.util.*;
 import org.junit.jupiter.api.*;
@@ -23,7 +25,10 @@ class AdminAuditInterceptorTest {
     private final MockHttpServletResponse response=new MockHttpServletResponse();
     static class LessonController { public void updateLesson() {} }
     static class AuthController { public void refresh() {} }
-    static class AdminUserController { public void changeUserRole() {} }
+    static class AdminUserController {
+        public void approveUser() {}
+        public void changeUserRole() {}
+    }
     static class ModeratorChapterController { public void create() {} }
     private HandlerMethod handler() throws Exception { return new HandlerMethod(new LessonController(),LessonController.class.getMethod("updateLesson")); }
     private void login(String role) {
@@ -75,13 +80,39 @@ class AdminAuditInterceptorTest {
         interceptor.afterCompletion(request,response,handler,null);
         verifyNoInteractions(users,logs);
     }
+    @Test
+    void approvalLoadsTargetWithRoleBeforeController() throws Exception {
+        login("ROLE_ADMIN");
+        request.setMethod("PUT");
+        request.setRequestURI("/api/admin/users/8/approve");
+        request.setAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE, Map.of("id", "8"));
+
+        var actor = new User();
+        actor.setUserId(3L);
+        var target = new User();
+        target.setStatus(UserStatus.PENDING);
+        var role = new Role();
+        role.setRoleName("STUDENT");
+        target.setRole(role);
+        when(users.findByEmail(anyString())).thenReturn(Optional.of(actor));
+        when(users.findWithRoleByUserId(8L)).thenReturn(Optional.of(target));
+
+        var handler = new HandlerMethod(new AdminUserController(), AdminUserController.class.getMethod("approveUser"));
+        assertTrue(interceptor.preHandle(request, response, handler));
+
+        var context = (Map<?, ?>) request.getAttribute(AdminAuditInterceptor.CONTEXT);
+        assertEquals("STUDENT", context.get("previousRole"));
+        assertEquals("PENDING", context.get("previousStatus"));
+        verify(users, never()).findById(anyLong());
+    }
+
     @Test void snapshotsRoleBeforeMutationAndCapturesSafeResponseFields() throws Exception {
         login("ROLE_ADMIN");
         var actor=new User(); actor.setUserId(3L); actor.setFullName("Minh Thu");
         var target=new User(); target.setFullName("Nguyễn Văn A");
         var role=new com.jtech.entity.Role(); role.setRoleName("STUDENT"); target.setRole(role);
         when(users.findByEmail(anyString())).thenReturn(Optional.of(actor));
-        when(users.findById(8L)).thenReturn(Optional.of(target));
+        when(users.findWithRoleByUserId(8L)).thenReturn(Optional.of(target));
         request.setAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE,Map.of("id","8"));
         var handler=new HandlerMethod(new AdminUserController(),AdminUserController.class.getMethod("changeUserRole"));
         interceptor.preHandle(request,response,handler);
