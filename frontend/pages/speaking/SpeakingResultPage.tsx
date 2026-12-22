@@ -114,10 +114,10 @@ export function SpeakingResultPage() {
   else {
     const result = session.data;
     const metrics = [
-      { label: "Điểm phát âm", value: result.pronScore },
-      { label: "Chính xác", value: result.accuracy },
+      { label: "Điểm tổng", value: result.pronScore },
+      { label: "Phát âm", value: result.accuracy },
       { label: "Trôi chảy", value: result.fluency },
-      { label: "Đầy đủ", value: result.completeness },
+      { label: "Mức độ đầy đủ nội dung", value: result.completeness },
     ];
     content = (
       <div className="admin-page-container">
